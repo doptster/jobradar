@@ -5,6 +5,7 @@ from .db import Base, make_engine, make_session_factory
 from .repositories import (
     ApplicationRepo,
     CrawlRunRepo,
+    DocumentRepo,
     FitScoreRepo,
     JobFilter,
     JobRepo,
@@ -15,6 +16,7 @@ __all__ = [
     "ApplicationRepo",
     "Base",
     "CrawlRunRepo",
+    "DocumentRepo",
     "FitScoreRepo",
     "JobFilter",
     "JobRepo",

@@ -8,7 +8,7 @@ tailors your resume and plans your interview prep.
 It is generic: you describe yourself in one `config.yaml`, and nothing personal is
 hard-coded.
 
-> Status: **Phase 2**: live crawling, fit scores, a tracker and salary estimates. See the [roadmap](#roadmap).
+> Status: **Phase 3**: live crawling, fit scores, tracker, salary estimates, resume tailoring and assisted apply. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -70,7 +70,7 @@ uv run scripts/new_module.py fit-score --kind fit_scorer --impl rule --cls RuleS
 - [x] **Phase 0:** monorepo, core contracts, plugin registry, storage and migrations, orchestrator, API, CLI, web shell, CI
 - [x] **Phase 1:** ATS + MyCareersFuture sources, title taxonomy, normalizer, dedupe, rule fit score, tracker, job dashboard
 - [x] **Phase 2:** calibrated salary estimator, opt-in LinkedIn/Indeed (JobSpy); JobStreet/Hiredly/Glints pending a ToS decision (see docs/HANDOFF.md)
-- [ ] **Phase 3:** resume PDF parsing, per-job tailoring diff, cover letter, assisted-apply pack
+- [x] **Phase 3:** resume PDF parsing, grounded per-job tailoring with invented-fact warnings, print-to-PDF, cover letter + answers (assisted apply)
 - [ ] **Phase 4:** company dossier, question bank (sourced past questions + Q&A), 2-week plan, weekly routine
 - [ ] **Phase 5:** market and personal analytics, response-likelihood model
 - [ ] **Phase 6:** spin out `jobradar-ats-sources` and `salary-estimator`, docs site, demo data

@@ -41,3 +41,21 @@ def fit_impl(cfg: AppConfig) -> str | None:
 
 SessionDep = Annotated[Session, Depends(get_session)]
 ConfigDep = Annotated[AppConfig, Depends(get_config)]
+
+
+def get_llm() -> Any:
+    """Configured LLM provider, or None when no key/endpoint is set (features degrade)."""
+    import os
+
+    from jobradar_llm import LLMError, provider_from_config
+
+    cfg = get_config().llm
+    if cfg.provider in ("claude", "openai") and not os.environ.get(cfg.api_key_env):
+        return None
+    try:
+        return provider_from_config(cfg)
+    except (LLMError, registry.PluginNotFound):
+        return None
+
+
+LLMDep = Annotated[Any, Depends(get_llm)]

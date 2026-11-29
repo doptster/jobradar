@@ -18,7 +18,14 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from .db import ApplicationRow, CrawlRunRow, FitScoreRow, JobRow, TransitionRow
+from .db import (
+    ApplicationRow,
+    CrawlRunRow,
+    DocumentRow,
+    FitScoreRow,
+    JobRow,
+    TransitionRow,
+)
 
 
 @dataclass
@@ -249,3 +256,32 @@ class ApplicationRepo:
                 note=t.note,
             )
         )
+
+
+class DocumentRepo:
+    def __init__(self, session: Session) -> None:
+        self.s = session
+
+    def save(
+        self,
+        kind: str,
+        data: dict[str, Any],
+        job_fingerprint: str | None = None,
+        impl: str | None = None,
+    ) -> int:
+        row = DocumentRow(
+            kind=kind, data=data, job_fingerprint=job_fingerprint, impl=impl, created_at=utcnow()
+        )
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def latest(self, kind: str, job_fingerprint: str | None = None) -> dict[str, Any] | None:
+        stmt = select(DocumentRow).where(DocumentRow.kind == kind)
+        stmt = stmt.where(
+            DocumentRow.job_fingerprint == job_fingerprint
+            if job_fingerprint is not None
+            else DocumentRow.job_fingerprint.is_(None)
+        )
+        row = self.s.scalar(stmt.order_by(DocumentRow.id.desc()).limit(1))
+        return row.data if row else None

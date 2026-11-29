@@ -4,10 +4,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from jobradar_core import __version__
 
-from .routers import jobs, system, tracker
+from .routers import documents, jobs, system, tracker
 
 app = FastAPI(title="JobRadar API", version=__version__)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(system.router)
 app.include_router(jobs.router)
 app.include_router(tracker.router)
+app.include_router(documents.router)

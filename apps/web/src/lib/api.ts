@@ -87,3 +87,28 @@ export const STATUS_LABEL: Record<Status, string> = {
   interviewing: "Interviewing", offer: "Offer", accepted: "Accepted", rejected: "Rejected",
   ghosted: "Ghosted", withdrawn: "Withdrawn",
 };
+
+export type Role = { title: string; company: string; start: string; end: string; bullets: string[] };
+export type Resume = {
+  name: string; headline: string; contact: string[]; summary: string; skills: string[];
+  experience: Role[]; education: string[]; other: Record<string, string[]>; text: string;
+};
+export type Suggestion = { section: string; original: string; suggested: string; reason: string; new_claims: string[] };
+export type Tailoring = {
+  job_fingerprint: string; suggestions: Suggestion[]; keywords_present: string[];
+  keywords_missing: string[]; coverage: number; impl: string;
+};
+export type ApplyPack = {
+  job_fingerprint: string; apply_url: string; cover_letter: string;
+  answers: { question: string; answer: string; source: string; needs_review: boolean }[];
+  checklist: string[];
+};
+export type LLMStatus = { configured: boolean; provider: string; model: string | null };
+
+/** GET that resolves to null on 404 instead of throwing. */
+export async function maybe<T>(path: string): Promise<T | null> {
+  const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return res.json() as Promise<T>;
+}

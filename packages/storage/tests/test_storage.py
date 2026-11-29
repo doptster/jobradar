@@ -96,3 +96,16 @@ def test_fit_scores_join_sort_and_filter(session: Session) -> None:
     assert items[0].fit and items[0].fit.score == 90 and items[2].fit is None
     items, total = repo.search_scored(JobFilter(fit_impl="rule@1", min_fit=50))
     assert [i.job.title for i in items] == ["b"] and total == 1
+
+
+def test_documents_latest_per_kind_and_job(session: Session) -> None:
+    from jobradar_storage import DocumentRepo
+
+    docs = DocumentRepo(session)
+    docs.save("resume", {"v": 1})
+    docs.save("resume", {"v": 2})
+    docs.save("tailoring", {"t": 1}, job_fingerprint="fp")
+    session.commit()
+    assert docs.latest("resume") == {"v": 2}
+    assert docs.latest("tailoring", "fp") == {"t": 1}
+    assert docs.latest("tailoring") is None and docs.latest("tailoring", "other") is None

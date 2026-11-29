@@ -26,7 +26,7 @@ from jobradar_core.contracts import (
 from jobradar_core.events import CrawlCompleted, EventBus, JobDiscovered, JobUpdated
 from jobradar_core.events import bus as default_bus
 from jobradar_core.models import Country, Job, Level, Profile, RawJob, SearchQuery, utcnow
-from jobradar_storage import FitScoreRepo, JobFilter, JobRepo
+from jobradar_storage import DocumentRepo, FitScoreRepo, JobFilter, JobRepo
 from jobradar_storage.db import CrawlRunRow
 from sqlalchemy.orm import Session
 
@@ -53,15 +53,22 @@ def _make(kind: str, choice: ModuleChoice) -> Any:
     return registry.create(kind, choice.impl, **opts)
 
 
-def build_profile(cfg: AppConfig) -> Profile:
-    """Profile from config. Phase 3 enriches it from the parsed resume."""
+def build_profile(
+    cfg: AppConfig, resume: dict[str, Any] | None = None, skills: SkillExtractor | None = None
+) -> Profile:
+    """Profile from config, enriched with skills found in the uploaded resume."""
     p = cfg.profile
+    found: list[str] = []
+    if resume and skills:
+        found = skills.extract(" ".join([resume.get("text", ""), *resume.get("skills", [])]))
     return Profile(
-        name=p.name,
+        name=p.name or (resume or {}).get("name") or None,
         current_title=p.current_title,
         current_level=p.current_level,
         years_experience=p.years_experience,
-        skills=p.skills,
+        skills=list(dict.fromkeys([*p.skills, *found])),
+        summary=(resume or {}).get("summary", ""),
+        resume_text=(resume or {}).get("text", ""),
     )
 
 
@@ -181,7 +188,9 @@ class CrawlPipeline:
 
     def score_all(self, profile: Profile | None = None) -> int:
         """(Re)score every active job with the configured scorer. Cheap: pure rules."""
-        profile = profile or build_profile(self.cfg)
+        profile = profile or build_profile(
+            self.cfg, DocumentRepo(self.s).latest("resume"), self.skills
+        )
         repo, fits = JobRepo(self.s), FitScoreRepo(self.s)
         n, offset = 0, 0
         while True:

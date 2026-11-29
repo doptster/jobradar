@@ -55,7 +55,7 @@ modules:                               # pick an implementation per module
 
 llm:
   provider: claude                     # claude | openai | ollama
-  model: claude-sonnet-5-5
+  model: claude-opus-5-5              # default; any Claude model id works
   api_key_env: ANTHROPIC_API_KEY
 
 schedule:

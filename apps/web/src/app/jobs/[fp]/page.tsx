@@ -31,7 +31,8 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
       </header>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <a href={job.url} target="_blank" rel="noreferrer" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white">Open job posting ↗</a>
+        <Link href={`/jobs/${job.fingerprint}/apply`} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white">Tailor & apply</Link>
+        <a href={job.url} target="_blank" rel="noreferrer" className="rounded-md border border-border px-4 py-2 text-sm hover:bg-surface-2">Open job posting ↗</a>
         {job.application_status ? (
           <Link href="/tracker" className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">Tracking: <StatusPill status={job.application_status} /></Link>
         ) : (

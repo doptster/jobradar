@@ -89,6 +89,23 @@ class FitScoreRow(Base):
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class DocumentRow(Base):
+    """User documents: uploaded resume, per-job tailoring results, apply packs.
+
+    `kind` + `job_fingerprint` identify a document; `data` is the producing module's
+    JSON (versioned by `impl`). Latest row per (kind, job) wins.
+    """
+
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    job_fingerprint: Mapped[str | None] = mapped_column(String(32), index=True)
+    impl: Mapped[str | None] = mapped_column(String(64))
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 Index("ix_jobs_filter", JobRow.active, JobRow.country, JobRow.level)
 
 
