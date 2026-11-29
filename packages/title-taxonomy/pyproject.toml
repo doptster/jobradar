@@ -1,0 +1,19 @@
+[project]
+name = "jobradar-title-taxonomy"
+version = "0.1.0"
+description = "JobRadar title_expander module (TitleExpander)"
+requires-python = ">=3.12"
+dependencies = ["jobradar-core"]
+
+[project.entry-points."jobradar.title_expanders"]
+taxonomy = "jobradar_title_taxonomy.taxonomy:TaxonomyExpander"
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_title_taxonomy"]

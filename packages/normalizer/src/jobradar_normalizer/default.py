@@ -1,0 +1,135 @@
+"""DefaultNormalizer: implements `jobradar_core.contracts.Normalizer`."""
+
+from __future__ import annotations
+
+import html
+import re
+
+from jobradar_core.models import (
+    Confidence,
+    Country,
+    Job,
+    RawJob,
+    SalaryPeriod,
+    SalaryRange,
+    SalarySource,
+    WorkMode,
+)
+
+from .salary import DEFAULT_FX, convert, infer_period, parse_salary_text
+
+# city -> country. Longest names first so "Kuala Lumpur" beats "KL".
+CITIES: dict[str, Country] = {
+    "singapore": Country.SG,
+    "kuala lumpur": Country.MY,
+    "petaling jaya": Country.MY,
+    "cyberjaya": Country.MY,
+    "shah alam": Country.MY,
+    "subang jaya": Country.MY,
+    "putrajaya": Country.MY,
+    "penang": Country.MY,
+    "george town": Country.MY,
+    "johor bahru": Country.MY,
+    "bangsar": Country.MY,
+    "mont kiara": Country.MY,
+    "selangor": Country.MY,
+    "ipoh": Country.MY,
+    "kota kinabalu": Country.MY,
+    "kuching": Country.MY,
+    "melaka": Country.MY,
+    "malacca": Country.MY,
+}
+_CITY_DISPLAY = {"selangor": None}  # a state, not a city
+_COUNTRY_WORDS = {
+    Country.SG: re.compile(r"(?i:\bsingapore\b)|\bSG\b"),
+    Country.MY: re.compile(r"(?i:\bmalaysia\b)|\bKL\b|\bMY\b"),
+}
+_TAG = re.compile(r"<[^>]+>")
+_BLOCK = re.compile(r"</?(p|div|br|li|ul|ol|h[1-6]|tr)[^>]*>", re.IGNORECASE)
+_WS = re.compile(r"[ \t\r\f\v]+")
+_NL = re.compile(r"\n\s*\n+")
+
+
+def html_to_text(s: str, limit: int = 20_000) -> str:
+    s = html.unescape(html.unescape(s))  # greenhouse double-escapes
+    s = _BLOCK.sub("\n", s)
+    s = _TAG.sub("", s)
+    s = _WS.sub(" ", s)
+    s = _NL.sub("\n\n", s)
+    return s.strip()[:limit]
+
+
+class DefaultNormalizer:
+    name = "default"
+    version = "0.1.0"
+
+    def __init__(
+        self, currency: str = "MYR", fx: dict[str, float] | None = None, **_: object
+    ) -> None:
+        self.currency = currency.upper()
+        self.fx = {**DEFAULT_FX, **{k.upper(): v for k, v in (fx or {}).items()}}
+
+    # -- location ----------------------------------------------------------------
+    def location(self, raw: RawJob) -> tuple[Country, str | None]:
+        loc = (raw.location or "").lower()
+        for city, country in CITIES.items():
+            if city in loc:
+                display = _CITY_DISPLAY.get(city, city.title())
+                if city == "singapore":
+                    display = None  # city-state; country is enough
+                return country, display
+        for country, rx in _COUNTRY_WORDS.items():
+            if rx.search(raw.location or ""):
+                return country, None
+        return raw.country_hint or Country.OTHER, None
+
+    @staticmethod
+    def work_mode(raw: RawJob) -> WorkMode:
+        text = f"{raw.location or ''} {raw.title} {raw.payload.get('workplaceType', '')}".lower()
+        if raw.remote_hint or "remote" in text:
+            return WorkMode.REMOTE
+        if "hybrid" in text:
+            return WorkMode.HYBRID
+        if "onsite" in text or "on-site" in text or "office" in text:
+            return WorkMode.ONSITE
+        return WorkMode.UNKNOWN
+
+    # -- salary ------------------------------------------------------------------
+    def salary(self, raw: RawJob) -> SalaryRange | None:
+        lo, hi = raw.salary_min, raw.salary_max
+        cur, period = raw.salary_currency, raw.salary_period
+        if lo is None and hi is None and raw.salary_text:
+            lo, hi, cur2, p2 = parse_salary_text(raw.salary_text)
+            cur, period = cur or cur2, period or p2
+        if lo is None and hi is None:
+            return None
+        cur = (cur or self.currency).upper()
+        if cur not in self.fx:
+            return None
+        period = period or infer_period(lo, hi, cur, self.fx)
+        rng = SalaryRange(
+            currency=self.currency,
+            min=convert(lo, cur, self.currency, self.fx),
+            max=convert(hi, cur, self.currency, self.fx),
+            period=period,
+            source=SalarySource.LISTED,
+            confidence=Confidence.HIGH if cur == self.currency else Confidence.MEDIUM,
+        )
+        return rng.monthly() if period is SalaryPeriod.ANNUAL else rng
+
+    def normalize(self, raw: RawJob) -> Job:
+        country, city = self.location(raw)
+        return Job(
+            title=re.sub(r"\s+", " ", raw.title).strip(),
+            company=raw.company.strip(),
+            url=raw.url,
+            country=country,
+            city=city,
+            location=raw.location,
+            work_mode=self.work_mode(raw),
+            description=html_to_text(raw.description),
+            employment_type=raw.employment_type,
+            salary=self.salary(raw),
+            sources=[f"{raw.source}:{raw.external_id}"],
+            posted_at=raw.posted_at,
+        )

@@ -1,0 +1,985 @@
+{
+ "results": [
+  {
+   "uuid": "ba287ff0668a07206e4981682cb24475",
+   "sourceCode": "Employer Portal",
+   "title": "Engineer/Snr. Engineer/Staff Engineer (Design Verification)",
+   "description": "<p>Engineer/Snr. Engineer/Staff Engineer (Design Verification)<br /><br /><u><strong>Important Note:</strong></u></p><p>This advertisement is not for immediate hiring but is intended to identify suitable candidates for future openings in this position.<br /></p><p><u><strong>Job Description</strong></u></p><ul><li>Develop and review test plans.</li><li>Develop verification environment/testbench in Module/IP/SOC level.</li><li>Develop verification IP and reference model.</li><li>Implement test with randomization-based coverage driven verification methodology.</li><li>Implement functional and functional/code coverage closure.</li><li>Hands-on code/debug with UVM, System Verilog, Verilog and SystemC.</li><li>Low Power verification.</li><li>Verification automation flow.</li></ul><p><strong>Job Requirements</strong></p><ul><li>Bachelor /Master Degree in Electrical & Electronics Engineering/Computer/IC design/equivalent.</li><li>With IC/ASIC design verification experience on SOC, Ethernet, PCIe, DDR, USB, ARM CPU.</li><li>Strong experience and debugging ability on System Verilog/UVM.</li><li>Skilled in Synopsys/Cadence/Mentor Simulator and debugging flow.</li><li>Experience on Low Power ",
+   "minimumYearsExperience": 0,
+   "shiftPattern": null,
+   "schemes": [],
+   "skills": [
+    {
+     "skill": "Physical Verification",
+     "uuid": "03373d880c532443bd20a925f19ff563",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "IP design",
+     "uuid": "1590aeb8373a46c24d8c4ec7b52c41c0",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Candidate Screening",
+     "uuid": "1ad38a1846aa9fce1925564955115c00",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "PCIe",
+     "uuid": "1fec00cf102e7c421f6662b56bd61fb7",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Python Scripting",
+     "uuid": "2b06f1f472c98da06ccd64aabfe92124",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "GNU Debuggers",
+     "uuid": "4543213a7a8128dc0f5bd6dabb94f016",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Verification Testing",
+     "uuid": "531bc9f16e9170311f0b8cf570ffe198",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Quick Learning",
+     "uuid": "5abad6c4c73d9fb572877c383f3434b1",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "UVM",
+     "uuid": "88ff3c067eb9c6101c9c89a8d1d03a03",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Verification Techniques",
+     "uuid": "9039108b794043d211a8a5d586066cdf",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Electronic and Electrical Engineering",
+     "uuid": "a26b066fc64cdfc44017fcff782cefd8",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Ethernet",
+     "uuid": "be2ae05fb04ddcf6efa31e63e0f0e111",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Code Coverage",
+     "uuid": "c60cd1112fbee3fc6057e973d90b1a1b",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Review Test Plans",
+     "uuid": "cc0f32feb16fb719c7dd4f13d7c08f75",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Test Coverage",
+     "uuid": "ccab09dc942a6b8ca3b14dc4323a545f",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Asic Verification",
+     "uuid": "da1d1614670e444cfb0f6e9e5fb17ec5",
+     "confidence": null,
+     "isKeySkill": false
+    }
+   ],
+   "flexibleWorkArrangements": [],
+   "otherRequirements": null,
+   "ssocCode": "21523",
+   "occupationId": "OCC002854",
+   "ssocVersion": "2020v3",
+   "workingHours": null,
+   "numberOfVacancies": 3,
+   "psdUrl": null,
+   "categories": [
+    {
+     "id": 11,
+     "category": "Engineering"
+    }
+   ],
+   "employmentTypes": [
+    {
+     "id": 8,
+     "employmentType": "Full Time"
+    }
+   ],
+   "positionLevels": [
+    {
+     "id": 9,
+     "position": "Executive"
+    }
+   ],
+   "status": {
+    "id": 102,
+    "jobStatus": "Open"
+   },
+   "ssecEqa": "70",
+   "ssecFos": "1139",
+   "postedCompany": {
+    "uen": "200007268E",
+    "description": "<p>PERSOL is Asia-Pacific’s leading Staffing and HR solutions partner, operating across 13 markets with deep local insight and regional scale. With more than 80 offices and decades of experience, we d",
+    "name": "PERSOL SINGAPORE PTE. LTD.",
+    "ssicCode": "78104",
+    "employeeCount": null,
+    "companyUrl": "www.persolsingapore.com",
+    "lastSyncDate": "2026-11-29T05:10:49.000Z",
+    "ssicCode2020": "78104",
+    "_links": {
+     "self": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200007268E"
+     },
+     "jobs": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200007268E/jobs"
+     },
+     "addresses": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200007268E/addresses"
+     },
+     "schemes": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200007268E/schemes"
+     }
+    },
+    "ssicDescription2020": "EMPLOYMENT AGENCIES (EXCEPT DOMESTIC WORKER EMPLOYMENT PLACEMENT AGENCIES)",
+    "logoFileName": "998d49614a91d0f2601a1dceb4bb692c/persol-singapore.jpg",
+    "logoUploadPath": "https://static.mycareersfuture.gov.sg/images/company/logos/998d49614a91d0f2601a1dceb4bb692c/persol-singapore.jpg",
+    "responsiveEmployer": {
+     "isResponsive": true
+    }
+   },
+   "hiringCompany": {
+    "uen": "200407017R",
+    "description": "<p><strong>About MediaTek Inc.</strong></p>\n<p>MediaTek Incorporated is a global fabless semiconductor company that enables nearly 2 billion connected devices a year. We are a market leader in develop",
+    "name": "MEDIATEK SINGAPORE PTE. LTD.",
+    "ssicCode": "72102",
+    "employeeCount": null,
+    "companyUrl": "www.mediatek.com",
+    "lastSyncDate": "2026-11-23T01:50:03.000Z",
+    "ssicCode2020": "72102",
+    "_links": {
+     "self": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200407017R"
+     },
+     "jobs": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200407017R/jobs"
+     },
+     "addresses": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200407017R/addresses"
+     },
+     "schemes": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/200407017R/schemes"
+     }
+    },
+    "ssicDescription2020": "RESEARCH AND EXPERIMENTAL DEVELOPMENT ON ELECTRONICS (EXCEPT MEDICAL AND VETERINARY SCIENCE)",
+    "logoFileName": "65d1086b0f3767bea2074b04a207bcff/mediatek-singapore.png",
+    "logoUploadPath": "https://static.mycareersfuture.gov.sg/images/company/logos/65d1086b0f3767bea2074b04a207bcff/mediatek-singapore.png"
+   },
+   "address": {
+    "overseasCountry": null,
+    "foreignAddress1": null,
+    "foreignAddress2": null,
+    "block": "1",
+    "street": "FUSIONOPOLIS WALK",
+    "floor": null,
+    "unit": null,
+    "building": "SOLARIS",
+    "postalCode": "138628",
+    "isOverseas": false,
+    "districts": [
+     {
+      "id": 5,
+      "location": "D05 Pasir Panjang, Hong Leong Garden, Clementi New Town",
+      "region": "West",
+      "sectors": [
+       "11",
+       "12",
+       "13"
+      ],
+      "regionId": "West"
+     }
+    ],
+    "lat": 1.29801991446368,
+    "lng": 103.790067020801
+   },
+   "metadata": {
+    "jobPostId": "MCF-2026-2008682",
+    "deletedAt": null,
+    "createdBy": "1312fd08-5976-4afb-8b9a-06bf7c178060",
+    "createdAt": "2026-11-12T09:14:46.000Z",
+    "updatedAt": "2026-11-12T09:14:47.000Z",
+    "emailRecipient": "1312fd08-5976-4afb-8b9a-06bf7c178060",
+    "editCount": 0,
+    "repostCount": 0,
+    "totalNumberOfView": 52,
+    "newPostingDate": "2026-11-12",
+    "originalPostingDate": "2026-11-12",
+    "expiryDate": "2026-12-12",
+    "totalNumberJobApplication": 0,
+    "isJdEnhanced": false,
+    "isPostedOnBehalf": true,
+    "isHideSalary": false,
+    "isHideCompanyAddress": false,
+    "isHideHiringEmployerName": false,
+    "isHideEmployerName": false,
+    "jobDetailsUrl": "https://www.mycareersfuture.gov.sg/job/engineering/engineersnr-engineerstaff-engineer-mediatek-singapore-ba287ff0668a07206e4981682cb24475",
+    "matchedSkillsScore": null
+   },
+   "salary": {
+    "maximum": 9500,
+    "minimum": 5500,
+    "type": {
+     "id": 4,
+     "salaryType": "Monthly"
+    }
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/ba287ff0668a07206e4981682cb24475"
+    },
+    "screeningQuestions": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/ba287ff0668a07206e4981682cb24475/screening-questions"
+    }
+   },
+   "jobTitles": []
+  },
+  {
+   "uuid": "145f6f491d13db8521620164cf93674e",
+   "sourceCode": "Employer Portal",
+   "title": "Staff Engineer, Enterprise Business Systems",
+   "description": "<p><strong>About the Role</strong></p><p>We are looking for a <strong>Staff Engineer, Enterprise Business Systems</strong> to design and drive the development of our cloud platform's core infrastructure. This is a hands-on technical leadership role — you will own the architecture and delivery of control plane services, platform security, billing systems, and internal developer tooling, while guiding the technical direction of the team across cross-functional initiatives.</p><p><strong>Key Responsibilities</strong></p><p><strong>Platform Development</strong></p><ul><li>Design and develop cloud platform control plane services, including the management console, user and tenant management, Identity and Access Management (IAM), audit logging, and resource quotas</li><li>Build FinOps and billing capabilities covering cost allocation, usage analytics, and resource optimisation</li><li>Develop messaging systems, event-driven workflows, and internal audit mechanisms to support traceability and policy compliance</li></ul><p><strong>Architecture and Standards</strong></p><ul><li>Define and evolve platform architecture across API gateways, authentication, authorisation, and service orchestrati",
+   "minimumYearsExperience": 7,
+   "shiftPattern": null,
+   "schemes": [],
+   "skills": [
+    {
+     "skill": "Mobile Platform Development",
+     "uuid": "0a78af6bcf1b20def8ee3ec35dc43987",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Audit and Compliance",
+     "uuid": "0cc3b4fa1eb2c987cf38d13b95620ede",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Architecture",
+     "uuid": "2d242bb36ec91b32005f9296ff03a912",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Kubernetes",
+     "uuid": "30136395f01879792198317c11831ea4",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "DevOps",
+     "uuid": "407432c641358300c37673ae96305f3a",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Tools Development",
+     "uuid": "5be0e569b29273731fc58abf83b907ba",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "API Specification",
+     "uuid": "60e7aa7480ae7506e05aad635247b391",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Reliability Requirements",
+     "uuid": "61a89095f3bded932123750c58da8f8b",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Cross Functional Team Building",
+     "uuid": "87c609c58caffee206311061beb20cf8",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Allocated Budgets",
+     "uuid": "a9b2e7d8f00aea7b96fcd188abde2906",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Engineering",
+     "uuid": "ab0268fb8036a892dc341945cb7ae3be",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Cloud-Based Platform",
+     "uuid": "b974edfecb8b1df021ac60214823d6a6",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Microservice",
+     "uuid": "c38d2554a47067dba649709913530e2a",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Authentication",
+     "uuid": "c75f7811d70d17dbcd88e9d03752cbed",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Technical Leadership",
+     "uuid": "d54f15f3c6e8d607c7c90d6de015217e",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "RBAC",
+     "uuid": "eae22f4f89a3e1a049b3992d107229d1",
+     "confidence": null,
+     "isKeySkill": false
+    }
+   ],
+   "flexibleWorkArrangements": [
+    {
+     "id": 4,
+     "flexibleWorkArrangement": "Staggered Time"
+    }
+   ],
+   "otherRequirements": null,
+   "ssocCode": "21522",
+   "occupationId": "OCC002134",
+   "ssocVersion": "2020v3",
+   "workingHours": null,
+   "numberOfVacancies": 1,
+   "psdUrl": null,
+   "categories": [
+    {
+     "id": 21,
+     "category": "Information Technology"
+    }
+   ],
+   "employmentTypes": [
+    {
+     "id": 7,
+     "employmentType": "Permanent"
+    }
+   ],
+   "positionLevels": [
+    {
+     "id": 3,
+     "position": "Manager"
+    }
+   ],
+   "status": {
+    "id": 102,
+    "jobStatus": "Open"
+   },
+   "ssecEqa": "70",
+   "ssecFos": "0911",
+   "postedCompany": {
+    "uen": "202415917D",
+    "description": "<p>ScitiX – Delivering Intelligent Computing for the Future of AI.<br>\n<br>\nScitiX is a next-generation provider of intelligent computing infrastructure, dedicated to empowering artificial intelligenc",
+    "name": "SCITIX (SGP) TECH PTE. LTD.",
+    "ssicCode": null,
+    "employeeCount": null,
+    "companyUrl": "https://www.scitix.ai/",
+    "lastSyncDate": "2026-11-27T09:44:53.000Z",
+    "ssicCode2020": "62011",
+    "_links": {
+     "self": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/202415917D"
+     },
+     "jobs": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/202415917D/jobs"
+     },
+     "addresses": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/202415917D/addresses"
+     },
+     "schemes": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/202415917D/schemes"
+     }
+    },
+    "ssicDescription2020": "DEVELOPMENT OF SOFTWARE AND APPLICATIONS (EXCEPT GAMES AND CYBERSECURITY)",
+    "logoFileName": "4cb6770bf2652063b72b77d007a8dce9/scitix-tech.jpg",
+    "logoUploadPath": "https://static.mycareersfuture.gov.sg/images/company/logos/4cb6770bf2652063b72b77d007a8dce9/scitix-tech.jpg",
+    "responsiveEmployer": {
+     "isResponsive": true
+    }
+   },
+   "hiringCompany": null,
+   "address": {
+    "overseasCountry": null,
+    "foreignAddress1": null,
+    "foreignAddress2": null,
+    "block": "5",
+    "street": "TEMASEK BOULEVARD",
+    "floor": null,
+    "unit": null,
+    "building": "SUNTEC TOWER FIVE",
+    "postalCode": "038985",
+    "isOverseas": false,
+    "districts": [
+     {
+      "id": 1,
+      "location": "D01 Marina, Raffles Place, People's Park, Cecil",
+      "region": "Central",
+      "sectors": [
+       "01",
+       "02",
+       "03",
+       "04",
+       "05",
+       "06"
+      ],
+      "regionId": "Central"
+     }
+    ],
+    "lat": 1.29450299946997,
+    "lng": 103.857987422827
+   },
+   "metadata": {
+    "jobPostId": "MCF-2026-2127516",
+    "deletedAt": null,
+    "createdBy": "bde07e73-dca9-4f9a-9fdd-c9df80a7897d",
+    "createdAt": "2026-11-27T10:41:19.000Z",
+    "updatedAt": "2026-11-27T10:41:19.000Z",
+    "emailRecipient": "bde07e73-dca9-4f9a-9fdd-c9df80a7897d",
+    "editCount": 0,
+    "repostCount": 0,
+    "totalNumberOfView": 48,
+    "newPostingDate": "2026-11-27",
+    "originalPostingDate": "2026-11-27",
+    "expiryDate": "2026-12-27",
+    "totalNumberJobApplication": 3,
+    "isJdEnhanced": false,
+    "isPostedOnBehalf": false,
+    "isHideSalary": false,
+    "isHideCompanyAddress": false,
+    "isHideHiringEmployerName": false,
+    "isHideEmployerName": false,
+    "jobDetailsUrl": "https://www.mycareersfuture.gov.sg/job/information-technology/staff-engineer-enterprise-business-systems-scitix-tech-145f6f491d13db8521620164cf93674e",
+    "matchedSkillsScore": null
+   },
+   "salary": {
+    "maximum": 20000,
+    "minimum": 17000,
+    "type": {
+     "id": 4,
+     "salaryType": "Monthly"
+    }
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/145f6f491d13db8521620164cf93674e"
+    },
+    "screeningQuestions": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/145f6f491d13db8521620164cf93674e/screening-questions"
+    }
+   },
+   "jobTitles": []
+  },
+  {
+   "uuid": "b1e9a3587d262a2e7f5d56fcef14f9d9",
+   "sourceCode": "Employer Portal",
+   "title": "Staff Engineer, FE Central Planning Strategic Program",
+   "description": "<p>As a Frontend Central Planning Strategic Planning Staff Engineer, you will shape and deliver high-impact planning initiatives across the global Frontend network. You will serve as a subject matter expert, translate ambiguous business challenges into structured analyses and executable solutions, and lead complex cross-functional work from problem definition through implementation and sustained adoption.</p><p>You will partner with planning teams, manufacturing and engineering organizations, supply chain, finance, and digital solution partners to strengthen scenario planning, business processes, data quality, planning systems, and decision support. This is a senior individual-contributor role. Success requires leadership through technical credibility, sound judgment, clear recommendations, and influence across organizational boundaries.</p><p><strong>Key Responsibilities</strong></p><p><strong>Program Leadership and Execution</strong></p><ul><li>Define and lead large, complex cross-functional initiatives from concept through implementation, adoption, and benefits realization.</li><li>Establish scope, workstreams, milestones, decision points, success measures, dependencies, and gov",
+   "minimumYearsExperience": 5,
+   "shiftPattern": null,
+   "schemes": [],
+   "skills": [
+    {
+     "skill": "Influencing Key Stakeholders",
+     "uuid": "0041631506397183e06de4ba84130ec2",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Process Improvement and Optimisation",
+     "uuid": "00daf5650eaef91e12f75e0d01dfd9bf",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Complex Data Sources",
+     "uuid": "0664561d9567e19f8252b2726fd4e5fb",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Process Excellence",
+     "uuid": "14f99366110f32602a22c048df347d08",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Leadership",
+     "uuid": "1f0aef4f272d1541fc70d2e3b3fbccf7",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Engineering Opportunities-",
+     "uuid": "39c68a6cc797508d7116ba6f3043e714",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Production Planning",
+     "uuid": "4c89dbee82b7b1dd9d379c2d00562947",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Cross Functional Project Management",
+     "uuid": "735e8d62b5ccda6f33a9e76460e9a39d",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Outcomes Research",
+     "uuid": "78a6081733c5db38556a15863155f2b6",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Crisis planning",
+     "uuid": "7f97b1aefd69f56352aa1896a42059b0",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Root Cause Problem Solving",
+     "uuid": "91601bd40e79a1c75e132163724f9113",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Accountability",
+     "uuid": "b2e0166ea571c0f94d00264cbf0cac8b",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Presentation",
+     "uuid": "c7bc3fddddb62d5b656adc30cea77a55",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Sustainable Design",
+     "uuid": "db4bb23a97f28583d18348b51fd1255a",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Operations & Supply Chain",
+     "uuid": "e4b1d01b1382bf51a12451abdf4ff8d6",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Identify dependencies",
+     "uuid": "fcfb7fa3693ed491369d7856a2fa5b8c",
+     "confidence": null,
+     "isKeySkill": false
+    }
+   ],
+   "flexibleWorkArrangements": [],
+   "otherRequirements": null,
+   "ssocCode": "21499",
+   "occupationId": "OCC003570",
+   "ssocVersion": "2020v3",
+   "workingHours": null,
+   "numberOfVacancies": 50,
+   "psdUrl": null,
+   "categories": [
+    {
+     "id": 11,
+     "category": "Engineering"
+    }
+   ],
+   "employmentTypes": [
+    {
+     "id": 8,
+     "employmentType": "Full Time"
+    }
+   ],
+   "positionLevels": [
+    {
+     "id": 10,
+     "position": "Junior Executive"
+    }
+   ],
+   "status": {
+    "id": 102,
+    "jobStatus": "Open"
+   },
+   "ssecEqa": "70",
+   "ssecFos": "0911",
+   "postedCompany": {
+    "uen": "201815216Z",
+    "description": "<p>MICRON SEMICONDUCTOR ASIA OPERATIONS PTE LTD&nbsp;is a subsidiary of Micron Technology, Inc.&nbsp; (‘Micron’).</p>\n<p>Micron is a global leader in the semiconductor industry. For more than 35 years",
+    "name": "MICRON SEMICONDUCTOR ASIA OPERATIONS PTE. LTD.",
+    "ssicCode": "26112",
+    "employeeCount": null,
+    "companyUrl": null,
+    "lastSyncDate": "2026-11-27T00:09:10.000Z",
+    "ssicCode2020": "26112",
+    "_links": {
+     "self": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z"
+     },
+     "jobs": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z/jobs"
+     },
+     "addresses": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z/addresses"
+     },
+     "schemes": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z/schemes"
+     }
+    },
+    "ssicDescription2020": "SEMICONDUCTOR WAFER FABRICATION",
+    "logoFileName": "530f48fafcd5e0428b954861a6d185d3/micron-semiconductor-asia-operations.png",
+    "logoUploadPath": "https://static.mycareersfuture.gov.sg/images/company/logos/530f48fafcd5e0428b954861a6d185d3/micron-semiconductor-asia-operations.png",
+    "responsiveEmployer": {
+     "isResponsive": true
+    }
+   },
+   "hiringCompany": null,
+   "address": {
+    "overseasCountry": null,
+    "foreignAddress1": null,
+    "foreignAddress2": null,
+    "block": "1",
+    "street": "NORTH COAST DRIVE",
+    "floor": null,
+    "unit": null,
+    "building": "",
+    "postalCode": "757432",
+    "isOverseas": false,
+    "districts": [
+     {
+      "id": 27,
+      "location": "D27 Sembawang, Yishun",
+      "region": "North",
+      "sectors": [
+       "75",
+       "76"
+      ],
+      "regionId": "North"
+     }
+    ],
+    "lat": 1.45482224576261,
+    "lng": 103.793643009918
+   },
+   "metadata": {
+    "jobPostId": "MCF-2026-2073555",
+    "deletedAt": null,
+    "createdBy": "fae2526d-1002-4435-8b10-94c21cebdf93",
+    "createdAt": "2026-11-19T01:30:02.000Z",
+    "updatedAt": "2026-11-19T01:30:01.000Z",
+    "emailRecipient": "fae2526d-1002-4435-8b10-94c21cebdf93",
+    "editCount": 0,
+    "repostCount": 0,
+    "totalNumberOfView": 70,
+    "newPostingDate": "2026-11-19",
+    "originalPostingDate": "2026-11-19",
+    "expiryDate": "2026-12-03",
+    "totalNumberJobApplication": 5,
+    "isJdEnhanced": false,
+    "isPostedOnBehalf": false,
+    "isHideSalary": false,
+    "isHideCompanyAddress": false,
+    "isHideHiringEmployerName": false,
+    "isHideEmployerName": false,
+    "jobDetailsUrl": "https://www.mycareersfuture.gov.sg/job/engineering/staff-engineer-fe-central-planning-strategic-program-micron-semiconductor-asia-operations-b1e9a3587d262a2e7f5d56fcef14f9d9",
+    "matchedSkillsScore": null
+   },
+   "salary": {
+    "maximum": 14000,
+    "minimum": 7000,
+    "type": {
+     "id": 4,
+     "salaryType": "Monthly"
+    }
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/b1e9a3587d262a2e7f5d56fcef14f9d9"
+    },
+    "screeningQuestions": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/b1e9a3587d262a2e7f5d56fcef14f9d9/screening-questions"
+    }
+   },
+   "jobTitles": []
+  },
+  {
+   "uuid": "f93a44fcd3d47508a486ab0c3f2240e7",
+   "sourceCode": "Employer Portal",
+   "title": "Staff Engineer, FE Central Planning Strategic Program",
+   "description": "<p>As a Frontend Central Planning Strategic Planning Staff Engineer, you will shape and deliver high-impact planning initiatives across the global Frontend network. You will serve as a subject matter expert, translate ambiguous business challenges into structured analyses and executable solutions, and lead complex cross-functional work from problem definition through implementation and sustained adoption.</p><p>You will partner with planning teams, manufacturing and engineering organizations, supply chain, finance, and digital solution partners to strengthen scenario planning, business processes, data quality, planning systems, and decision support. This is a senior individual-contributor role. Success requires leadership through technical credibility, sound judgment, clear recommendations, and influence across organizational boundaries.</p><p><strong>Key Responsibilities</strong></p><p><strong>Program Leadership and Execution</strong></p><ul><li><p>Define and lead large, complex cross-functional initiatives from concept through implementation, adoption, and benefits realization.</p></li><li><p>Establish scope, workstreams, milestones, decision points, success measures, dependencie",
+   "minimumYearsExperience": 5,
+   "shiftPattern": null,
+   "schemes": [],
+   "skills": [
+    {
+     "skill": "Influencing Key Stakeholders",
+     "uuid": "0041631506397183e06de4ba84130ec2",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Process Improvement and Optimisation",
+     "uuid": "00daf5650eaef91e12f75e0d01dfd9bf",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Complex Data Sources",
+     "uuid": "0664561d9567e19f8252b2726fd4e5fb",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Process Excellence",
+     "uuid": "14f99366110f32602a22c048df347d08",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Leadership",
+     "uuid": "1f0aef4f272d1541fc70d2e3b3fbccf7",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Engineering Opportunities-",
+     "uuid": "39c68a6cc797508d7116ba6f3043e714",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Production Planning",
+     "uuid": "4c89dbee82b7b1dd9d379c2d00562947",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Cross Functional Project Management",
+     "uuid": "735e8d62b5ccda6f33a9e76460e9a39d",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Outcomes Research",
+     "uuid": "78a6081733c5db38556a15863155f2b6",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Crisis planning",
+     "uuid": "7f97b1aefd69f56352aa1896a42059b0",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Root Cause Problem Solving",
+     "uuid": "91601bd40e79a1c75e132163724f9113",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Accountability",
+     "uuid": "b2e0166ea571c0f94d00264cbf0cac8b",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Presentation",
+     "uuid": "c7bc3fddddb62d5b656adc30cea77a55",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Sustainable Design",
+     "uuid": "db4bb23a97f28583d18348b51fd1255a",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Operations & Supply Chain",
+     "uuid": "e4b1d01b1382bf51a12451abdf4ff8d6",
+     "confidence": null,
+     "isKeySkill": false
+    },
+    {
+     "skill": "Identify dependencies",
+     "uuid": "fcfb7fa3693ed491369d7856a2fa5b8c",
+     "confidence": null,
+     "isKeySkill": false
+    }
+   ],
+   "flexibleWorkArrangements": [],
+   "otherRequirements": null,
+   "ssocCode": "21499",
+   "occupationId": "OCC003570",
+   "ssocVersion": "2020v3",
+   "workingHours": null,
+   "numberOfVacancies": 50,
+   "psdUrl": null,
+   "categories": [
+    {
+     "id": 11,
+     "category": "Engineering"
+    }
+   ],
+   "employmentTypes": [
+    {
+     "id": 8,
+     "employmentType": "Full Time"
+    }
+   ],
+   "positionLevels": [
+    {
+     "id": 10,
+     "position": "Junior Executive"
+    }
+   ],
+   "status": {
+    "id": 102,
+    "jobStatus": "Open"
+   },
+   "ssecEqa": "70",
+   "ssecFos": "1172",
+   "postedCompany": {
+    "uen": "201815216Z",
+    "description": "<p>MICRON SEMICONDUCTOR ASIA OPERATIONS PTE LTD&nbsp;is a subsidiary of Micron Technology, Inc.&nbsp; (‘Micron’).</p>\n<p>Micron is a global leader in the semiconductor industry. For more than 35 years",
+    "name": "MICRON SEMICONDUCTOR ASIA OPERATIONS PTE. LTD.",
+    "ssicCode": "26112",
+    "employeeCount": null,
+    "companyUrl": null,
+    "lastSyncDate": "2026-11-27T00:09:10.000Z",
+    "ssicCode2020": "26112",
+    "_links": {
+     "self": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z"
+     },
+     "jobs": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z/jobs"
+     },
+     "addresses": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z/addresses"
+     },
+     "schemes": {
+      "href": "https://api.mycareersfuture.gov.sg/v2/companies/201815216Z/schemes"
+     }
+    },
+    "ssicDescription2020": "SEMICONDUCTOR WAFER FABRICATION",
+    "logoFileName": "530f48fafcd5e0428b954861a6d185d3/micron-semiconductor-asia-operations.png",
+    "logoUploadPath": "https://static.mycareersfuture.gov.sg/images/company/logos/530f48fafcd5e0428b954861a6d185d3/micron-semiconductor-asia-operations.png",
+    "responsiveEmployer": {
+     "isResponsive": true
+    }
+   },
+   "hiringCompany": null,
+   "address": {
+    "overseasCountry": null,
+    "foreignAddress1": null,
+    "foreignAddress2": null,
+    "block": "1",
+    "street": "NORTH COAST DRIVE",
+    "floor": null,
+    "unit": null,
+    "building": "",
+    "postalCode": "757432",
+    "isOverseas": false,
+    "districts": [
+     {
+      "id": 27,
+      "location": "D27 Sembawang, Yishun",
+      "region": "North",
+      "sectors": [
+       "75",
+       "76"
+      ],
+      "regionId": "North"
+     }
+    ],
+    "lat": 1.45482224576261,
+    "lng": 103.793643009918
+   },
+   "metadata": {
+    "jobPostId": "MCF-2026-2073535",
+    "deletedAt": null,
+    "createdBy": "fae2526d-1002-4435-8b10-94c21cebdf93",
+    "createdAt": "2026-11-19T01:28:23.000Z",
+    "updatedAt": "2026-11-19T01:28:24.000Z",
+    "emailRecipient": "fae2526d-1002-4435-8b10-94c21cebdf93",
+    "editCount": 0,
+    "repostCount": 0,
+    "totalNumberOfView": 49,
+    "newPostingDate": "2026-11-19",
+    "originalPostingDate": "2026-11-19",
+    "expiryDate": "2026-12-03",
+    "totalNumberJobApplication": 5,
+    "isJdEnhanced": false,
+    "isPostedOnBehalf": false,
+    "isHideSalary": false,
+    "isHideCompanyAddress": false,
+    "isHideHiringEmployerName": false,
+    "isHideEmployerName": false,
+    "jobDetailsUrl": "https://www.mycareersfuture.gov.sg/job/engineering/staff-engineer-fe-central-planning-strategic-program-micron-semiconductor-asia-operations-f93a44fcd3d47508a486ab0c3f2240e7",
+    "matchedSkillsScore": null
+   },
+   "salary": {
+    "maximum": 14000,
+    "minimum": 7000,
+    "type": {
+     "id": 4,
+     "salaryType": "Monthly"
+    }
+   },
+   "_links": {
+    "self": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/f93a44fcd3d47508a486ab0c3f2240e7"
+    },
+    "screeningQuestions": {
+     "href": "https://api.mycareersfuture.gov.sg/v2/jobs/f93a44fcd3d47508a486ab0c3f2240e7/screening-questions"
+    }
+   },
+   "jobTitles": []
+  }
+ ],
+ "total": 96
+}

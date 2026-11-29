@@ -118,8 +118,21 @@ class RawJob(BaseModel):
 _norm_re = re.compile(r"[^a-z0-9]+")
 
 
+_legal_re = re.compile(
+    r"\b(pte|ltd|limited|private|sdn|bhd|berhad|inc|incorporated|llc|corp|corporation|co|"
+    r"company|plc|gmbh|holdings?|group|singapore|malaysia|asia|pacific|apac|technologies|"
+    r"technology)\b"
+)
+
+
 def _norm(s: str) -> str:
     return _norm_re.sub(" ", s.lower()).strip()
+
+
+def company_key(name: str) -> str:
+    """'XENDIT PTE. LTD.' and 'Xendit' -> 'xendit'. Used for dedupe across sources."""
+    key = " ".join(_legal_re.sub(" ", _norm(name)).split())
+    return key or _norm(name)
 
 
 class Job(BaseModel):
@@ -130,6 +143,7 @@ class Job(BaseModel):
     url: str
     country: Country = Country.OTHER
     city: str | None = None
+    location: str | None = None  # as advertised, e.g. "Remote - APAC"
     work_mode: WorkMode = WorkMode.UNKNOWN
     description: str = ""
     employment_type: str | None = None
@@ -148,7 +162,8 @@ class Job(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def fingerprint(self) -> str:
-        key = f"{_norm(self.company)}|{_norm(self.title)}|{self.country}|{_norm(self.city or '')}"
+        parts = [company_key(self.company), _norm(self.title), self.country, _norm(self.city or "")]
+        key = "|".join(parts)
         return hashlib.sha1(key.encode()).hexdigest()[:16]
 
     def effective_salary(self, include_estimated: bool = True) -> SalaryRange | None:

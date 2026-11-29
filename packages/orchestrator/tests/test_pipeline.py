@@ -21,7 +21,7 @@ class FakeExpander:
     def expand(self, seeds: list[str], levels: list[Level]) -> list[str]:
         return [*seeds, "Staff Engineer"]
 
-    def classify(self, title: str) -> TitleInfo:
+    def classify(self, title: str, description: str = "") -> TitleInfo:
         t = title.lower()
         level = Level.STAFF if "staff" in t else Level.LEAD if "lead" in t else Level.UNKNOWN
         fam = "swe" if "engineer" in t else None
@@ -30,6 +30,9 @@ class FakeExpander:
 
 class FakeNormalizer:
     name, version = "fake", "1"
+
+    def __init__(self, **options: object) -> None:  # receives currency from config
+        self.options = options
 
     def normalize(self, r: RawJob) -> Job:
         return Job(

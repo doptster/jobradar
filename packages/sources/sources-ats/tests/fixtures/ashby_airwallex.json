@@ -1,0 +1,187 @@
+{
+ "apiVersion": "1",
+ "jobs": [
+  {
+   "id": "6e975468-e033-4f50-95fe-0f4351457003",
+   "title": "Senior Data Platform Engineer, Knowledge Platform & AI Enablement",
+   "department": "Engineering",
+   "team": "Knowledge Platform",
+   "employmentType": "FullTime",
+   "location": "SG - Singapore",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-03-06T04:01:10.215+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Singapore",
+     "addressCountry": "Singapore",
+     "addressLocality": "Singapore"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/airwallex/6e975468-e033-4f50-95fe-0f4351457003",
+   "applyUrl": "https://jobs.ashbyhq.com/airwallex/6e975468-e033-4f50-95fe-0f4351457003/application",
+   "descriptionHtml": "<h2><strong>About Airwallex</strong></h2><p style=\"min-height:1.5em\">Airwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.</p><p style=\"min-height:1.5em\">We started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.</p><p style=\"min-height:1.5em\">We're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our<a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.airwallex.com/en-us/operating-principles\"> <u>operating principles</u></a> to see ",
+   "descriptionPlain": "ABOUT AIRWALLEX\n\nAirwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.\n\nWe started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.\n\nWe're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our operating principles https://www.airwallex.com/en-us/operating-principles to see it in full.\n\n \n\n\nABOUT THE TEAM\n\nThe Data Platform Engineering team is going to implement various data processing tasks on the newly built next-generation data platform. We aim to furt",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "d2770857-8f59-487e-9622-5c7ea64a54be",
+   "title": "Senior Software Engineer, Global Payments",
+   "department": "Engineering",
+   "team": "Payments Platform",
+   "employmentType": "FullTime",
+   "location": "SG - Singapore",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-11-25T07:02:19.517+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Singapore",
+     "addressCountry": "Singapore",
+     "addressLocality": "Singapore"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/airwallex/d2770857-8f59-487e-9622-5c7ea64a54be",
+   "applyUrl": "https://jobs.ashbyhq.com/airwallex/d2770857-8f59-487e-9622-5c7ea64a54be/application",
+   "descriptionHtml": "<h2><strong>About Airwallex</strong></h2><p style=\"min-height:1.5em\">Airwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.</p><p style=\"min-height:1.5em\">We started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.</p><p style=\"min-height:1.5em\">We're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our<a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.airwallex.com/en-us/operating-principles\"> <u>operating principles</u></a> to see ",
+   "descriptionPlain": "ABOUT AIRWALLEX\n\nAirwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.\n\nWe started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.\n\nWe're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our operating principles https://www.airwallex.com/en-us/operating-principles to see it in full.\n\n \n\n\nHOW YOU'LL MAKE IMPACT\n\nYou'll help build the infrastructure behind secure, reliable online payment processing. Working across real-time transaction scenarios, you'll ",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "2e2b7832-9e48-45da-ab0e-030708f0a45b",
+   "title": "Staff Product Designer",
+   "department": "Design",
+   "team": "Product Design",
+   "employmentType": "FullTime",
+   "location": "SG - Singapore",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-03-01T22:23:01.677+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Singapore",
+     "addressCountry": "Singapore",
+     "addressLocality": "Singapore"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/airwallex/2e2b7832-9e48-45da-ab0e-030708f0a45b",
+   "applyUrl": "https://jobs.ashbyhq.com/airwallex/2e2b7832-9e48-45da-ab0e-030708f0a45b/application",
+   "descriptionHtml": "<h2><strong>About Airwallex</strong></h2><p style=\"min-height:1.5em\">Airwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.</p><p style=\"min-height:1.5em\">We started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.</p><p style=\"min-height:1.5em\">We're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our<a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.airwallex.com/en-us/operating-principles\"> <u>operating principles</u></a> to see ",
+   "descriptionPlain": "ABOUT AIRWALLEX\n\nAirwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.\n\nWe started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.\n\nWe're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our operating principles https://www.airwallex.com/en-us/operating-principles to see it in full.\n\n \n\n\nHOW YOU'LL MAKE IMPACT\n\nYou’ll shape the evolution of Airwallex’s products, turning complex customer problems into clear, coherent experiences across our global financ",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "46586b3a-ab75-4f41-b51a-5cf34a7d598b",
+   "title": "Head of SME & Growth, Canada",
+   "department": "SME & Growth Business",
+   "team": "SME & Growth Business",
+   "employmentType": "FullTime",
+   "location": "CA - Toronto",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [],
+   "publishedAt": "2026-10-27T14:40:16.076+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Hybrid",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Ontario",
+     "addressCountry": "Canada",
+     "addressLocality": "Toronto"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/airwallex/46586b3a-ab75-4f41-b51a-5cf34a7d598b",
+   "applyUrl": "https://jobs.ashbyhq.com/airwallex/46586b3a-ab75-4f41-b51a-5cf34a7d598b/application",
+   "descriptionHtml": "<h2><strong>About Airwallex</strong></h2><p style=\"min-height:1.5em\">Airwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.</p><p style=\"min-height:1.5em\">We started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.</p><p style=\"min-height:1.5em\">We're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our<a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.airwallex.com/en-us/operating-principles\"> <u>operating principles</u></a> to see ",
+   "descriptionPlain": "ABOUT AIRWALLEX\n\nAirwallex is the AI-native financial operating system for a real-time, intelligent economy. More than 675,000 businesses, including McLaren Racing, Qantas, SHEIN, and TikTok, use us, directly or through our platform partners, to run their financial operations or build and monetize financial products of their own.\n\nWe started in Melbourne in 2015 to build the infrastructure global commerce runs on. We're the regulated backbone behind global payments: not by accident, but by design. A decade plus, 85+ licenses, and a financial infrastructure spanning North America, Europe, the Middle East, and Asia-Pacific.\n\nWe're co-headquartered in San Francisco and Singapore, with more than 2,700 people across 27 offices. We hire builders with founder-level energy, people who move fast with good judgment, dig in with real curiosity, and make calls from first principles rather than waiting to be told what to do. Read our operating principles https://www.airwallex.com/en-us/operating-principles to see it in full.\n\n \n\nHow you'll make impact\n\nYou’ll own Airwallex’s commercial strategy and results for Canada, shaping how we grow in an exciting market with significant room to build.\n\n -",
+   "compensation": {
+    "compensationTierSummary": "CA$400K – CA$500K • Offers Equity • Offers Commission",
+    "scrapeableCompensationSalarySummary": "CA$400K - CA$500K",
+    "compensationTiers": [
+     {
+      "id": "f244c616-6107-4683-a822-b080fde311ad",
+      "tierSummary": "OTE CA$400K – CA$500K • Offers Equity • Offers Commission",
+      "title": null,
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "ea2a6234-d1bb-41f6-a0f4-c5dbe7bdb72d",
+        "summary": "OTE CA$400K – CA$500K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "CAD",
+        "minValue": 400000,
+        "maxValue": 500000
+       },
+       {
+        "id": "37f4e561-e127-4d59-b198-70369b548f32",
+        "summary": "Offers Equity",
+        "compensationType": "EquityPercentage",
+        "interval": "NONE",
+        "currencyCode": null,
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "e349752b-3205-401b-bf15-f1ecac1e06b7",
+        "summary": "Offers Commission",
+        "compensationType": "Commission",
+        "interval": "1 YEAR",
+        "currencyCode": "CAD",
+        "minValue": null,
+        "maxValue": null
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "Salary",
+      "interval": "1 YEAR",
+      "currencyCode": "CAD",
+      "minValue": 400000,
+      "maxValue": 500000
+     },
+     {
+      "compensationType": "EquityPercentage",
+      "interval": "NONE",
+      "currencyCode": null,
+      "minValue": null,
+      "maxValue": null
+     },
+     {
+      "compensationType": "Commission",
+      "interval": "1 YEAR",
+      "currencyCode": "CAD",
+      "minValue": null,
+      "maxValue": null
+     }
+    ]
+   }
+  }
+ ]
+}

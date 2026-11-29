@@ -7,6 +7,7 @@ implementation config.yaml names, so each stage can be replaced independently.
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -29,6 +30,9 @@ from jobradar_storage.db import CrawlRunRow
 from sqlalchemy.orm import Session
 
 log = logging.getLogger(__name__)
+
+# Remote roles outside the user's countries only count when open to the wider region.
+_OPEN_REGION = re.compile(r"apac|asia|anywhere|global|worldwide|south ?east asia|sea\b", re.I)
 
 
 @dataclass
@@ -70,9 +74,15 @@ class CrawlPipeline:
         self.cfg, self.s, self.bus = cfg, session, bus
         m = cfg.modules
         self.expander: TitleExpander = _make("title_expander", m.title_expander)
-        self.normalizer: Normalizer = _make("normalizer", m.normalizer)
+        norm = m.normalizer.model_copy()
+        if not hasattr(norm, "currency"):  # normalise salaries to the user's currency
+            norm = ModuleChoice.model_validate(
+                {**m.normalizer.model_dump(), "currency": cfg.search.salary.currency}
+            )
+        self.normalizer: Normalizer = _make("normalizer", norm)
         self.deduper: Deduper = _make("deduper", m.deduper)
         self.skills: SkillExtractor = _make("skill_extractor", m.skill_extractor)
+        self._families: set[str | None] = set()
         self.salary: SalaryEstimator | None = (
             None
             if m.salary_estimator.impl == "none"
@@ -113,7 +123,9 @@ class CrawlPipeline:
         s = self.cfg.search
         countries = {r.country for r in s.regions}
         remote_ok = any(r.remote for r in s.regions)
-        if job.country not in countries and not (remote_ok and job.work_mode == "remote"):
+        if job.country not in countries and not (
+            remote_ok and job.work_mode == "remote" and _OPEN_REGION.search(job.location or "")
+        ):
             return False
         low_title = job.title.lower()
         if any(k.lower() in low_title for k in s.exclude_keywords):
@@ -122,11 +134,10 @@ class CrawlPipeline:
             return False
         if s.levels and job.level not in s.levels and job.level is not Level.UNKNOWN:
             return False
-        target = {self.expander.classify(t).family for t in s.titles} - {None}
-        return not target or job.title_family in target
+        return not self._families or job.title_family in self._families
 
     def enrich(self, job: Job) -> Job:
-        info = self.expander.classify(job.title)
+        info = self.expander.classify(job.title, job.description)
         skills = self.skills.extract(f"{job.title}\n{job.description}")
         job = job.model_copy(
             update={
@@ -144,6 +155,8 @@ class CrawlPipeline:
     # ---- run ----------------------------------------------------------------
     def run(self) -> CrawlResult:
         res = CrawlResult(run_id=str(uuid.uuid4()))
+        # families of the (expanded) search titles decide which jobs are relevant
+        self._families = {self.expander.classify(t).family for t in self.titles()} - {None}
         run_row = CrawlRunRow(id=res.run_id, started_at=utcnow(), errors={})
         self.s.add(run_row)
         raws, ok_sources = self.fetch(res)

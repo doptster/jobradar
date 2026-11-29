@@ -10,8 +10,14 @@ resolution-markers = [
 members = [
     "jobradar-api",
     "jobradar-core",
+    "jobradar-dedupe",
+    "jobradar-normalizer",
     "jobradar-orchestrator",
+    "jobradar-skill-extractor",
+    "jobradar-sources-ats",
+    "jobradar-sources-mcf",
     "jobradar-storage",
+    "jobradar-title-taxonomy",
     "jobradar-worker",
     "jobradar-workspace",
 ]
@@ -477,6 +483,28 @@ requires-dist = [
 ]
 
 [[package]]
+name = "jobradar-dedupe"
+version = "0.1.0"
+source = { editable = "packages/dedupe" }
+dependencies = [
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
+
+[[package]]
+name = "jobradar-normalizer"
+version = "0.1.0"
+source = { editable = "packages/normalizer" }
+dependencies = [
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
+
+[[package]]
 name = "jobradar-orchestrator"
 version = "0.1.0"
 source = { editable = "packages/orchestrator" }
@@ -489,6 +517,47 @@ dependencies = [
 requires-dist = [
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-storage", editable = "packages/storage" },
+]
+
+[[package]]
+name = "jobradar-skill-extractor"
+version = "0.1.0"
+source = { editable = "packages/skill-extractor" }
+dependencies = [
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
+
+[[package]]
+name = "jobradar-sources-ats"
+version = "0.1.0"
+source = { editable = "packages/sources/sources-ats" }
+dependencies = [
+    { name = "httpx" },
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "jobradar-core", editable = "packages/core" },
+]
+
+[[package]]
+name = "jobradar-sources-mcf"
+version = "0.1.0"
+source = { editable = "packages/sources/sources-mcf" }
+dependencies = [
+    { name = "httpx" },
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "jobradar-core", editable = "packages/core" },
 ]
 
 [[package]]
@@ -509,6 +578,17 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "sqlalchemy", specifier = ">=2.0.36" },
 ]
+
+[[package]]
+name = "jobradar-title-taxonomy"
+version = "0.1.0"
+source = { editable = "packages/title-taxonomy" }
+dependencies = [
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
 
 [[package]]
 name = "jobradar-worker"

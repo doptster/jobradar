@@ -28,13 +28,17 @@ search:
   exclude_keywords: [intern, internship]
 
 sources:
-  mycareersfuture: true                # SG gov board, public API, salaries listed
-  greenhouse:
-    boards: [grab, wise, stripe]       # company board tokens (boards.greenhouse.io/<token>)
-  lever:
-    companies: []
-  ashby:
-    companies: []
+  mycareersfuture: true                # SG gov board: public API, salaries listed
+  # Company watchlists (verified to have MY/SG/APAC roles, Nov 2026). Add your own:
+  # the board token is the last part of the company's careers URL.
+  greenhouse:                          # boards.greenhouse.io/<token>
+    boards: [stripe, binance, okx, xendit, thunes, agoda, airbnb, coinbase, datadog,
+             twilio, okta, mongodb, elastic, gitlab]
+  lever:                               # jobs.lever.co/<token>
+    boards: [ninjavan, crypto, nium]
+    names: { ninjavan: Ninja Van, crypto: Crypto.com, nium: Nium }
+  ashby:                               # jobs.ashbyhq.com/<token>
+    boards: [airwallex, notion]
   jobstreet: { enabled: false }        # Phase 2
   linkedin: { enabled: false }         # opt-in; scraping may violate ToS
   indeed: { enabled: false }
