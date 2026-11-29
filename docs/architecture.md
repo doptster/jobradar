@@ -113,3 +113,29 @@ an outage never looks like a wave of closed jobs.
 uv run scripts/new_module.py fit-score --kind fit_scorer --impl rule --cls RuleScorer
 uv sync --all-packages
 ```
+
+## Package map (as built)
+
+| Package | Implements | Plugins (`config.yaml` name) |
+|---|---|---|
+| `core` | models, config, contracts, events, registry, contract tests | – |
+| `storage` | SQLAlchemy tables, repositories, Alembic migrations | – |
+| `orchestrator` | crawl pipeline, scoring stage, profile from resume | – |
+| `sources/sources-ats` | `JobSource` | `greenhouse`, `lever`, `ashby` |
+| `sources/sources-mcf` | `JobSource` | `mycareersfuture` |
+| `sources/sources-jobspy` | `JobSource` (opt-in, optional extra) | `linkedin`, `indeed` |
+| `title-taxonomy` | `TitleExpander` | `taxonomy` |
+| `normalizer` | `Normalizer` | `default` |
+| `dedupe` | `Deduper` | `fingerprint` |
+| `skill-extractor` | `SkillExtractor` | `keyword` |
+| `salary-estimator` | `SalaryEstimator` | `gbm`, `median` |
+| `fit-score` | `FitScorer` | `rule` |
+| `tracker` | application state machine | – |
+| `llm` | `LLMProvider` | `claude`, `openai`, `ollama`, `fake` |
+| `resume` | parse / tailor / render | – |
+| `apply-assist` | cover letter, answers, checklist | – |
+| `analytics` | market + personal reports, `ResponsePredictor` | `heuristic`, `learned` |
+
+In the module map, `market-analytics`, `personal-analytics` and `response-predictor` all
+live in the single `analytics` package. They're small and share inputs, so they can be
+split later if one grows.
