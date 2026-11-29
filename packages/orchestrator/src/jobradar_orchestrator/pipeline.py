@@ -162,10 +162,22 @@ class CrawlPipeline:
                 "skills": skills,
             }
         )
-        if self.salary and job.salary is None:
-            est = self.salary.estimate(job, self.cfg.search.salary.currency)
-            job = job.model_copy(update={"salary_estimate": est})
         return job
+
+    def estimate_salaries(self, jobs: list[Job], labelled_extra: list[Job]) -> list[Job]:
+        """Train on every listed salary we know (this crawl + history), fill the gaps."""
+        if not self.salary:
+            return jobs
+        seen = {j.fingerprint for j in labelled_extra}
+        train = labelled_extra + [j for j in jobs if j.salary and j.fingerprint not in seen]
+        self.salary.fit(train)
+        cur = self.cfg.search.salary.currency
+        return [
+            j
+            if j.salary
+            else j.model_copy(update={"salary_estimate": self.salary.estimate(j, cur)})
+            for j in jobs
+        ]
 
     def score_all(self, profile: Profile | None = None) -> int:
         """(Re)score every active job with the configured scorer. Cheap: pure rules."""
@@ -193,6 +205,7 @@ class CrawlPipeline:
         raws, ok_sources = self.fetch(res)
 
         jobs: list[Job] = []
+        labelled: list[Job] = []  # software jobs with listed pay, wanted or not
         for r in raws:
             try:
                 job = self.enrich(self.normalizer.normalize(r))
@@ -201,7 +214,16 @@ class CrawlPipeline:
                 continue
             if self.wanted(job):
                 jobs.append(job)
+            elif job.salary and job.title_family:
+                labelled.append(job)
         res.kept = len(jobs)
+        if self.salary:
+            try:
+                history = JobRepo(self.s).listed_salaries()
+                jobs = self.estimate_salaries(jobs, labelled + history)
+            except Exception as e:
+                log.exception("salary estimation failed")
+                res.errors["salary_estimator"] = f"{type(e).__name__}: {e}"
 
         repo = JobRepo(self.s)
         existing = repo.get_many([j.fingerprint for j in jobs])

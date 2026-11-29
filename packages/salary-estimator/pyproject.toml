@@ -1,0 +1,20 @@
+[project]
+name = "jobradar-salary-estimator"
+version = "0.1.0"
+description = "JobRadar salary_estimator module (SalaryEstimator)"
+requires-python = ">=3.12"
+dependencies = ["jobradar-core", "scikit-learn>=1.5", "numpy>=1.26"]
+
+[project.entry-points."jobradar.salary_estimators"]
+gbm = "jobradar_salary_estimator.gbm:GBMSalaryEstimator"
+median = "jobradar_salary_estimator.median:MedianSalaryEstimator"
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_salary_estimator"]

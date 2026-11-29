@@ -5,10 +5,20 @@ from pathlib import Path
 
 import pytest
 from jobradar_core import registry
-from jobradar_core.config import AppConfig
+from jobradar_core.config import AppConfig, ModuleChoice
 from jobradar_core.contracts import TitleInfo
 from jobradar_core.events import EventBus, JobDiscovered
-from jobradar_core.models import Country, FitScore, Job, Level, RawJob, SearchQuery, Track
+from jobradar_core.models import (
+    Country,
+    FitScore,
+    Job,
+    Level,
+    RawJob,
+    SalaryRange,
+    SalarySource,
+    SearchQuery,
+    Track,
+)
 from jobradar_orchestrator import CrawlPipeline
 from jobradar_storage import JobRepo, make_engine, make_session_factory
 from jobradar_storage.migrate import upgrade
@@ -161,3 +171,23 @@ def test_failing_source_is_isolated_and_does_not_expire(session: Session) -> Non
     CrawlPipeline(_cfg(), session).run()
     res = CrawlPipeline(_cfg(fail=True), session).run()
     assert "fakeboard" in res.errors and res.deactivated == 0
+
+
+class FakeSalary:
+    name, version = "fake", "1"
+    trained_on = 0
+
+    def fit(self, labelled: list[Job]) -> None:
+        FakeSalary.trained_on = len(labelled)
+
+    def estimate(self, job: Job, currency: str) -> "SalaryRange":
+        return SalaryRange(currency=currency, min=1, max=2, source=SalarySource.ESTIMATED)
+
+
+def test_salary_estimates_fill_gaps(session: Session) -> None:
+    registry.register("salary_estimator", "fake", FakeSalary)
+    cfg = _cfg()
+    cfg.modules.salary_estimator = ModuleChoice(impl="fake")
+    CrawlPipeline(cfg, session).run()
+    jobs, _ = JobRepo(session).search(__import__("jobradar_storage").JobFilter())
+    assert jobs and all(j.salary_estimate and j.salary_estimate.source == "estimated" for j in jobs)

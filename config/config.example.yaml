@@ -32,23 +32,25 @@ sources:
   # Company watchlists (verified to have MY/SG/APAC roles, Nov 2026). Add your own:
   # the board token is the last part of the company's careers URL.
   greenhouse:                          # boards.greenhouse.io/<token>
-    boards: [stripe, binance, okx, xendit, thunes, agoda, airbnb, coinbase, datadog,
+    boards: [bybit, stripe, binance, okx, xendit, thunes, agoda, airbnb, coinbase, datadog,
              twilio, okta, mongodb, elastic, gitlab]
   lever:                               # jobs.lever.co/<token>
     boards: [ninjavan, crypto, nium]
     names: { ninjavan: Ninja Van, crypto: Crypto.com, nium: Nium }
   ashby:                               # jobs.ashbyhq.com/<token>
     boards: [airwallex, notion]
-  jobstreet: { enabled: false }        # Phase 2
-  linkedin: { enabled: false }         # opt-in; scraping may violate ToS
-  indeed: { enabled: false }
+  # Opt-in scrapers (LinkedIn/Indeed via python-jobspy). These sites' Terms of Service
+  # forbid scraping. Enable only if you accept that:
+  #   pip install 'jobradar-sources-jobspy[scrape]'
+  linkedin: { enabled: false, results_wanted: 30 }
+  indeed: { enabled: false, results_wanted: 30 }
 
 modules:                               # pick an implementation per module
   title_expander: { impl: taxonomy }
   normalizer:     { impl: default }
   deduper:        { impl: fingerprint }
   skill_extractor: { impl: keyword }
-  salary_estimator: { impl: none }     # Phase 2: gbm
+  salary_estimator: { impl: gbm }      # gbm | median | none
   fit_scorer:     { impl: rule }       # later: embedding, ensemble
 
 llm:

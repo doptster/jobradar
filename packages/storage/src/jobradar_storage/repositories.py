@@ -80,6 +80,16 @@ class JobRepo:
         self.s.add(_job_to_row(job, row))
         return row is None
 
+    def listed_salaries(self, limit: int = 20_000) -> list[Job]:
+        """Jobs (active or not) whose salary was listed: training data for estimators."""
+        rows = self.s.scalars(
+            select(JobRow)
+            .where(JobRow.salary_source == "listed")
+            .order_by(JobRow.last_seen.desc())
+            .limit(limit)
+        )
+        return [Job.model_validate(r.data) for r in rows]
+
     def mark_inactive_except(self, seen: set[str]) -> int:
         n = 0
         for row in self.s.scalars(select(JobRow).where(JobRow.active.is_(True))):

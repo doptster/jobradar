@@ -26,7 +26,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
           <p className="text-fg-muted">
             {job.company} · {job.location ?? job.country} · {job.level} · posted {since(job.posted_at ?? job.first_seen)}
           </p>
-          <p className="mt-1"><SalaryText job={job} /></p>
+          <p className="mt-1"><SalaryText job={job} detail /></p>
         </div>
       </header>
 

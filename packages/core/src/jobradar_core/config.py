@@ -69,7 +69,7 @@ class ModulesConfig(BaseModel):
     normalizer: ModuleChoice = ModuleChoice(impl="default")
     deduper: ModuleChoice = ModuleChoice(impl="fingerprint")
     skill_extractor: ModuleChoice = ModuleChoice(impl="keyword")
-    salary_estimator: ModuleChoice = ModuleChoice(impl="none")
+    salary_estimator: ModuleChoice = ModuleChoice(impl="gbm")
     fit_scorer: ModuleChoice = ModuleChoice(impl="rule")
 
 

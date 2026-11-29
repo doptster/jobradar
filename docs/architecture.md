@@ -99,7 +99,7 @@ flowchart TB
 | Fetch | `JobSource` | `greenhouse`, `lever`, `ashby`, `mycareersfuture` | ✅ |
 | Normalise | `Normalizer` | `default` | ✅ |
 | Skills | `SkillExtractor` | `keyword` | ✅ |
-| Salary estimate | `SalaryEstimator` | `gbm` | Phase 2 |
+| Salary estimate | `SalaryEstimator` | `gbm` (calibrated), `median` | ✅ |
 | Dedupe | `Deduper` | `fingerprint` | ✅ |
 | Fit score | `FitScorer` | `rule` (later `ensemble`) | ✅ |
 
