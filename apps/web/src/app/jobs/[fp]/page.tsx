@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FitBadge } from "@/components/FitBadge";
+import { SalaryText } from "@/components/SalaryText";
+import { StatusPill } from "@/components/StatusPill";
+import { trackJob } from "@/lib/actions";
+import { api, since, type Job } from "@/lib/api";
+
+const LABELS: Record<string, string> = { level: "Level", skills: "Skills", salary: "Salary", location: "Location", recency: "Recency" };
+
+export default async function JobPage({ params }: { params: Promise<{ fp: string }> }) {
+  const { fp } = await params;
+  let job: Job;
+  try {
+    job = await api<Job>(`/jobs/${fp}`);
+  } catch {
+    notFound();
+  }
+  return (
+    <article className="max-w-3xl">
+      <Link href="/" className="text-sm text-fg-muted hover:text-fg">← Jobs</Link>
+      <header className="mt-3 flex gap-4">
+        <FitBadge score={job.fit?.score} />
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold">{job.title}</h1>
+          <p className="text-fg-muted">
+            {job.company} · {job.location ?? job.country} · {job.level} · posted {since(job.posted_at ?? job.first_seen)}
+          </p>
+          <p className="mt-1"><SalaryText job={job} /></p>
+        </div>
+      </header>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a href={job.url} target="_blank" rel="noreferrer" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white">Open job posting ↗</a>
+        {job.application_status ? (
+          <Link href="/tracker" className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">Tracking: <StatusPill status={job.application_status} /></Link>
+        ) : (
+          <form action={trackJob}>
+            <input type="hidden" name="fingerprint" value={job.fingerprint} />
+            <button className="rounded-md border border-border px-4 py-2 text-sm hover:bg-surface-2">Save to tracker</button>
+          </form>
+        )}
+      </div>
+
+      {job.fit && (
+        <section className="mt-6 rounded-lg border border-border bg-surface p-4">
+          <h2 className="font-medium">Why this score</h2>
+          <dl className="mt-3 space-y-2">
+            {Object.entries(job.fit.components).map(([k, v]) => (
+              <div key={k} className="flex items-center gap-3 text-sm">
+                <dt className="w-20 text-fg-muted">{LABELS[k] ?? k}</dt>
+                <dd className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+                  <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(v * 100)}%` }} />
+                </dd>
+                <span className="w-10 text-right tabular-nums">{Math.round(v * 100)}</span>
+              </div>
+            ))}
+          </dl>
+          <ul className="mt-3 list-disc pl-5 text-sm text-fg-muted">
+            {job.fit.reasons.map((r) => <li key={r}>{r}</li>)}
+          </ul>
+          <p className="mt-2 text-xs text-fg-muted">Scored by {job.fit.impl}</p>
+        </section>
+      )}
+
+      {job.skills.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {job.skills.map((s) => <span key={s} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs">{s}</span>)}
+        </div>
+      )}
+
+      <section className="mt-6">
+        <h2 className="font-medium">Description</h2>
+        <div className="mt-2 whitespace-pre-line text-sm leading-relaxed">{job.description || "No description provided."}</div>
+        <p className="mt-4 text-xs text-fg-muted">Sources: {job.sources.join(", ")}</p>
+      </section>
+    </article>
+  );
+}

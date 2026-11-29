@@ -1,0 +1,88 @@
+from datetime import UTC, datetime, timedelta
+
+from jobradar_core.config import SearchPrefs
+from jobradar_core.models import (
+    Country,
+    Job,
+    Level,
+    Profile,
+    SalaryRange,
+    SalarySource,
+    WorkMode,
+)
+from jobradar_core.testing import check_fit_scorer
+from jobradar_fit_score import RuleScorer
+
+PREFS = SearchPrefs.model_validate(
+    {
+        "titles": ["Lead Engineer"],
+        "levels": ["lead", "staff", "head"],
+        "regions": [{"country": "MY", "cities": ["Kuala Lumpur"]}, {"country": "SG"}],
+        "salary": {"currency": "MYR", "min_monthly": 20000},
+        "nice_to_have": ["kubernetes"],
+    }
+)
+ME = Profile(skills=["python", "aws", "kotlin"])
+
+
+def job(**kw: object) -> Job:
+    base: dict[str, object] = dict(
+        title="Staff Engineer",
+        company="Acme",
+        url="u",
+        country=Country.MY,
+        city="Kuala Lumpur",
+        level=Level.STAFF,
+        skills=["python", "aws", "kubernetes"],
+        salary=SalaryRange(currency="MYR", min=22000, max=30000),
+        posted_at=datetime.now(UTC) - timedelta(days=2),
+    )
+    return Job.model_validate(base | kw)
+
+
+def test_contract() -> None:
+    check_fit_scorer(RuleScorer(), ME, PREFS, job())
+
+
+def test_perfect_match_scores_high_with_reasons() -> None:
+    fs = RuleScorer().score(ME, PREFS, job())
+    assert fs.score >= 95
+    assert any("Skills" in r for r in fs.reasons) and any("Kuala Lumpur" in r for r in fs.reasons)
+
+
+def test_each_component_moves_score() -> None:
+    s = RuleScorer()
+    base = s.score(ME, PREFS, job()).score
+    assert s.score(ME, PREFS, job(level=Level.JUNIOR)).score < base
+    assert s.score(ME, PREFS, job(skills=["rust", "elixir"])).score < base
+    low = SalaryRange(currency="MYR", min=8000, max=10000)
+    assert s.score(ME, PREFS, job(salary=low)).score < base
+    assert s.score(ME, PREFS, job(country=Country.OTHER, city=None)).score < base
+    old = datetime.now(UTC) - timedelta(days=90)
+    assert s.score(ME, PREFS, job(posted_at=old)).score < base
+
+
+def test_estimated_salary_used_and_labelled() -> None:
+    est = SalaryRange(currency="MYR", min=25000, max=32000, source=SalarySource.ESTIMATED)
+    fs = RuleScorer().score(ME, PREFS, job(salary=None, salary_estimate=est))
+    assert fs.components["salary"] == 1.0
+    assert any("estimated" in r for r in fs.reasons)
+
+
+def test_missing_must_have_halves_score() -> None:
+    prefs = PREFS.model_copy(update={"must_have": ["fintech"]})
+    a = RuleScorer().score(ME, PREFS, job()).score
+    b = RuleScorer().score(ME, prefs, job()).score
+    assert b == round(a / 2, 1) or abs(b - a / 2) < 0.2
+
+
+def test_remote_outside_countries_partial_credit() -> None:
+    fs = RuleScorer().score(
+        ME, PREFS, job(country=Country.OTHER, city=None, work_mode=WorkMode.REMOTE)
+    )
+    assert fs.components["location"] == 0.7
+
+
+def test_custom_weights_normalised() -> None:
+    s = RuleScorer(weights={"skills": 1.0, "level": 0, "salary": 0, "location": 0, "recency": 0})
+    assert s.score(ME, PREFS, job(skills=["python"])).score == 100

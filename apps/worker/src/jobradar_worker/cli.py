@@ -59,6 +59,18 @@ def crawl(config: ConfigOpt = None) -> None:
 
 
 @app.command()
+def rescore(config: ConfigOpt = None) -> None:
+    """Recompute fit scores for all active jobs (after changing preferences)."""
+    from jobradar_orchestrator import CrawlPipeline
+    from jobradar_storage import make_engine, make_session_factory
+
+    cfg = _cfg(config)
+    with make_session_factory(make_engine(cfg.storage.database_url))() as s:
+        n = CrawlPipeline(cfg, s).score_all()
+    typer.secho(f"scored {n} jobs", fg="green")
+
+
+@app.command()
 def schedule(config: ConfigOpt = None) -> None:
     """Run the crawl on `schedule.crawl_cron` forever (used by the worker container)."""
     from apscheduler.schedulers.blocking import BlockingScheduler

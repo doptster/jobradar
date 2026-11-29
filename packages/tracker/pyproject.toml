@@ -1,0 +1,16 @@
+[project]
+name = "jobradar-tracker"
+version = "0.1.0"
+description = "JobRadar application tracker: status state machine + StatusChanged events"
+requires-python = ">=3.12"
+dependencies = ["jobradar-core"]
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_tracker"]

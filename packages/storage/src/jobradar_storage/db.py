@@ -74,6 +74,21 @@ class CrawlRunRow(Base):
     errors: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
+class FitScoreRow(Base):
+    """Output of a FitScorer implementation, keyed by impl@version so versions coexist."""
+
+    __tablename__ = "fit_scores"
+
+    job_fingerprint: Mapped[str] = mapped_column(
+        ForeignKey("jobs.fingerprint", ondelete="CASCADE"), primary_key=True
+    )
+    impl: Mapped[str] = mapped_column(String(64), primary_key=True)
+    score: Mapped[float] = mapped_column(Float, index=True)
+    components: Mapped[dict[str, Any]] = mapped_column(JSON)
+    reasons: Mapped[list[str]] = mapped_column(JSON)
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 Index("ix_jobs_filter", JobRow.active, JobRow.country, JobRow.level)
 
 

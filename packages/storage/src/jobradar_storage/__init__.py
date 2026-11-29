@@ -2,6 +2,23 @@
 and migration branches (see docs/adr/0003-module-owned-tables.md)."""
 
 from .db import Base, make_engine, make_session_factory
-from .repositories import ApplicationRepo, JobRepo
+from .repositories import (
+    ApplicationRepo,
+    CrawlRunRepo,
+    FitScoreRepo,
+    JobFilter,
+    JobRepo,
+    ScoredJob,
+)
 
-__all__ = ["ApplicationRepo", "Base", "JobRepo", "make_engine", "make_session_factory"]
+__all__ = [
+    "ApplicationRepo",
+    "Base",
+    "CrawlRunRepo",
+    "FitScoreRepo",
+    "JobFilter",
+    "JobRepo",
+    "ScoredJob",
+    "make_engine",
+    "make_session_factory",
+]

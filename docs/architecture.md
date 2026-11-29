@@ -95,13 +95,13 @@ flowchart TB
 
 | Stage | Contract | Default impl | Status |
 |---|---|---|---|
-| Title expansion | `TitleExpander` | `taxonomy` | Phase 1 |
-| Fetch | `JobSource` | `greenhouse`, `lever`, `ashby`, `mycareersfuture` | Phase 1 |
-| Normalise | `Normalizer` | `default` | Phase 1 |
-| Skills | `SkillExtractor` | `keyword` | Phase 1 |
+| Title expansion | `TitleExpander` | `taxonomy` | ✅ |
+| Fetch | `JobSource` | `greenhouse`, `lever`, `ashby`, `mycareersfuture` | ✅ |
+| Normalise | `Normalizer` | `default` | ✅ |
+| Skills | `SkillExtractor` | `keyword` | ✅ |
 | Salary estimate | `SalaryEstimator` | `gbm` | Phase 2 |
-| Dedupe | `Deduper` | `fingerprint` | Phase 1 |
-| Fit score | `FitScorer` | `rule` → `ensemble` | Phase 1 |
+| Dedupe | `Deduper` | `fingerprint` | ✅ |
+| Fit score | `FitScorer` | `rule` (later `ensemble`) | ✅ |
 
 The orchestrator isolates failures: if one source fails, its error is recorded and the
 rest of the run continues. Jobs are only marked expired when every source succeeded, so

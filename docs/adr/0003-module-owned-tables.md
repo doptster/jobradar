@@ -1,10 +1,16 @@
-# ADR 0003: Modules own their tables
+# ADR 0003: Where module data lives
 
-- **Status:** accepted
-- **Context:** Modules must evolve independently, including their storage.
-- **Decision:** `jobradar-storage` holds only the core tables (`jobs`, `applications`,
-  `status_transitions`, `crawl_runs`). A feature module that needs storage creates tables
-  prefixed with its name (e.g. `fit_scores`) in its own Alembic branch. It registers that
-  branch through `version_locations`. Modules read core data only through
-  `jobradar_storage` repositories.
-- **Consequences:** Dropping or replacing a module never needs a migration in another one.
+- **Status:** accepted (revised in Phase 1)
+- **Context:** Modules must evolve independently, including their storage. Giving every
+  module its own Alembic branch costs a lot for modules that are pure computations.
+- **Decision:**
+  - **Pure-compute modules** (fit-score, salary-estimator, taxonomy…) own no tables.
+    `jobradar-storage` persists their *outputs* in result tables keyed by `impl@version`
+    (e.g. `fit_scores`). That lets versions coexist, be compared and be recomputed.
+  - **Stateful modules** (e.g. a future prep-planner with progress tracking) may add tables
+    prefixed with their name in their own Alembic branch, registered through
+    `version_locations`.
+  - Modules never import each other's storage. They read core data through
+    `jobradar_storage` repositories.
+- **Consequences:** Most modules stay dependency-free, and swapping a scorer needs no
+  migration. Stateful modules keep the option to own their schema.

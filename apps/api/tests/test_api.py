@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from jobradar_core.models import Country, Job
-from jobradar_storage import JobRepo, make_engine, make_session_factory
+from jobradar_core.models import Country, FitScore, Job, Level
+from jobradar_storage import FitScoreRepo, JobRepo, make_engine, make_session_factory
 from jobradar_storage.migrate import upgrade
 
 ROOT = Path(__file__).parents[3]
@@ -20,7 +20,13 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     deps._factory.cache_clear()
     upgrade()
     with make_session_factory(make_engine(url))() as s:
-        JobRepo(s).upsert(Job(title="Staff Engineer", company="Acme", url="u", country=Country.SG))
+        for title, lvl, score in [
+            ("Staff Engineer", Level.STAFF, 88.0),
+            ("Lead Engineer", Level.LEAD, 60.0),
+        ]:
+            j = Job(title=title, company="Acme", url="u", country=Country.SG, level=lvl)
+            JobRepo(s).upsert(j)
+            FitScoreRepo(s).upsert(j.fingerprint, FitScore(score=score, impl="rule@0.1.0"))
         s.commit()
     from jobradar_api.main import app
 
@@ -31,14 +37,35 @@ def test_health(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
 
 
-def test_jobs_list_and_get(client: TestClient) -> None:
+def test_jobs_sorted_by_fit(client: TestClient) -> None:
     page = client.get("/jobs", params={"country": "SG"}).json()
-    assert page["total"] == 1
+    assert page["total"] == 2
+    assert [j["fit"]["score"] for j in page["items"]] == [88.0, 60.0]
+    assert client.get("/jobs", params={"min_fit": 70}).json()["total"] == 1
     fp = page["items"][0]["fingerprint"]
-    assert client.get(f"/jobs/{fp}").json()["title"] == "Staff Engineer"
+    assert client.get(f"/jobs/{fp}").json()["fit"]["score"] == 88.0
     assert client.get("/jobs/missing").status_code == 404
 
 
-def test_modules_endpoint(client: TestClient) -> None:
-    body = client.get("/modules").json()
-    assert body["fit_scorer"]["active"] == "rule"
+def test_tracker_flow(client: TestClient) -> None:
+    fp = client.get("/jobs").json()["items"][0]["fingerprint"]
+    a = client.post("/applications", json={"job_fingerprint": fp}).json()
+    assert a["status"] == "saved" and "applied" in a["allowed"]
+    assert client.post("/applications", json={"job_fingerprint": fp}).status_code == 409
+    a = client.post(f"/applications/{a['id']}/transition", json={"to": "applied"}).json()
+    assert a["status"] == "applied" and len(a["history"]) == 2
+    bad = client.post(f"/applications/{a['id']}/transition", json={"to": "accepted"})
+    assert bad.status_code == 409
+    a = client.patch(f"/applications/{a['id']}", json={"notes": "referred by Sam"}).json()
+    assert a["notes"] == "referred by Sam"
+    board = client.get("/tracker/board").json()["columns"]
+    applied = next(c for c in board if c["status"] == "applied")
+    assert applied["items"][0]["job"]["fit"] == 88.0
+    job = client.get(f"/jobs/{fp}").json()
+    assert job["application_status"] == "applied"
+
+
+def test_stats_and_modules(client: TestClient) -> None:
+    st = client.get("/stats").json()
+    assert st["active_jobs"] == 2 and st["by_country"] == {"SG": 2}
+    assert client.get("/modules").json()["fit_scorer"]["active"] == "rule"

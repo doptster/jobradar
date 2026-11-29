@@ -1,4 +1,4 @@
-// Typed client for the JobRadar API. Server components call it directly.
+// Typed client for the JobRadar API. Server components and server actions call it.
 export const API_URL = process.env.JOBRADAR_API_URL ?? "http://localhost:8000";
 
 export type SalaryRange = {
@@ -10,6 +10,12 @@ export type SalaryRange = {
   confidence: "low" | "medium" | "high";
 };
 
+export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string };
+
+export type Status =
+  | "saved" | "applying" | "applied" | "screening" | "interviewing"
+  | "offer" | "accepted" | "rejected" | "ghosted" | "withdrawn";
+
 export type Job = {
   fingerprint: string;
   title: string;
@@ -17,29 +23,67 @@ export type Job = {
   url: string;
   country: string;
   city: string | null;
+  location: string | null;
   work_mode: string;
   level: string;
   track: string;
+  description: string;
   skills: string[];
   salary: SalaryRange | null;
   salary_estimate: SalaryRange | null;
   sources: string[];
+  posted_at: string | null;
   first_seen: string;
   active: boolean;
+  fit: Fit | null;
+  application_id: string | null;
+  application_status: Status | null;
 };
 
 export type JobPage = { items: Job[]; total: number };
 
+export type Application = {
+  id: string;
+  job_fingerprint: string;
+  status: Status;
+  notes: string;
+  created_at: string;
+  history: { from_status: Status | null; to_status: Status; at: string; note: string | null }[];
+  allowed: Status[];
+  job: { fingerprint: string; title: string; company: string; country: string; city: string | null; url: string; fit: number | null } | null;
+};
+
+export type Board = { columns: { status: Status; items: Application[] }[] };
+
+export type Stats = {
+  active_jobs: number;
+  new_this_week: number;
+  by_country: Record<string, number>;
+  applications: Record<string, number>;
+  last_crawl: { started_at: string; finished_at: string | null; discovered: number; updated: number; errors: Record<string, string> } | null;
+};
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init });
-  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
   return res.json() as Promise<T>;
 }
 
-export function formatSalary(job: Job): { text: string; estimated: boolean } | null {
+export function salaryOf(job: Pick<Job, "salary" | "salary_estimate">) {
   const s = job.salary ?? job.salary_estimate;
   if (!s || (s.min == null && s.max == null)) return null;
   const k = (n: number | null) => (n == null ? "?" : `${Math.round(n / 1000)}k`);
-  const text = `${s.currency} ${k(s.min)}–${k(s.max)}/mo`;
-  return { text, estimated: s.source === "estimated" };
+  return { text: `${s.currency} ${k(s.min)}–${k(s.max)}/mo`, estimated: s.source === "estimated", confidence: s.confidence };
 }
+
+export function since(iso: string | null): string {
+  if (!iso) return "";
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  return d <= 0 ? "today" : d === 1 ? "1 day ago" : d < 30 ? `${d} days ago` : `${Math.floor(d / 30)} mo ago`;
+}
+
+export const STATUS_LABEL: Record<Status, string> = {
+  saved: "Saved", applying: "Applying", applied: "Applied", screening: "Screening",
+  interviewing: "Interviewing", offer: "Offer", accepted: "Accepted", rejected: "Rejected",
+  ghosted: "Ghosted", withdrawn: "Withdrawn",
+};

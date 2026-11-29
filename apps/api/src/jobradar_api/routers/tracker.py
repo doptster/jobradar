@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from jobradar_core.models import Application
+from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
+from jobradar_tracker import COLUMNS, InvalidTransition, allowed, transition
+
+from ..deps import ConfigDep, SessionDep, fit_impl
+from ..schemas import (
+    ApplicationCreate,
+    ApplicationOut,
+    Board,
+    BoardColumn,
+    JobSummary,
+    NotesIn,
+    TransitionIn,
+)
+
+router = APIRouter(tags=["tracker"])
+
+
+def _out(a: Application, s: SessionDep, impl: str | None) -> ApplicationOut:
+    job = JobRepo(s).get(a.job_fingerprint)
+    fit = FitScoreRepo(s).get(a.job_fingerprint, impl) if impl and job else None
+    summary = (
+        JobSummary(
+            fingerprint=job.fingerprint,
+            title=job.title,
+            company=job.company,
+            country=job.country.value,
+            city=job.city,
+            url=job.url,
+            fit=fit.score if fit else None,
+        )
+        if job
+        else None
+    )
+    return ApplicationOut.model_validate(
+        {**a.model_dump(), "job": summary, "allowed": allowed(a.status)}
+    )
+
+
+@router.get("/applications", response_model=list[ApplicationOut])
+def list_applications(s: SessionDep, cfg: ConfigDep) -> list[ApplicationOut]:
+    impl = fit_impl(cfg)
+    return [_out(a, s, impl) for a in ApplicationRepo(s).list()]
+
+
+@router.post("/applications", response_model=ApplicationOut, status_code=201)
+def create_application(body: ApplicationCreate, s: SessionDep, cfg: ConfigDep) -> ApplicationOut:
+    if JobRepo(s).get(body.job_fingerprint) is None:
+        raise HTTPException(404, "job not found")
+    repo = ApplicationRepo(s)
+    if repo.for_job(body.job_fingerprint):
+        raise HTTPException(409, "already tracked")
+    a = repo.create(body.job_fingerprint, body.status)
+    s.commit()
+    return _out(a, s, fit_impl(cfg))
+
+
+@router.post("/applications/{app_id}/transition", response_model=ApplicationOut)
+def move(app_id: str, body: TransitionIn, s: SessionDep, cfg: ConfigDep) -> ApplicationOut:
+    repo = ApplicationRepo(s)
+    a = repo.get(app_id)
+    if a is None:
+        raise HTTPException(404, "application not found")
+    try:
+        updated, t = transition(a, body.to, body.note)
+    except InvalidTransition as e:
+        raise HTTPException(409, str(e)) from e
+    repo.save_transition(app_id, t)
+    s.commit()
+    return _out(updated, s, fit_impl(cfg))
+
+
+@router.patch("/applications/{app_id}", response_model=ApplicationOut)
+def set_notes(app_id: str, body: NotesIn, s: SessionDep, cfg: ConfigDep) -> ApplicationOut:
+    repo = ApplicationRepo(s)
+    try:
+        repo.set_notes(app_id, body.notes)
+    except KeyError as e:
+        raise HTTPException(404, "application not found") from e
+    s.commit()
+    a = repo.get(app_id)
+    assert a is not None
+    return _out(a, s, fit_impl(cfg))
+
+
+@router.get("/tracker/board", response_model=Board)
+def board(s: SessionDep, cfg: ConfigDep) -> Board:
+    impl = fit_impl(cfg)
+    apps = [_out(a, s, impl) for a in ApplicationRepo(s).list()]
+    return Board(
+        columns=[
+            BoardColumn(
+                status=st,
+                items=sorted(
+                    [a for a in apps if a.status == st],
+                    key=lambda a: a.history[-1].at if a.history else a.created_at,
+                    reverse=True,
+                ),
+            )
+            for st in COLUMNS
+        ]
+    )

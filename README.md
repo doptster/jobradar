@@ -8,7 +8,7 @@ tailors your resume and plans your interview prep.
 It is generic: you describe yourself in one `config.yaml`, and nothing personal is
 hard-coded.
 
-> Status: **Phase 0 (skeleton)**. See the [roadmap](#roadmap).
+> Status: **Phase 1 (MVP)**: live crawling, fit scores and a tracker. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -68,7 +68,7 @@ uv run scripts/new_module.py fit-score --kind fit_scorer --impl rule --cls RuleS
 ## Roadmap
 
 - [x] **Phase 0:** monorepo, core contracts, plugin registry, storage and migrations, orchestrator, API, CLI, web shell, CI
-- [ ] **Phase 1:** ATS + MyCareersFuture sources, title taxonomy, normalizer, dedupe, rule fit score, tracker, job dashboard
+- [x] **Phase 1:** ATS + MyCareersFuture sources, title taxonomy, normalizer, dedupe, rule fit score, tracker, job dashboard
 - [ ] **Phase 2:** JobStreet, Glints, Hiredly and NodeFlair sources (+ opt-in LinkedIn/Indeed); salary estimator
 - [ ] **Phase 3:** resume PDF parsing, per-job tailoring diff, cover letter, assisted-apply pack
 - [ ] **Phase 4:** company dossier, question bank (sourced past questions + Q&A), 2-week plan, weekly routine

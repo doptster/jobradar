@@ -77,3 +77,22 @@ def test_application_transitions(session: Session) -> None:
         ApplicationStatus.SAVED,
         ApplicationStatus.APPLIED,
     ]
+
+
+def test_fit_scores_join_sort_and_filter(session: Session) -> None:
+    from jobradar_core.models import FitScore
+    from jobradar_storage import FitScoreRepo
+
+    repo, fits = JobRepo(session), FitScoreRepo(session)
+    a, b, c = (_job(t, None, None, None) for t in ("a", "b", "c"))
+    for j in (a, b, c):
+        repo.upsert(j)
+    fits.upsert(a.fingerprint, FitScore(score=40, impl="rule@1"))
+    fits.upsert(b.fingerprint, FitScore(score=90, impl="rule@1"))
+    fits.upsert(b.fingerprint, FitScore(score=10, impl="other@2"))  # other impl ignored
+    session.commit()
+    items, total = repo.search_scored(JobFilter(fit_impl="rule@1", sort="fit"))
+    assert [i.job.title for i in items] == ["b", "a", "c"] and total == 3
+    assert items[0].fit and items[0].fit.score == 90 and items[2].fit is None
+    items, total = repo.search_scored(JobFilter(fit_impl="rule@1", min_fit=50))
+    assert [i.job.title for i in items] == ["b"] and total == 1

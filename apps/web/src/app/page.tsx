@@ -1,83 +1,130 @@
-import { api, formatSalary, type JobPage } from "@/lib/api";
+import Link from "next/link";
+import { Chip } from "@/components/Chip";
+import { FitBadge } from "@/components/FitBadge";
+import { SalaryText } from "@/components/SalaryText";
+import { StatusPill } from "@/components/StatusPill";
+import { crawlNow, trackJob } from "@/lib/actions";
+import { api, since, type JobPage, type Stats } from "@/lib/api";
 
 type SP = Record<string, string | string[] | undefined>;
 
 const COUNTRIES = ["MY", "SG"];
 const LEVELS = ["senior", "lead", "staff", "principal", "manager", "head", "director"];
+const PAGE = 30;
 
-function toQuery(sp: SP): string {
+const list = (v: SP[string]) => (Array.isArray(v) ? v : v ? [v] : []);
+
+function qs(sp: SP, patch: Record<string, string | null> = {}): string {
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) {
-    for (const x of Array.isArray(v) ? v : v ? [v] : []) if (x !== "") q.append(k, x);
+  for (const [k, v] of Object.entries(sp)) for (const x of list(v)) if (x !== "") q.append(k, x);
+  for (const [k, v] of Object.entries(patch)) {
+    q.delete(k);
+    if (v != null) q.set(k, v);
   }
   return q.toString();
 }
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
+  const offset = Number(sp.offset ?? 0) || 0;
   let page: JobPage = { items: [], total: 0 };
+  let stats: Stats | null = null;
   let error: string | null = null;
   try {
-    page = await api<JobPage>(`/jobs?${toQuery(sp)}`);
+    [page, stats] = await Promise.all([
+      api<JobPage>(`/jobs?${qs(sp, { limit: String(PAGE), offset: String(offset), include_estimated: sp.est === "0" ? "false" : null, est: null })}`),
+      api<Stats>("/stats"),
+    ]);
   } catch (e) {
     error = String(e);
   }
-  const sel = (k: string) => new Set([sp[k]].flat().filter(Boolean) as string[]);
+  const sel = (k: string) => new Set(list(sp[k]));
 
   return (
     <section>
-      <h1 className="text-2xl font-semibold">Jobs</h1>
-      <form className="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <input name="q" defaultValue={(sp.q as string) ?? ""} placeholder="Title or company"
-          className="rounded-md border border-border bg-bg px-3 py-2 text-sm" />
-        <select name="country" multiple defaultValue={[...sel("country")]}
-          className="rounded-md border border-border bg-bg px-3 py-2 text-sm">
-          {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <select name="level" multiple defaultValue={[...sel("level")]}
-          className="rounded-md border border-border bg-bg px-3 py-2 text-sm">
-          {LEVELS.map((l) => <option key={l}>{l}</option>)}
-        </select>
-        <div className="flex flex-col gap-2 text-sm">
-          <input name="min_salary" type="number" defaultValue={(sp.min_salary as string) ?? ""}
-            placeholder="Min monthly salary" className="rounded-md border border-border bg-bg px-3 py-2" />
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="include_estimated" value="true"
-              defaultChecked={sp.include_estimated !== "false"} /> include estimated
-          </label>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Jobs</h1>
+          {stats && (
+            <p className="mt-1 text-sm text-fg-muted">
+              {stats.active_jobs} active · {stats.new_this_week} new this week
+              {stats.last_crawl && <> · last crawl {since(stats.last_crawl.started_at)}{!stats.last_crawl.finished_at && " (running…)"}</>}
+            </p>
+          )}
         </div>
-        <button className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white sm:col-span-2 lg:col-span-4">
-          Filter
-        </button>
+        <form action={crawlNow}>
+          <button className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Crawl now</button>
+        </form>
+      </header>
+
+      <form className="mt-4 space-y-3 rounded-lg border border-border bg-surface p-4">
+        <div className="flex flex-wrap gap-2">
+          <input name="q" defaultValue={(sp.q as string) ?? ""} placeholder="Search title or company"
+            className="min-w-0 flex-1 rounded-md border border-border bg-bg px-3 py-2 text-sm" />
+          <select name="sort" defaultValue={(sp.sort as string) ?? "fit"} className="rounded-md border border-border bg-bg px-2 py-2 text-sm">
+            <option value="fit">Best fit</option>
+            <option value="recent">Newest</option>
+            <option value="salary">Highest salary</option>
+          </select>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {COUNTRIES.map((c) => <Chip key={c} name="country" value={c} checked={sel("country").has(c)} />)}
+          <span className="mx-1 h-5 w-px bg-border" />
+          {LEVELS.map((l) => <Chip key={l} name="level" value={l} checked={sel("level").has(l)} />)}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <input name="min_salary" type="number" step="1000" defaultValue={(sp.min_salary as string) ?? ""} placeholder="Min salary / month"
+            className="w-44 rounded-md border border-border bg-bg px-3 py-2" />
+          <label className="flex items-center gap-2"><input type="checkbox" name="est" value="0" defaultChecked={sp.est === "0"} /> listed salaries only</label>
+          <select name="min_fit" defaultValue={(sp.min_fit as string) ?? ""} className="rounded-md border border-border bg-bg px-2 py-2">
+            <option value="">Any fit</option>
+            <option value="50">Fit ≥ 50</option>
+            <option value="70">Fit ≥ 70</option>
+            <option value="85">Fit ≥ 85</option>
+          </select>
+          <button className="ml-auto rounded-md bg-accent px-4 py-2 font-medium text-white">Apply filters</button>
+        </div>
       </form>
 
       {error && <p className="mt-4 text-sm text-red-500">API unreachable: {error}</p>}
       <p className="mt-4 text-sm text-fg-muted">{page.total} jobs</p>
-      <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-surface">
-        {page.items.map((j) => {
-          const sal = formatSalary(j);
-          return (
-            <li key={j.fingerprint} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <a href={j.url} target="_blank" rel="noreferrer" className="font-medium hover:text-accent">{j.title}</a>
-                <div className="text-sm text-fg-muted">
-                  {j.company} · {j.city ? `${j.city}, ` : ""}{j.country} · {j.level}
-                </div>
+      <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        {page.items.map((j) => (
+          <li key={j.fingerprint} className="flex gap-3 p-4">
+            <FitBadge score={j.fit?.score} />
+            <div className="min-w-0 flex-1">
+              <Link href={`/jobs/${j.fingerprint}`} className="font-medium hover:text-accent">{j.title}</Link>
+              <div className="text-sm text-fg-muted">
+                {j.company} · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
-              <div className="text-sm">
-                {sal ? (
-                  <span className={sal.estimated ? "text-estimated" : ""}>
-                    {sal.estimated ? "est. " : ""}{sal.text}
-                  </span>
-                ) : <span className="text-fg-muted">salary unknown</span>}
-              </div>
-            </li>
-          );
-        })}
+              <div className="mt-1 text-sm"><SalaryText job={j} /></div>
+              {j.fit && j.fit.reasons.length > 0 && (
+                <p className="mt-1 truncate text-xs text-fg-muted">{j.fit.reasons.slice(0, 2).join(" · ")}</p>
+              )}
+            </div>
+            <div className="shrink-0 self-center">
+              {j.application_status ? (
+                <StatusPill status={j.application_status} />
+              ) : (
+                <form action={trackJob}>
+                  <input type="hidden" name="fingerprint" value={j.fingerprint} />
+                  <button className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Save</button>
+                </form>
+              )}
+            </div>
+          </li>
+        ))}
         {page.items.length === 0 && !error && (
-          <li className="p-6 text-center text-sm text-fg-muted">No jobs yet — run <code>jobradar crawl</code>.</li>
+          <li className="p-6 text-center text-sm text-fg-muted">No jobs match. Loosen the filters or click “Crawl now”.</li>
         )}
       </ul>
+      {page.total > PAGE && (
+        <nav className="mt-4 flex justify-between text-sm">
+          {offset > 0 ? <Link className="text-accent" href={`/?${qs(sp, { offset: String(Math.max(0, offset - PAGE)) })}`}>← Previous</Link> : <span />}
+          <span className="text-fg-muted">{offset + 1}–{Math.min(offset + PAGE, page.total)} of {page.total}</span>
+          {offset + PAGE < page.total ? <Link className="text-accent" href={`/?${qs(sp, { offset: String(offset + PAGE) })}`}>Next →</Link> : <span />}
+        </nav>
+      )}
     </section>
   );
 }

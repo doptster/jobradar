@@ -11,6 +11,7 @@ members = [
     "jobradar-api",
     "jobradar-core",
     "jobradar-dedupe",
+    "jobradar-fit-score",
     "jobradar-normalizer",
     "jobradar-orchestrator",
     "jobradar-skill-extractor",
@@ -18,6 +19,7 @@ members = [
     "jobradar-sources-mcf",
     "jobradar-storage",
     "jobradar-title-taxonomy",
+    "jobradar-tracker",
     "jobradar-worker",
     "jobradar-workspace",
 ]
@@ -447,7 +449,9 @@ source = { editable = "apps/api" }
 dependencies = [
     { name = "fastapi" },
     { name = "jobradar-core" },
+    { name = "jobradar-orchestrator" },
     { name = "jobradar-storage" },
+    { name = "jobradar-tracker" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -460,7 +464,9 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "jobradar-core", editable = "packages/core" },
+    { name = "jobradar-orchestrator", editable = "packages/orchestrator" },
     { name = "jobradar-storage", editable = "packages/storage" },
+    { name = "jobradar-tracker", editable = "packages/tracker" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
 
@@ -486,6 +492,17 @@ requires-dist = [
 name = "jobradar-dedupe"
 version = "0.1.0"
 source = { editable = "packages/dedupe" }
+dependencies = [
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
+
+[[package]]
+name = "jobradar-fit-score"
+version = "0.1.0"
+source = { editable = "packages/fit-score" }
 dependencies = [
     { name = "jobradar-core" },
 ]
@@ -583,6 +600,17 @@ requires-dist = [
 name = "jobradar-title-taxonomy"
 version = "0.1.0"
 source = { editable = "packages/title-taxonomy" }
+dependencies = [
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
+
+[[package]]
+name = "jobradar-tracker"
+version = "0.1.0"
+source = { editable = "packages/tracker" }
 dependencies = [
     { name = "jobradar-core" },
 ]

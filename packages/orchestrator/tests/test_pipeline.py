@@ -8,7 +8,7 @@ from jobradar_core import registry
 from jobradar_core.config import AppConfig
 from jobradar_core.contracts import TitleInfo
 from jobradar_core.events import EventBus, JobDiscovered
-from jobradar_core.models import Country, Job, Level, RawJob, SearchQuery, Track
+from jobradar_core.models import Country, FitScore, Job, Level, RawJob, SearchQuery, Track
 from jobradar_orchestrator import CrawlPipeline
 from jobradar_storage import JobRepo, make_engine, make_session_factory
 from jobradar_storage.migrate import upgrade
@@ -59,6 +59,13 @@ class FakeSkills:
         return ["python"] if "python" in text.lower() else []
 
 
+class FakeScorer:
+    name, version = "fake", "1"
+
+    def score(self, profile: object, prefs: object, job: Job) -> "FitScore":
+        return FitScore(score=80 if job.level is Level.STAFF else 40, impl="fake@1")
+
+
 class FakeSource:
     name, version, supports_query = "fakeboard", "1", False
     calls = 0
@@ -96,6 +103,7 @@ def plugins() -> None:
         ("deduper", FakeDeduper),
         ("skill_extractor", FakeSkills),
         ("sources", FakeSource),
+        ("fit_scorer", FakeScorer),
     ]:
         registry.register(kind, "fake" if kind != "sources" else "fakeboard", f)
 
@@ -114,7 +122,7 @@ def _cfg(**source_opts: object) -> AppConfig:
             "modules": {
                 k: fake for k in ["title_expander", "normalizer", "deduper", "skill_extractor"]
             }
-            | {"salary_estimator": {"impl": "none"}, "fit_scorer": {"impl": "rule"}},
+            | {"salary_estimator": {"impl": "none"}, "fit_scorer": {"impl": "fake"}},
         }
     )
 
@@ -139,7 +147,11 @@ def test_run_filters_enriches_and_stores(session: Session) -> None:
         ("Staff Engineer", Level.STAFF, ("python",)),
         ("Lead Engineer", Level.LEAD, ("python",)),
     }
-    assert len(events) == 2
+    assert len(events) == 2 and res.scored == 2
+    from jobradar_storage import JobFilter
+
+    top = JobRepo(session).search_scored(JobFilter(fit_impl="fake@1", sort="fit"))[0][0]
+    assert top.job.title == "Staff Engineer" and top.fit and top.fit.score == 80
 
     res2 = CrawlPipeline(_cfg(), session, bus).run()
     assert (res2.discovered, res2.updated) == (0, 2)

@@ -16,6 +16,7 @@ from jobradar_core import registry
 from jobradar_core.config import AppConfig, ModuleChoice
 from jobradar_core.contracts import (
     Deduper,
+    FitScorer,
     JobSource,
     Normalizer,
     SalaryEstimator,
@@ -24,8 +25,8 @@ from jobradar_core.contracts import (
 )
 from jobradar_core.events import CrawlCompleted, EventBus, JobDiscovered, JobUpdated
 from jobradar_core.events import bus as default_bus
-from jobradar_core.models import Country, Job, Level, RawJob, SearchQuery, utcnow
-from jobradar_storage import JobRepo
+from jobradar_core.models import Country, Job, Level, Profile, RawJob, SearchQuery, utcnow
+from jobradar_storage import FitScoreRepo, JobFilter, JobRepo
 from jobradar_storage.db import CrawlRunRow
 from sqlalchemy.orm import Session
 
@@ -43,12 +44,25 @@ class CrawlResult:
     discovered: int = 0
     updated: int = 0
     deactivated: int = 0
+    scored: int = 0
     errors: dict[str, str] = field(default_factory=dict)
 
 
 def _make(kind: str, choice: ModuleChoice) -> Any:
     opts = {k: v for k, v in choice.model_dump().items() if k != "impl"}
     return registry.create(kind, choice.impl, **opts)
+
+
+def build_profile(cfg: AppConfig) -> Profile:
+    """Profile from config. Phase 3 enriches it from the parsed resume."""
+    p = cfg.profile
+    return Profile(
+        name=p.name,
+        current_title=p.current_title,
+        current_level=p.current_level,
+        years_experience=p.years_experience,
+        skills=p.skills,
+    )
 
 
 def build_queries(cfg: AppConfig, titles: list[str]) -> list[SearchQuery]:
@@ -83,6 +97,7 @@ class CrawlPipeline:
         self.deduper: Deduper = _make("deduper", m.deduper)
         self.skills: SkillExtractor = _make("skill_extractor", m.skill_extractor)
         self._families: set[str | None] = set()
+        self.scorer: FitScorer = _make("fit_scorer", m.fit_scorer)
         self.salary: SalaryEstimator | None = (
             None
             if m.salary_estimator.impl == "none"
@@ -152,6 +167,22 @@ class CrawlPipeline:
             job = job.model_copy(update={"salary_estimate": est})
         return job
 
+    def score_all(self, profile: Profile | None = None) -> int:
+        """(Re)score every active job with the configured scorer. Cheap: pure rules."""
+        profile = profile or build_profile(self.cfg)
+        repo, fits = JobRepo(self.s), FitScoreRepo(self.s)
+        n, offset = 0, 0
+        while True:
+            jobs, _ = repo.search(JobFilter(limit=500, offset=offset))
+            if not jobs:
+                break
+            for job in jobs:
+                fits.upsert(job.fingerprint, self.scorer.score(profile, self.cfg.search, job))
+                n += 1
+            offset += len(jobs)
+        self.s.commit()
+        return n
+
     # ---- run ----------------------------------------------------------------
     def run(self) -> CrawlResult:
         res = CrawlResult(run_id=str(uuid.uuid4()))
@@ -196,6 +227,11 @@ class CrawlPipeline:
         if not res.errors and ok_sources:
             res.deactivated = repo.mark_inactive_except({j.fingerprint for j in merged})
 
+        try:
+            res.scored = self.score_all()
+        except Exception as e:
+            log.exception("scoring failed")
+            res.errors["fit_scorer"] = f"{type(e).__name__}: {e}"
         run_row.finished_at = utcnow()
         run_row.discovered, run_row.updated, run_row.errors = (
             res.discovered,

@@ -8,6 +8,7 @@ from jobradar_core.models import (
     Application,
     ApplicationStatus,
     Country,
+    FitScore,
     Job,
     Level,
     StatusTransition,
@@ -17,7 +18,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from .db import ApplicationRow, JobRow, TransitionRow
+from .db import ApplicationRow, CrawlRunRow, FitScoreRow, JobRow, TransitionRow
 
 
 @dataclass
@@ -30,8 +31,17 @@ class JobFilter:
     include_estimated: bool = True
     include_unknown: bool = True
     active_only: bool = True
+    min_fit: float | None = None
+    fit_impl: str | None = None  # which scorer's results to join, e.g. "rule@0.1.0"
+    sort: str = "recent"  # recent | fit | salary
     limit: int = 50
     offset: int = 0
+
+
+@dataclass
+class ScoredJob:
+    job: Job
+    fit: FitScore | None
 
 
 def _job_to_row(job: Job, row: JobRow | None = None) -> JobRow:
@@ -80,7 +90,16 @@ class JobRepo:
         return n
 
     def search(self, f: JobFilter) -> tuple[list[Job], int]:
-        stmt = select(JobRow)
+        items, total = self.search_scored(f)
+        return [i.job for i in items], total
+
+    def search_scored(self, f: JobFilter) -> tuple[list[ScoredJob], int]:
+        stmt = select(JobRow, FitScoreRow).outerjoin(
+            FitScoreRow,
+            and_(FitScoreRow.job_fingerprint == JobRow.fingerprint, FitScoreRow.impl == f.fit_impl),
+        )
+        if f.min_fit is not None:
+            stmt = stmt.where(FitScoreRow.score >= f.min_fit)
         if f.active_only:
             stmt = stmt.where(JobRow.active.is_(True))
         if f.q:
@@ -110,10 +129,45 @@ class JobRepo:
                 conds.append(unknown)
             stmt = stmt.where(or_(*conds))
         total = self.s.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-        rows = self.s.scalars(
-            stmt.order_by(JobRow.first_seen.desc()).limit(f.limit).offset(f.offset)
+        order: list[Any] = {
+            "fit": [func.coalesce(FitScoreRow.score, -1).desc()],
+            "salary": [func.coalesce(JobRow.salary_max, JobRow.salary_min, -1).desc()],
+        }.get(f.sort, [])
+        order += [func.coalesce(JobRow.posted_at, JobRow.first_seen).desc(), JobRow.fingerprint]
+        rows = self.s.execute(stmt.order_by(*order).limit(f.limit).offset(f.offset)).all()
+        return [ScoredJob(Job.model_validate(j.data), _fit(fs)) for j, fs in rows], total
+
+
+def _fit(row: FitScoreRow | None) -> FitScore | None:
+    if row is None:
+        return None
+    return FitScore(score=row.score, components=row.components, reasons=row.reasons, impl=row.impl)
+
+
+class FitScoreRepo:
+    def __init__(self, session: Session) -> None:
+        self.s = session
+
+    def upsert(self, fingerprint: str, fs: FitScore) -> None:
+        row = self.s.get(FitScoreRow, (fingerprint, fs.impl)) or FitScoreRow(
+            job_fingerprint=fingerprint, impl=fs.impl
         )
-        return [Job.model_validate(r.data) for r in rows], total
+        row.score, row.components, row.reasons = fs.score, fs.components, fs.reasons
+        row.computed_at = utcnow()
+        self.s.add(row)
+
+    def get(self, fingerprint: str, impl: str) -> FitScore | None:
+        return _fit(self.s.get(FitScoreRow, (fingerprint, impl)))
+
+
+class CrawlRunRepo:
+    def __init__(self, session: Session) -> None:
+        self.s = session
+
+    def latest(self, n: int = 10) -> list[CrawlRunRow]:
+        return list(
+            self.s.scalars(select(CrawlRunRow).order_by(CrawlRunRow.started_at.desc()).limit(n))
+        )
 
 
 def _app_from_row(row: ApplicationRow) -> Application:
@@ -159,6 +213,18 @@ class ApplicationRepo:
 
     def list(self) -> list[Application]:
         return [_app_from_row(r) for r in self.s.scalars(select(ApplicationRow))]
+
+    def for_job(self, job_fingerprint: str) -> Application | None:
+        row = self.s.scalar(
+            select(ApplicationRow).where(ApplicationRow.job_fingerprint == job_fingerprint)
+        )
+        return _app_from_row(row) if row else None
+
+    def set_notes(self, app_id: str, notes: str) -> None:
+        row = self.s.get(ApplicationRow, app_id)
+        if row is None:
+            raise KeyError(app_id)
+        row.notes = notes
 
     def save_transition(self, app_id: str, t: StatusTransition) -> None:
         row = self.s.get(ApplicationRow, app_id)
