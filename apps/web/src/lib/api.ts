@@ -112,3 +112,24 @@ export async function maybe<T>(path: string): Promise<T | null> {
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res.json() as Promise<T>;
 }
+
+export type MarketReport = {
+  total_active: number;
+  by_country: Record<string, number>;
+  by_level: Record<string, number>;
+  by_track: Record<string, number>;
+  weekly: { week: string; counts: Record<string, number> }[];
+  skills: { skill: string; recent: number; previous: number; change: number }[];
+  salary_bands: { key: string; n: number; p25: number; p50: number; p75: number; currency: string }[];
+  companies: { company: string; new_postings: number; active: number }[];
+};
+export type Segment = { key: string; applied: number; responded: number; rate: number };
+export type PersonalReport = {
+  funnel: Record<string, number>;
+  response_rate: number | null;
+  by_level: Segment[];
+  by_track: Segment[];
+  by_source: Segment[];
+  median_days_to_response: number | null;
+  stale: { application_id: string; title: string; company: string; days_since_applied: number }[];
+};

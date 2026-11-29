@@ -69,3 +69,14 @@ def test_stats_and_modules(client: TestClient) -> None:
     st = client.get("/stats").json()
     assert st["active_jobs"] == 2 and st["by_country"] == {"SG": 2}
     assert client.get("/modules").json()["fit_scorer"]["active"] == "rule"
+
+
+def test_analytics_endpoints(client: TestClient) -> None:
+    m = client.get("/analytics/market").json()
+    assert m["total_active"] == 2 and m["by_level"] == {"staff": 1, "lead": 1}
+    fp = client.get("/jobs").json()["items"][0]["fingerprint"]
+    client.post("/applications", json={"job_fingerprint": fp, "status": "applied"})
+    p = client.get("/analytics/personal").json()
+    assert p["funnel"]["applied"] == 1 and p["response_rate"] == 0.0
+    rc = client.get(f"/analytics/response/{fp}").json()
+    assert 0 < rc["probability"] < 1 and rc["model"].startswith("heuristic")

@@ -11,6 +11,10 @@
   --estimated: #b45309;
   --good: #15803d;
   --ok: #a16207;
+  /* chart series: validated categorical slots 1-2 (light surface #fff) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: #e5e7eb;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -25,6 +29,10 @@
     --estimated: #fbbf24;
     --good: #16a34a;
     --ok: #ca8a04;
+    /* dark steps validated against #111827 */
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --grid: #273244;
   }
 }
 
@@ -39,6 +47,9 @@
   --color-estimated: var(--estimated);
   --color-good: var(--good);
   --color-ok: var(--ok);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-grid: var(--grid);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 

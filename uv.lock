@@ -15,6 +15,7 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "jobradar-analytics",
     "jobradar-api",
     "jobradar-apply-assist",
     "jobradar-core",
@@ -975,11 +976,29 @@ wheels = [
 ]
 
 [[package]]
+name = "jobradar-analytics"
+version = "0.1.0"
+source = { editable = "packages/analytics" }
+dependencies = [
+    { name = "jobradar-core" },
+    { name = "numpy" },
+    { name = "scikit-learn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jobradar-core", editable = "packages/core" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "scikit-learn", specifier = ">=1.5" },
+]
+
+[[package]]
 name = "jobradar-api"
 version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "fastapi" },
+    { name = "jobradar-analytics" },
     { name = "jobradar-apply-assist" },
     { name = "jobradar-core" },
     { name = "jobradar-llm" },
@@ -999,6 +1018,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "jobradar-analytics", editable = "packages/analytics" },
     { name = "jobradar-apply-assist", editable = "packages/apply-assist" },
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-llm", editable = "packages/llm" },

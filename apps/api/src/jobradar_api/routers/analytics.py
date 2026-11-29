@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from jobradar_analytics import MarketReport, PersonalReport, market_report, personal_report
+from jobradar_core import registry
+from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
+from pydantic import BaseModel
+
+from ..deps import ConfigDep, SessionDep, fit_impl
+
+router = APIRouter(prefix="/analytics", tags=["analytics"])
+
+
+@router.get("/market", response_model=MarketReport)
+def market(s: SessionDep) -> MarketReport:
+    return market_report(JobRepo(s).all())
+
+
+@router.get("/personal", response_model=PersonalReport)
+def personal(s: SessionDep) -> PersonalReport:
+    apps = ApplicationRepo(s).list()
+    jobs = JobRepo(s).get_many([a.job_fingerprint for a in apps])
+    return personal_report(apps, jobs)
+
+
+class ResponseChance(BaseModel):
+    probability: float
+    model: str  # "heuristic" until enough of your own outcomes exist
+    trained_on: int
+
+
+@router.get("/response/{fp}", response_model=ResponseChance)
+def response_chance(fp: str, s: SessionDep, cfg: ConfigDep) -> ResponseChance:
+    job = JobRepo(s).get(fp)
+    if job is None:
+        raise HTTPException(404, "job not found")
+    impl = fit_impl(cfg)
+    fits = FitScoreRepo(s)
+    pred = registry.create("response_predictor", cfg.modules.response_predictor.impl)
+    apps = ApplicationRepo(s).list()
+    jobs = JobRepo(s).get_many([a.job_fingerprint for a in apps])
+    history = [
+        (a, jobs[a.job_fingerprint], fits.get(a.job_fingerprint, impl) if impl else None)
+        for a in apps
+        if a.job_fingerprint in jobs
+    ]
+    pred.fit(history)
+    learned = getattr(pred, "model", None) is not None
+    return ResponseChance(
+        probability=pred.predict(job, fits.get(fp, impl) if impl else None),
+        model=f"{pred.name}" if learned or pred.name == "heuristic" else "heuristic (fallback)",
+        trained_on=getattr(pred, "n", 0),
+    )

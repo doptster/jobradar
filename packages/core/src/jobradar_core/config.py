@@ -71,6 +71,7 @@ class ModulesConfig(BaseModel):
     skill_extractor: ModuleChoice = ModuleChoice(impl="keyword")
     salary_estimator: ModuleChoice = ModuleChoice(impl="gbm")
     fit_scorer: ModuleChoice = ModuleChoice(impl="rule")
+    response_predictor: ModuleChoice = ModuleChoice(impl="learned")
 
 
 class LLMConfig(BaseModel):

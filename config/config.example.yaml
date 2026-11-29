@@ -52,6 +52,7 @@ modules:                               # pick an implementation per module
   skill_extractor: { impl: keyword }
   salary_estimator: { impl: gbm }      # gbm | median | none
   fit_scorer:     { impl: rule }       # later: embedding, ensemble
+  response_predictor: { impl: learned } # heuristic until you have ~20 outcomes
 
 llm:
   provider: claude                     # claude | openai | ollama

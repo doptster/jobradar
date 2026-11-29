@@ -87,6 +87,11 @@ class JobRepo:
         self.s.add(_job_to_row(job, row))
         return row is None
 
+    def all(self, limit: int = 50_000) -> list[Job]:
+        """Every stored job, active or not (analytics)."""
+        rows = self.s.scalars(select(JobRow).order_by(JobRow.first_seen.desc()).limit(limit))
+        return [Job.model_validate(r.data) for r in rows]
+
     def listed_salaries(self, limit: int = 20_000) -> list[Job]:
         """Jobs (active or not) whose salary was listed: training data for estimators."""
         rows = self.s.scalars(

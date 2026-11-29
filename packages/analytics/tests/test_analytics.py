@@ -1,0 +1,113 @@
+from datetime import UTC, datetime, timedelta
+
+from jobradar_analytics import (
+    HeuristicResponsePredictor,
+    LearnedResponsePredictor,
+    market_report,
+    personal_report,
+)
+from jobradar_core.contracts import ResponsePredictor
+from jobradar_core.models import (
+    Application,
+    Country,
+    FitScore,
+    Job,
+    Level,
+    SalaryRange,
+    StatusTransition,
+)
+from jobradar_core.models import (
+    ApplicationStatus as S,
+)
+
+NOW = datetime(2026, 11, 29, tzinfo=UTC)
+
+
+def job(i: int, days_ago: int, **kw: object) -> Job:
+    base: dict[str, object] = dict(
+        title=f"Engineer {i}",
+        company=f"Co{i % 3}",
+        url=f"u{i}",
+        country=Country.SG,
+        level=Level.STAFF,
+        posted_at=NOW - timedelta(days=days_ago),
+        sources=["greenhouse:x"],
+    )
+    return Job.model_validate(base | kw)
+
+
+def test_market_report() -> None:
+    jobs = [
+        job(
+            i,
+            i,
+            skills=["kafka"] if i < 10 else ["java"],
+            salary=SalaryRange(currency="MYR", min=20000 + i * 100, max=30000 + i * 100),
+        )
+        for i in range(40)
+    ]
+    r = market_report(jobs, now=NOW, window=14)
+    assert r.total_active == 40 and r.by_country == {"SG": 40}
+    kafka = next(s for s in r.skills if s.skill == "kafka")
+    assert kafka.recent == 10 and kafka.previous == 0
+    java = next(s for s in r.skills if s.skill == "java")
+    assert java.recent == 5 and java.previous == 14  # days 10-14 vs 15-28
+    assert r.salary_bands[0].key == "SG · staff" and r.salary_bands[0].n == 40
+    assert sum(sum(w.counts.values()) for w in r.weekly) == 40
+    assert r.companies[0].new_postings >= 4
+
+
+def _app(i: int, path: list[S], days_ago: int = 30) -> Application:
+    t0 = NOW - timedelta(days=days_ago)
+    hist = [StatusTransition(from_status=None, to_status=S.SAVED, at=t0)]
+    for k, st in enumerate(path):
+        hist.append(
+            StatusTransition(
+                from_status=hist[-1].to_status, to_status=st, at=t0 + timedelta(days=k * 3 + 1)
+            )
+        )
+    return Application(
+        id=f"a{i}", job_fingerprint=job(i, 5).fingerprint, status=hist[-1].to_status, history=hist
+    )
+
+
+def test_personal_report_funnel_rates_and_stale() -> None:
+    apps = [
+        _app(0, [S.APPLIED, S.SCREENING, S.INTERVIEWING, S.OFFER]),
+        _app(1, [S.APPLIED, S.REJECTED]),
+        _app(2, [S.APPLIED]),  # stale (30 days)
+        _app(3, []),
+    ]
+    jobs = {job(i, 5).fingerprint: job(i, 5) for i in range(4)}
+    r = personal_report(apps, jobs, now=NOW)
+    assert r.funnel["saved"] == 4 and r.funnel["applied"] == 3 and r.funnel["offer"] == 1
+    assert r.response_rate == round(1 / 3, 3)
+    assert r.by_level[0].key == "staff" and r.by_level[0].applied == 3
+    assert r.median_days_to_response == 3.0
+    assert [s.application_id for s in r.stale] == ["a2"]
+
+
+def test_heuristic_predictor_orders_sensibly() -> None:
+    p = HeuristicResponsePredictor()
+    assert isinstance(p, ResponsePredictor)
+    fresh_good = p.predict(job(1, 1), FitScore(score=90, impl="x"))
+    stale_bad = p.predict(job(1, 50, sources=["mycareersfuture:1"]), FitScore(score=30, impl="x"))
+    assert 0 < stale_bad < fresh_good < 1
+
+
+def test_learned_predictor_falls_back_then_learns() -> None:
+    p = LearnedResponsePredictor(min_outcomes=20)
+    p.fit([])
+    assert p.model is None and p.predict(job(1, 1), None) == HeuristicResponsePredictor().predict(
+        job(1, 1), None
+    )
+    hist = []
+    for i in range(40):
+        good = i % 2 == 0
+        path = [S.APPLIED, S.SCREENING] if good else [S.APPLIED, S.REJECTED]
+        hist.append((_app(i, path), job(i, 5), FitScore(score=85 if good else 35, impl="x")))
+    p.fit(hist)
+    assert p.model is not None
+    assert p.predict(job(1, 5), FitScore(score=85, impl="x")) > p.predict(
+        job(1, 5), FitScore(score=35, impl="x")
+    )
