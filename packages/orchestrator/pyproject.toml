@@ -1,0 +1,17 @@
+[project]
+name = "jobradar-orchestrator"
+version = "0.1.0"
+description = "JobRadar pipeline: wires modules together via the plugin registry"
+requires-python = ">=3.12"
+dependencies = ["jobradar-core", "jobradar-storage"]
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+jobradar-storage = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_orchestrator"]

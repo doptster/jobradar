@@ -1,0 +1,214 @@
+"""Shared domain models. Pure data — no business logic lives here."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, Field, computed_field
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Country(StrEnum):
+    MY = "MY"
+    SG = "SG"
+    OTHER = "OTHER"
+
+
+class Level(StrEnum):
+    JUNIOR = "junior"
+    MID = "mid"
+    SENIOR = "senior"
+    LEAD = "lead"
+    STAFF = "staff"
+    PRINCIPAL = "principal"
+    MANAGER = "manager"
+    SENIOR_MANAGER = "senior_manager"
+    HEAD = "head"
+    DIRECTOR = "director"
+    VP = "vp"
+    CXO = "cxo"
+    UNKNOWN = "unknown"
+
+
+class Track(StrEnum):
+    IC = "ic"
+    MANAGEMENT = "management"
+    UNKNOWN = "unknown"
+
+
+class WorkMode(StrEnum):
+    ONSITE = "onsite"
+    HYBRID = "hybrid"
+    REMOTE = "remote"
+    UNKNOWN = "unknown"
+
+
+class SalaryPeriod(StrEnum):
+    MONTHLY = "monthly"
+    ANNUAL = "annual"
+
+
+class SalarySource(StrEnum):
+    LISTED = "listed"
+    ESTIMATED = "estimated"
+
+
+class Confidence(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class SalaryRange(BaseModel):
+    """Salary normalised to a *monthly* figure in `currency`."""
+
+    currency: str = Field(min_length=3, max_length=3)
+    min: float | None = None
+    max: float | None = None
+    p50: float | None = None
+    period: SalaryPeriod = SalaryPeriod.MONTHLY
+    source: SalarySource = SalarySource.LISTED
+    confidence: Confidence = Confidence.HIGH
+    estimator: str | None = None  # impl_name@version when estimated
+
+    def monthly(self) -> SalaryRange:
+        if self.period is SalaryPeriod.MONTHLY:
+            return self
+        f = 1 / 12
+        return self.model_copy(
+            update={
+                "min": None if self.min is None else self.min * f,
+                "max": None if self.max is None else self.max * f,
+                "p50": None if self.p50 is None else self.p50 * f,
+                "period": SalaryPeriod.MONTHLY,
+            }
+        )
+
+
+class RawJob(BaseModel):
+    """Job exactly as a source returned it (lightly typed)."""
+
+    source: str
+    external_id: str
+    url: str
+    title: str
+    company: str
+    location: str | None = None
+    country_hint: Country | None = None
+    description: str = ""
+    salary_text: str | None = None
+    salary_min: float | None = None
+    salary_max: float | None = None
+    salary_currency: str | None = None
+    salary_period: SalaryPeriod | None = None
+    employment_type: str | None = None
+    remote_hint: bool | None = None
+    posted_at: datetime | None = None
+    fetched_at: datetime = Field(default_factory=utcnow)
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+_norm_re = re.compile(r"[^a-z0-9]+")
+
+
+def _norm(s: str) -> str:
+    return _norm_re.sub(" ", s.lower()).strip()
+
+
+class Job(BaseModel):
+    """Normalised, de-duplicated job used by every downstream module."""
+
+    title: str
+    company: str
+    url: str
+    country: Country = Country.OTHER
+    city: str | None = None
+    work_mode: WorkMode = WorkMode.UNKNOWN
+    description: str = ""
+    employment_type: str | None = None
+    level: Level = Level.UNKNOWN
+    track: Track = Track.UNKNOWN
+    title_family: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    salary: SalaryRange | None = None  # as listed
+    salary_estimate: SalaryRange | None = None  # from salary-estimator
+    sources: list[str] = Field(default_factory=list)  # "source:external_id"
+    posted_at: datetime | None = None
+    first_seen: datetime = Field(default_factory=utcnow)
+    last_seen: datetime = Field(default_factory=utcnow)
+    active: bool = True
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def fingerprint(self) -> str:
+        key = f"{_norm(self.company)}|{_norm(self.title)}|{self.country}|{_norm(self.city or '')}"
+        return hashlib.sha1(key.encode()).hexdigest()[:16]
+
+    def effective_salary(self, include_estimated: bool = True) -> SalaryRange | None:
+        if self.salary is not None:
+            return self.salary
+        return self.salary_estimate if include_estimated else None
+
+
+class Profile(BaseModel):
+    """Candidate profile — derived from resume + config."""
+
+    name: str | None = None
+    headline: str | None = None
+    current_title: str | None = None
+    current_level: Level = Level.UNKNOWN
+    years_experience: float | None = None
+    skills: list[str] = Field(default_factory=list)
+    summary: str = ""
+    resume_text: str = ""
+
+
+class FitScore(BaseModel):
+    score: float = Field(ge=0, le=100)
+    components: dict[str, float] = Field(default_factory=dict)
+    reasons: list[str] = Field(default_factory=list)
+    impl: str  # name@version
+
+
+class SearchQuery(BaseModel):
+    title: str
+    country: Country
+    city: str | None = None
+    remote: bool = False
+    posted_within_days: int = 14
+
+
+class ApplicationStatus(StrEnum):
+    SAVED = "saved"
+    APPLYING = "applying"
+    APPLIED = "applied"
+    SCREENING = "screening"
+    INTERVIEWING = "interviewing"
+    OFFER = "offer"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    GHOSTED = "ghosted"
+    WITHDRAWN = "withdrawn"
+
+
+class StatusTransition(BaseModel):
+    from_status: ApplicationStatus | None
+    to_status: ApplicationStatus
+    at: datetime = Field(default_factory=utcnow)
+    note: str | None = None
+
+
+class Application(BaseModel):
+    id: str
+    job_fingerprint: str
+    status: ApplicationStatus = ApplicationStatus.SAVED
+    history: list[StatusTransition] = Field(default_factory=list)
+    notes: str = ""
+    created_at: datetime = Field(default_factory=utcnow)

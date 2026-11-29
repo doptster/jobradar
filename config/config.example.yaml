@@ -1,0 +1,60 @@
+# JobRadar configuration. Copy to config/config.yaml and edit.
+# Everything user-specific lives here — the code is generic.
+# ${VAR:-default} expands environment variables.
+
+profile:
+  resume_pdf: ./data/resume.pdf        # parsed by the `resume` module (Phase 3)
+  current_title: Lead Engineer
+  current_level: lead
+  years_experience: 10
+  skills: [python, kotlin, aws, kubernetes, distributed systems, fintech]
+
+search:
+  titles: [Lead Engineer, Staff Engineer, Head of Engineering]
+  expand_titles: true                  # adds related titles across levels/tracks
+  levels: [senior, lead, staff, principal, manager, head, director]
+  regions:
+    - { country: MY, cities: [Kuala Lumpur], remote: true }
+    - { country: SG, remote: true }
+  salary:
+    currency: MYR                      # all salaries normalised to this, monthly
+    min_monthly: 18000
+    include_estimated: true            # use salary-estimator for unlisted jobs
+    include_unknown: true              # keep jobs with no salary at all
+  posted_within_days: 14
+  must_have: []
+  nice_to_have: [python, aws, kubernetes, fintech]
+  exclude_companies: []
+  exclude_keywords: [intern, internship]
+
+sources:
+  mycareersfuture: true                # SG gov board, public API, salaries listed
+  greenhouse:
+    boards: [grab, wise, stripe]       # company board tokens (boards.greenhouse.io/<token>)
+  lever:
+    companies: []
+  ashby:
+    companies: []
+  jobstreet: { enabled: false }        # Phase 2
+  linkedin: { enabled: false }         # opt-in; scraping may violate ToS
+  indeed: { enabled: false }
+
+modules:                               # pick an implementation per module
+  title_expander: { impl: taxonomy }
+  normalizer:     { impl: default }
+  deduper:        { impl: fingerprint }
+  skill_extractor: { impl: keyword }
+  salary_estimator: { impl: none }     # Phase 2: gbm
+  fit_scorer:     { impl: rule }       # later: embedding, ensemble
+
+llm:
+  provider: claude                     # claude | openai | ollama
+  model: claude-sonnet-5-5
+  api_key_env: ANTHROPIC_API_KEY
+
+schedule:
+  crawl_cron: "0 2 * * 1"
+  timezone: Asia/Kuala_Lumpur
+
+storage:
+  database_url: ${JOBRADAR_DB:-sqlite:///./data/jobradar.db}

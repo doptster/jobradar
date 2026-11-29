@@ -1,0 +1,25 @@
+[project]
+name = "jobradar-api"
+version = "0.1.0"
+description = "JobRadar REST API (thin layer over modules)"
+requires-python = ">=3.12"
+dependencies = [
+  "jobradar-core",
+  "jobradar-storage",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+]
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+jobradar-storage = { workspace = true }
+
+[dependency-groups]
+dev = ["httpx>=0.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_api"]

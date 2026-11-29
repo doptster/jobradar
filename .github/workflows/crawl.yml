@@ -1,0 +1,32 @@
+# Optional: run the weekly crawl on GitHub Actions instead of (or as well as) the
+# self-hosted worker. Put your config in the repo secret JOBRADAR_CONFIG_YAML and
+# a Postgres URL in JOBRADAR_DB (e.g. a free Neon/Supabase instance).
+name: Weekly crawl
+
+on:
+  schedule:
+    - cron: "17 18 * * 0"   # Mon 02:17 MYT (UTC+8)
+  workflow_dispatch:
+
+jobs:
+  crawl:
+    if: ${{ vars.JOBRADAR_CRAWL_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --all-packages --frozen --no-dev
+      - name: Write config
+        env: { CFG: "${{ secrets.JOBRADAR_CONFIG_YAML }}" }
+        run: printf '%s' "$CFG" > config/config.yaml
+      - name: Migrate + crawl
+        env:
+          JOBRADAR_DB: ${{ secrets.JOBRADAR_DB }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          uv run jobradar migrate
+          uv run jobradar crawl | tee crawl-result.json
+      - uses: actions/upload-artifact@v4
+        with: { name: crawl-result, path: crawl-result.json }

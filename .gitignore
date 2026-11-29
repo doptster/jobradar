@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+dist/
+node_modules/
+.next/
+config/config.yaml
+.env
+data/
+*.pdf
+!docs/**/*.pdf

@@ -1,0 +1,88 @@
+# JobRadar
+
+**A self-hosted, config-driven job search copilot.** It crawls company ATS boards and
+regional job sites every week, expands your search beyond your current title, estimates
+salaries that aren't listed, scores each job against your profile, tracks your applications,
+tailors your resume and plans your interview prep.
+
+It is generic: you describe yourself in one `config.yaml`, and nothing personal is
+hard-coded.
+
+> Status: **Phase 0 (skeleton)**. See the [roadmap](#roadmap).
+
+## Why
+
+| Pain | What JobRadar does |
+|---|---|
+| Re-running the same searches across MY/SG every week | A scheduled crawl across regions and sources |
+| Only finding jobs that match your current title | Title expansion across levels and tracks (Senior, Staff, Principal, EM, Head of Eng…) |
+| Listings spread across many sites, with no tracking | One deduplicated feed and a Kanban application tracker |
+| No market insight | Supply/demand trends, skills, salary bands, your own funnel |
+| Interview prep starts too late | An automatic 2-week plan, company dossier, question bank and weekly routine |
+| Most listings hide the salary | A salary estimate with a confidence level, plus a filter that can include estimates |
+
+## Architecture
+
+Every feature is an **independent package** that implements one contract from
+`jobradar_core.contracts` and is selected in `config.yaml`. That means any module (the fit
+scorer, the salary model, a source…) can be upgraded or replaced on its own.
+→ [docs/architecture.md](docs/architecture.md) · [ADRs](docs/adr)
+
+![Module map](docs/architecture.svg)
+
+```
+apps/        api (FastAPI) · worker (CLI + scheduler) · web (Next.js)
+packages/    core · storage · orchestrator · <feature modules…>
+config/      config.example.yaml
+```
+
+## Quick start
+
+```bash
+cp config/config.example.yaml config/config.yaml   # edit your preferences
+cp .env.example .env                               # optional: LLM API key
+docker compose up -d --build
+```
+
+- Dashboard: http://localhost:3000
+- API docs: http://localhost:8000/docs
+- The worker crawls on `schedule.crawl_cron`. To crawl now, run
+  `docker compose exec worker jobradar crawl`.
+
+### Local development
+
+```bash
+uv sync --all-packages
+uv run jobradar check-config -c config/config.example.yaml
+uv run pytest
+uv run uvicorn jobradar_api.main:app --reload
+cd apps/web && npm install && npm run dev
+```
+
+### Add or replace a module
+
+```bash
+uv run scripts/new_module.py fit-score --kind fit_scorer --impl rule --cls RuleScorer
+```
+
+## Roadmap
+
+- [x] **Phase 0:** monorepo, core contracts, plugin registry, storage and migrations, orchestrator, API, CLI, web shell, CI
+- [ ] **Phase 1:** ATS + MyCareersFuture sources, title taxonomy, normalizer, dedupe, rule fit score, tracker, job dashboard
+- [ ] **Phase 2:** JobStreet, Glints, Hiredly and NodeFlair sources (+ opt-in LinkedIn/Indeed); salary estimator
+- [ ] **Phase 3:** resume PDF parsing, per-job tailoring diff, cover letter, assisted-apply pack
+- [ ] **Phase 4:** company dossier, question bank (sourced past questions + Q&A), 2-week plan, weekly routine
+- [ ] **Phase 5:** market and personal analytics, response-likelihood model
+- [ ] **Phase 6:** spin out `jobradar-ats-sources` and `salary-estimator`, docs site, demo data
+
+## Principles
+
+- **Assisted apply only.** JobRadar prepares your application and you submit it
+  ([ADR 0002](docs/adr/0002-assisted-apply-only.md)).
+- **Respect sources.** Public APIs come first, with rate limits. LinkedIn and Indeed are
+  opt-in.
+- **Your data stays with you.** Everything is self-hosted, and LLM keys are read from env.
+
+## License
+
+MIT

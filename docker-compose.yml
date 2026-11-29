@@ -1,0 +1,47 @@
+# docker compose up -d  ->  dashboard on http://localhost:3000, API on :8000/docs
+x-py: &py
+  build: { context: ., target: api }
+  env_file: [{ path: .env, required: false }]
+  environment:
+    JOBRADAR_DB: postgresql+psycopg://jobradar:jobradar@db:5432/jobradar
+  volumes:
+    - ./config:/app/config:ro
+    - ./data:/app/data
+  depends_on:
+    db: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: jobradar
+      POSTGRES_PASSWORD: jobradar
+      POSTGRES_DB: jobradar
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobradar"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *py
+    ports: ["8000:8000"]
+
+  worker:
+    <<: *py
+    build: { context: ., target: worker }
+    depends_on:
+      api: { condition: service_started }  # api runs migrations first
+
+  web:
+    build: ./apps/web
+    environment:
+      JOBRADAR_API_URL: http://api:8000
+    ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

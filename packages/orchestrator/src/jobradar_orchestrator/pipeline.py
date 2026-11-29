@@ -1,0 +1,201 @@
+"""Crawl pipeline: expand titles -> sources -> normalize -> filter -> enrich -> dedupe -> store.
+
+The orchestrator never imports a feature module. It asks the registry for whatever
+implementation config.yaml names, so each stage can be replaced independently.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from dataclasses import dataclass, field
+from typing import Any
+
+from jobradar_core import registry
+from jobradar_core.config import AppConfig, ModuleChoice
+from jobradar_core.contracts import (
+    Deduper,
+    JobSource,
+    Normalizer,
+    SalaryEstimator,
+    SkillExtractor,
+    TitleExpander,
+)
+from jobradar_core.events import CrawlCompleted, EventBus, JobDiscovered, JobUpdated
+from jobradar_core.events import bus as default_bus
+from jobradar_core.models import Country, Job, Level, RawJob, SearchQuery, utcnow
+from jobradar_storage import JobRepo
+from jobradar_storage.db import CrawlRunRow
+from sqlalchemy.orm import Session
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class CrawlResult:
+    run_id: str
+    fetched: int = 0
+    kept: int = 0
+    discovered: int = 0
+    updated: int = 0
+    deactivated: int = 0
+    errors: dict[str, str] = field(default_factory=dict)
+
+
+def _make(kind: str, choice: ModuleChoice) -> Any:
+    opts = {k: v for k, v in choice.model_dump().items() if k != "impl"}
+    return registry.create(kind, choice.impl, **opts)
+
+
+def build_queries(cfg: AppConfig, titles: list[str]) -> list[SearchQuery]:
+    qs: list[SearchQuery] = []
+    for r in cfg.search.regions:
+        cities: list[str | None] = [*r.cities] or [None]
+        for t in titles:
+            for city in cities:
+                qs.append(
+                    SearchQuery(
+                        title=t,
+                        country=r.country,
+                        city=city,
+                        remote=r.remote,
+                        posted_within_days=cfg.search.posted_within_days,
+                    )
+                )
+    return qs
+
+
+class CrawlPipeline:
+    def __init__(self, cfg: AppConfig, session: Session, bus: EventBus = default_bus) -> None:
+        self.cfg, self.s, self.bus = cfg, session, bus
+        m = cfg.modules
+        self.expander: TitleExpander = _make("title_expander", m.title_expander)
+        self.normalizer: Normalizer = _make("normalizer", m.normalizer)
+        self.deduper: Deduper = _make("deduper", m.deduper)
+        self.skills: SkillExtractor = _make("skill_extractor", m.skill_extractor)
+        self.salary: SalaryEstimator | None = (
+            None
+            if m.salary_estimator.impl == "none"
+            else _make("salary_estimator", m.salary_estimator)
+        )
+
+    # ---- stages -------------------------------------------------------------
+    def titles(self) -> list[str]:
+        s = self.cfg.search
+        return self.expander.expand(s.titles, s.levels) if s.expand_titles else list(s.titles)
+
+    def sources(self) -> dict[str, JobSource]:
+        out: dict[str, JobSource] = {}
+        for key, sc in self.cfg.enabled_sources().items():
+            opts = {k: v for k, v in sc.model_dump().items() if k not in {"enabled", "impl"}}
+            out[key] = registry.create("sources", sc.impl or key, **opts)
+        return out
+
+    def fetch(self, res: CrawlResult) -> tuple[list[RawJob], set[str]]:
+        titles = self.titles()
+        queries = build_queries(self.cfg, titles)
+        raws: dict[tuple[str, str], RawJob] = {}
+        ok_sources: set[str] = set()
+        for key, src in self.sources().items():
+            try:
+                qs = queries if src.supports_query else queries[:1]
+                for q in qs:
+                    for r in src.search(q):
+                        raws[(r.source, r.external_id)] = r
+                ok_sources.add(src.name)
+            except Exception as e:  # one broken source must not kill the run
+                log.exception("source %s failed", key)
+                res.errors[key] = f"{type(e).__name__}: {e}"
+        res.fetched = len(raws)
+        return list(raws.values()), ok_sources
+
+    def wanted(self, job: Job) -> bool:
+        s = self.cfg.search
+        countries = {r.country for r in s.regions}
+        remote_ok = any(r.remote for r in s.regions)
+        if job.country not in countries and not (remote_ok and job.work_mode == "remote"):
+            return False
+        low_title = job.title.lower()
+        if any(k.lower() in low_title for k in s.exclude_keywords):
+            return False
+        if job.company.lower() in {c.lower() for c in s.exclude_companies}:
+            return False
+        if s.levels and job.level not in s.levels and job.level is not Level.UNKNOWN:
+            return False
+        target = {self.expander.classify(t).family for t in s.titles} - {None}
+        return not target or job.title_family in target
+
+    def enrich(self, job: Job) -> Job:
+        info = self.expander.classify(job.title)
+        skills = self.skills.extract(f"{job.title}\n{job.description}")
+        job = job.model_copy(
+            update={
+                "level": info.level,
+                "track": info.track,
+                "title_family": info.family,
+                "skills": skills,
+            }
+        )
+        if self.salary and job.salary is None:
+            est = self.salary.estimate(job, self.cfg.search.salary.currency)
+            job = job.model_copy(update={"salary_estimate": est})
+        return job
+
+    # ---- run ----------------------------------------------------------------
+    def run(self) -> CrawlResult:
+        res = CrawlResult(run_id=str(uuid.uuid4()))
+        run_row = CrawlRunRow(id=res.run_id, started_at=utcnow(), errors={})
+        self.s.add(run_row)
+        raws, ok_sources = self.fetch(res)
+
+        jobs: list[Job] = []
+        for r in raws:
+            try:
+                job = self.enrich(self.normalizer.normalize(r))
+            except Exception as e:
+                res.errors[f"normalize:{r.source}:{r.external_id}"] = str(e)
+                continue
+            if self.wanted(job):
+                jobs.append(job)
+        res.kept = len(jobs)
+
+        repo = JobRepo(self.s)
+        existing = repo.get_many([j.fingerprint for j in jobs])
+        merged = self.deduper.dedupe(jobs, existing)
+        now = utcnow()
+        for job in merged:
+            prev = existing.get(job.fingerprint)
+            job = job.model_copy(
+                update={
+                    "first_seen": prev.first_seen if prev else now,
+                    "last_seen": now,
+                    "active": True,
+                }
+            )
+            if repo.upsert(job):
+                res.discovered += 1
+                self.bus.publish(JobDiscovered(fingerprint=job.fingerprint, source=job.sources[0]))
+            else:
+                res.updated += 1
+                self.bus.publish(JobUpdated(fingerprint=job.fingerprint))
+
+        # Only expire jobs when every source succeeded, otherwise outages look like closures.
+        if not res.errors and ok_sources:
+            res.deactivated = repo.mark_inactive_except({j.fingerprint for j in merged})
+
+        run_row.finished_at = utcnow()
+        run_row.discovered, run_row.updated, run_row.errors = (
+            res.discovered,
+            res.updated,
+            res.errors,
+        )
+        self.s.commit()
+        self.bus.publish(
+            CrawlCompleted(
+                run_id=res.run_id, discovered=res.discovered, updated=res.updated, errors=res.errors
+            )
+        )
+        return res
+
+
+__all__ = ["Country", "CrawlPipeline", "CrawlResult", "build_queries"]
