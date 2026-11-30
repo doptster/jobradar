@@ -163,6 +163,7 @@ export type Prefs = {
   };
   sources: Record<string, { enabled: boolean; boards?: string[]; names?: Record<string, string>; [k: string]: unknown }>;
   schedule: { crawl_cron: string; timezone: string };
+  email: { enabled: boolean; host: string; username: string; password_env: string; folder: string; since_days: number; use_llm: boolean };
   fit_weights: Record<string, number> | null;
 };
 export type PrefsOut = { onboarded: boolean; preferences: Prefs };
@@ -171,3 +172,10 @@ export type Suggestions = {
   skills: string[]; titles: string[]; selected: string[]; levels: string[];
 };
 export type KnownBoards = Record<string, Record<string, string>>;
+
+export type InboxItem = {
+  id: number; received_at: string; sender: string; subject: string; kind: string;
+  company: string | null; role: string | null; application_id: string | null;
+  proposed_status: Status | null; reason: string | null; confidence: number;
+};
+export type EmailStatus = { enabled: boolean; configured: boolean; username: string; last_sync: string | null; pending: number };

@@ -58,6 +58,35 @@ def crawl(config: ConfigOpt = None) -> None:
         raise typer.Exit(code=1 if not (res.discovered or res.updated) else 0)
 
 
+@app.command("sync-email")
+def sync_email(config: ConfigOpt = None) -> None:
+    """Read new emails (read-only) and queue suggested tracker updates in the inbox."""
+    from jobradar_orchestrator import sync_mailbox
+    from jobradar_storage import load_effective_config, make_engine, make_session_factory
+
+    base = _cfg(config)
+    with make_session_factory(make_engine(base.storage.database_url))() as s:
+        cfg = load_effective_config(s, base)
+        if not cfg.email.enabled:
+            typer.echo("email sync is disabled (Settings > Email)")
+            return
+        res = sync_mailbox(cfg, s, llm=_llm(cfg))
+    typer.echo(json.dumps(res.__dict__))
+
+
+def _llm(cfg: AppConfig) -> object | None:
+    import os
+
+    if cfg.llm.provider in ("claude", "openai") and not os.environ.get(cfg.llm.api_key_env):
+        return None
+    try:
+        from jobradar_llm import provider_from_config
+
+        return provider_from_config(cfg.llm)
+    except Exception:
+        return None
+
+
 @app.command()
 def rescore(config: ConfigOpt = None) -> None:
     """Recompute fit scores for all active jobs (after changing preferences)."""
@@ -107,6 +136,14 @@ def schedule(config: ConfigOpt = None) -> None:
             typer.echo(f"schedule changed: {c} ({z})")
 
     sched.add_job(refresh, "interval", minutes=5, id="refresh-schedule")
+
+    def email_tick() -> None:
+        try:
+            sync_email(config)
+        except Exception as e:  # never let a mailbox problem stop the scheduler
+            typer.echo(f"email sync failed: {e}")
+
+    sched.add_job(email_tick, "interval", minutes=30, id="email-sync", max_instances=1)
     typer.echo(f"scheduled crawl: {cron} ({tz})")
     sched.start()
 

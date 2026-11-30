@@ -8,6 +8,7 @@ dependencies = [
   "jobradar-storage",
   "jobradar-orchestrator",
   "jobradar-analytics",
+  "jobradar-llm",
   "typer>=0.13",
   "apscheduler>=3.10,<4",
 ]
@@ -20,6 +21,7 @@ jobradar-core = { workspace = true }
 jobradar-storage = { workspace = true }
 jobradar-orchestrator = { workspace = true }
 jobradar-analytics = { workspace = true }
+jobradar-llm = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

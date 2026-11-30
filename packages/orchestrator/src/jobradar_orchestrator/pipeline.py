@@ -131,6 +131,15 @@ class CrawlPipeline:
         out: dict[str, JobSource] = {}
         for key, sc in self.cfg.enabled_sources().items():
             opts = {k: v for k, v in sc.model_dump().items() if k not in {"enabled", "impl"}}
+            if key == "email_alerts":  # mailbox settings live in the `email` section
+                e = self.cfg.email
+                opts = {
+                    "host": e.host,
+                    "username": e.username,
+                    "password_env": e.password_env,
+                    "folder": e.folder,
+                    **{k: v for k, v in opts.items() if v},
+                }
             out[key] = registry.create("sources", sc.impl or key, **opts)
         return out
 

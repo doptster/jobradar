@@ -96,6 +96,18 @@ class ScheduleConfig(BaseModel):
     timezone: str = "Asia/Kuala_Lumpur"
 
 
+class EmailConfig(BaseModel):
+    """Mailbox for status emails and job alerts. Read-only IMAP; password stays in env."""
+
+    enabled: bool = False
+    host: str = "imap.gmail.com"
+    username: str = ""
+    password_env: str = "JOBRADAR_IMAP_PASSWORD"
+    folder: str = "INBOX"
+    since_days: int = 30
+    use_llm: bool = True  # classify ambiguous job-related mail with the LLM
+
+
 class StorageConfig(BaseModel):
     database_url: str = "sqlite:///./data/jobradar.db"
 
@@ -107,6 +119,7 @@ class AppConfig(BaseModel):
     modules: ModulesConfig = Field(default_factory=ModulesConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
+    email: EmailConfig = Field(default_factory=EmailConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
 
     @field_validator("sources", mode="before")
@@ -142,7 +155,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
 
 #: Sections a user may edit in the portal. Storage, LLM provider/keys and module
 #: implementations stay in config.yaml / env (operator concerns, or secrets).
-EDITABLE_SECTIONS = ("profile", "search", "sources", "schedule", "fit_weights")
+EDITABLE_SECTIONS = ("profile", "search", "sources", "schedule", "email", "fit_weights")
 
 
 class UserPreferences(BaseModel):
@@ -152,6 +165,7 @@ class UserPreferences(BaseModel):
     search: SearchPrefs | None = None
     sources: dict[str, SourceConfig] | None = None
     schedule: ScheduleConfig | None = None
+    email: EmailConfig | None = None
     fit_weights: dict[str, float] | None = None
 
     @field_validator("sources", mode="before")
@@ -173,7 +187,7 @@ def effective_config(base: AppConfig, prefs: dict[str, Any] | None) -> AppConfig
         return base
     p = UserPreferences.model_validate(prefs)
     data = base.model_dump(mode="json")
-    for section in ("profile", "search", "schedule"):
+    for section in ("profile", "search", "schedule", "email"):
         val = getattr(p, section)
         if val is not None:
             data[section] = val.model_dump(mode="json")
@@ -194,5 +208,6 @@ def editable_view(cfg: AppConfig) -> UserPreferences:
         search=cfg.search,
         sources=cfg.sources,
         schedule=cfg.schedule,
+        email=cfg.email,
         fit_weights=fs.get("weights"),
     )

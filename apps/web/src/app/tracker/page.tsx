@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { FitBadge } from "@/components/FitBadge";
-import { moveApplication } from "@/lib/actions";
-import { api, since, STATUS_LABEL, type Board, type Status } from "@/lib/api";
+import { acceptInbox, dismissInbox, moveApplication } from "@/lib/actions";
+import { api, since, STATUS_LABEL, type Board, type EmailStatus, type InboxItem, type Status } from "@/lib/api";
 
 // Closed columns are collapsed into a compact strip to keep the board focused.
 const CLOSED: Status[] = ["accepted", "rejected", "ghosted", "withdrawn"];
 
 export default async function TrackerPage() {
   let board: Board = { columns: [] };
+  let inbox: InboxItem[] = [];
+  let mail: EmailStatus | null = null;
   let error: string | null = null;
   try {
-    board = await api<Board>("/tracker/board");
+    [board, inbox, mail] = await Promise.all([
+      api<Board>("/tracker/board"), api<InboxItem[]>("/inbox").catch(() => []),
+      api<EmailStatus>("/email/status").catch(() => null),
+    ]);
   } catch (e) {
     error = String(e);
   }
@@ -23,6 +28,30 @@ export default async function TrackerPage() {
       <h1 className="text-2xl font-semibold">Tracker</h1>
       <p className="mt-1 text-sm text-fg-muted">{total} {total === 1 ? "application" : "applications"}. Save jobs from the Jobs page, then move them along.</p>
       {error && <p className="mt-4 text-sm text-red-500">API unreachable: {error}</p>}
+
+      {inbox.length > 0 && (
+        <section className="mt-4 rounded-lg border border-accent/40 bg-accent/5 p-4">
+          <h2 className="font-medium">From your email <span className="text-fg-muted">({inbox.length})</span></h2>
+          <p className="text-xs text-fg-muted">Suggested updates. Nothing changes until you accept.</p>
+          <ul className="mt-2 space-y-2">
+            {inbox.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface p-3 text-sm">
+                <div className="min-w-0">
+                  <p>{m.reason} → move to <b>{m.proposed_status ? STATUS_LABEL[m.proposed_status] : "?"}</b>{!m.application_id && " (new card)"}</p>
+                  <p className="truncate text-xs text-fg-muted">{m.subject} · {m.sender} · {since(m.received_at)}</p>
+                </div>
+                <div className="flex gap-2">
+                  <form action={acceptInbox}><input type="hidden" name="id" value={m.id} /><button className="rounded-md bg-accent px-3 py-1.5 text-white">Accept</button></form>
+                  <form action={dismissInbox}><input type="hidden" name="id" value={m.id} /><button className="rounded-md border border-border px-3 py-1.5 hover:bg-surface-2">Dismiss</button></form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {mail && !mail.enabled && (
+        <p className="mt-4 text-sm text-fg-muted">Tip: connect your mailbox in <Link href="/settings" className="text-accent">Settings → Email</Link> and interview invites, rejections and offers will show up here as suggested updates.</p>
+      )}
 
       <div className="mt-4 flex snap-x gap-3 overflow-x-auto pb-3">
         {open.map((col) => (

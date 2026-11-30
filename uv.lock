@@ -20,6 +20,7 @@ members = [
     "jobradar-apply-assist",
     "jobradar-core",
     "jobradar-dedupe",
+    "jobradar-email-ingest",
     "jobradar-fit-score",
     "jobradar-llm",
     "jobradar-normalizer",
@@ -1079,6 +1080,25 @@ dependencies = [
 requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
 
 [[package]]
+name = "jobradar-email-ingest"
+version = "0.1.0"
+source = { editable = "packages/email-ingest" }
+dependencies = [
+    { name = "jobradar-core" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "jobradar-llm" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
+
+[package.metadata.requires-dev]
+dev = [{ name = "jobradar-llm", editable = "packages/llm" }]
+
+[[package]]
 name = "jobradar-fit-score"
 version = "0.1.0"
 source = { editable = "packages/fit-score" }
@@ -1123,12 +1143,14 @@ version = "0.1.0"
 source = { editable = "packages/orchestrator" }
 dependencies = [
     { name = "jobradar-core" },
+    { name = "jobradar-email-ingest" },
     { name = "jobradar-storage" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "jobradar-core", editable = "packages/core" },
+    { name = "jobradar-email-ingest", editable = "packages/email-ingest" },
     { name = "jobradar-storage", editable = "packages/storage" },
 ]
 
@@ -1286,6 +1308,7 @@ dependencies = [
     { name = "apscheduler" },
     { name = "jobradar-analytics" },
     { name = "jobradar-core" },
+    { name = "jobradar-llm" },
     { name = "jobradar-orchestrator" },
     { name = "jobradar-storage" },
     { name = "typer" },
@@ -1296,6 +1319,7 @@ requires-dist = [
     { name = "apscheduler", specifier = ">=3.10,<4" },
     { name = "jobradar-analytics", editable = "packages/analytics" },
     { name = "jobradar-core", editable = "packages/core" },
+    { name = "jobradar-llm", editable = "packages/llm" },
     { name = "jobradar-orchestrator", editable = "packages/orchestrator" },
     { name = "jobradar-storage", editable = "packages/storage" },
     { name = "typer", specifier = ">=0.13" },

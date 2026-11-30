@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { savePreferences, startFirstCrawl, suggestFromResume, verifyBoard } from "@/lib/actions";
+import { savePreferences, startFirstCrawl, suggestFromResume, syncEmail, testEmail, verifyBoard } from "@/lib/actions";
 import type { KnownBoards, Prefs, Region, Suggestions } from "@/lib/api";
 import { UploadResume } from "./UploadResume";
 
@@ -66,6 +66,7 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [custom, setCustom] = useState({ ats: "greenhouse", board: "", status: "" });
+  const [mailMsg, setMailMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const set = (fn: (d: Prefs) => void) => setP((prev) => { const d = structuredClone(prev); fn(d); return d; });
   const region = (code: string) => p.search.regions.find((r) => r.country === code);
@@ -219,6 +220,30 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
       ),
     },
     ...(mode === "settings" ? [{
+      key: "email", label: "Email",
+      node: (
+        <Section title="Email" hint="Reads your mailbox read-only every 30 minutes. Interview invites, rejections and offers become suggested tracker updates; job-alert emails (LinkedIn, JobStreet) become jobs. Nothing is sent, moved or deleted.">
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.email.enabled} onChange={(e) => set((d) => { d.email.enabled = e.target.checked; })} /> Connect my mailbox</label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">IMAP server<input className={`${input} mt-1 w-full`} value={p.email.host} onChange={(e) => set((d) => { d.email.host = e.target.value.trim(); })} /></label>
+            <label className="text-sm">Email address<input className={`${input} mt-1 w-full`} value={p.email.username} onChange={(e) => set((d) => { d.email.username = e.target.value.trim(); })} /></label>
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sources.email_alerts?.enabled ?? false} onChange={(e) => set((d) => { d.sources.email_alerts = { ...(d.sources.email_alerts ?? {}), enabled: e.target.checked, host: d.email.host, username: d.email.username }; })} /> Import jobs from job-alert emails at each crawl</label>
+          <p className="text-xs text-fg-muted">
+            The password is never stored here. Put an <b>app password</b> in the server&apos;s <code>.env</code> as <code>{p.email.password_env}</code>.
+            For Gmail: Google Account → Security → 2-Step Verification → App passwords. Then subscribe to JobStreet and LinkedIn job alerts for your titles, and they&apos;ll flow in.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2" disabled={pending}
+              onClick={() => start(async () => { const r = await testEmail(); setMailMsg({ ok: r.ok, text: r.ok ? `Connected: ${r.messages} messages in the folder.` : (r.error ?? "Failed") }); })}>Test connection</button>
+            <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2" disabled={pending}
+              onClick={() => start(async () => setMailMsg(await syncEmail()))}>Sync now</button>
+            {mailMsg && <span className={`text-sm ${mailMsg.ok ? "text-good" : "text-red-500"}`}>{mailMsg.text}</span>}
+          </div>
+          <p className="text-xs text-fg-muted">Save first, so the test and sync use these settings.</p>
+        </Section>
+      ),
+    }, {
       key: "advanced", label: "Advanced",
       node: (
         <Section title="Schedule and scoring" hint="When the weekly crawl runs, how strict “Apply now” is, and how fit is weighted.">

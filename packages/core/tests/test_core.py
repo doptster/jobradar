@@ -88,3 +88,7 @@ def test_effective_config_overlays_preferences(monkeypatch: pytest.MonkeyPatch) 
     assert cfg.modules.fit_scorer.model_dump()["weights"] == {"skills": 0.5}
     assert cfg.storage == base.storage and cfg.llm == base.llm  # operator sections untouched
     assert editable_view(cfg).fit_weights == {"skills": 0.5}
+    view = editable_view(cfg)
+    assert all(
+        getattr(view, s) is not None for s in ("profile", "search", "sources", "schedule", "email")
+    )

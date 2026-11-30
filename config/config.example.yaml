@@ -39,6 +39,7 @@ sources:
     names: { ninjavan: Ninja Van, crypto: Crypto.com, nium: Nium }
   ashby:                               # jobs.ashbyhq.com/<token>
     boards: [airwallex, notion]
+  email_alerts: { enabled: false }     # jobs from LinkedIn/JobStreet alert emails (see email:)
   # Opt-in scrapers (LinkedIn/Indeed via python-jobspy). These sites' Terms of Service
   # forbid scraping. Enable only if you accept that:
   #   pip install 'jobradar-sources-jobspy[scrape]'
@@ -58,6 +59,12 @@ llm:
   provider: claude                     # claude | openai | ollama
   model: claude-opus-5-5              # default; any Claude model id works
   api_key_env: ANTHROPIC_API_KEY
+
+email:                                 # read-only IMAP; also editable in Settings > Email
+  enabled: false
+  host: imap.gmail.com
+  username: ""                         # you@gmail.com
+  password_env: JOBRADAR_IMAP_PASSWORD # app password, set in .env (never in this file)
 
 schedule:
   crawl_cron: "0 2 * * 1"

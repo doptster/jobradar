@@ -1,0 +1,23 @@
+[project]
+name = "jobradar-email-ingest"
+version = "0.1.0"
+description = "JobRadar email ingestion: read-only IMAP, status-email classifier, job-alert parser"
+requires-python = ">=3.12"
+dependencies = ["jobradar-core"]
+
+[project.entry-points."jobradar.sources"]
+email_alerts = "jobradar_email.source:EmailAlertSource"
+
+[dependency-groups]
+dev = ["jobradar-llm"]
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+jobradar-llm = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_email"]

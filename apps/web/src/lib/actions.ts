@@ -94,3 +94,27 @@ export async function startFirstCrawl() {
   await fetch(`${API_URL}/crawl`, { method: "POST" });
   revalidatePath("/", "layout");
 }
+
+export async function acceptInbox(formData: FormData) {
+  await api(`/inbox/${formData.get("id")}/accept`, { method: "POST" });
+  revalidatePath("/tracker");
+}
+
+export async function dismissInbox(formData: FormData) {
+  await api(`/inbox/${formData.get("id")}/dismiss`, { method: "POST" });
+  revalidatePath("/tracker");
+}
+
+export async function testEmail(): Promise<{ ok: boolean; messages?: number; error?: string }> {
+  const res = await fetch(`${API_URL}/email/test`, { method: "POST" });
+  return res.json();
+}
+
+export async function syncEmail(): Promise<{ ok: boolean; text: string }> {
+  const res = await fetch(`${API_URL}/email/sync`, { method: "POST" });
+  const body = await res.json().catch(() => ({}));
+  revalidatePath("/tracker");
+  return res.ok
+    ? { ok: true, text: `Read ${body.fetched} emails: ${body.suggestions} suggested updates, ${body.alerts} job alerts.` }
+    : { ok: false, text: String(body.detail ?? res.status) };
+}
