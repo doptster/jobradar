@@ -1,3 +1,43 @@
+# Overnight handoff #2: 30 Nov 2026 (your preview feedback)
+
+Everything from your 8 comments is built, tested and pushed. Interview prep (Phase 4)
+is done too. Preview (static snapshot, updated): https://claude.ai/artifact/CYNxN4RbL352SZW9c2uDpJ
+
+| Your comment | What changed | Where |
+|---|---|---|
+| 1. SG jobs should show SGD | Salaries show the job's own currency first, then yours: "SGD 11k–15k/mo (≈ MYR 36k–49k)". Filters still use your currency. | `core/fx.py`, normalizer, `SalaryText` |
+| 1b. Chance per job | **Interview chance %** on every job, sortable ("Best interview chance"). It's a rough prior until ~20 tracker outcomes, then learned from your own results. | pipeline scoring, `fit_scores.chance` |
+| 2. Track status from email | Read-only IMAP (Gmail app password) every 30 min. Interview invites, rejections, offers and assessments become **suggested** updates on the Tracker ("Acme wants to interview you → Interviewing?"). Nothing moves until you click Accept. Job-alert emails (LinkedIn, JobStreet) become jobs, which fills the MY gap. | `packages/email-ingest`, Tracker, Settings → Email |
+| 3. Why "no confidence" / mostly medium | No estimate for MY: too little MY salary data, and guessing from SG pay was badly wrong. "Medium" means dozens to a few hundred comparable salaries; "high" needs 500+. Listed salaries now carry a "listed" tag. Tooltips explain all of this. | `SalaryText` |
+| 4 + 7. Resume + preferences in the portal | **Setup wizard** (`/welcome`): upload resume → it suggests your title, level, years, skills and target titles stepping **up** (Staff Engineer, Engineering Manager, Head of Engineering) → where & pay → skills → company watchlist (add any company, checked live) → first crawl. **Settings** edits the same things plus crawl day/time, Apply-now thresholds and fit weights. `config.yaml` stays as defaults; storage, LLM provider and keys stay server-side. | `/welcome`, `/settings`, `/preferences` API |
+| 5. Google / web search | Opt-in `web_search` source: Claude searches the web for postings on company career pages. A posting is kept **only if its link appeared in the real search results**, so there are no invented jobs. Capped at 6 searches per crawl (≈ US$0.02–0.05 each). | `packages/sources/sources-web`, Settings → Companies |
+| 6. Highlight the best few | **"Apply now"** strip: up to 5 jobs with fit ≥ 80, at your levels, posted in the last 3 weeks, pay at or above your floor, not yet tracked. Each says why. It stays empty rather than lowering the bar. | Jobs page, `analytics/picks.py` |
+| Phase 4 | Interview prep: a 2-week plan created **automatically** when a card hits Interviewing (weighted to the level: staff/head roles get more system design and leadership), ending with a mock interview and company research. Calendar (.ics) export, a weekly practice routine with spaced repetition, a curated question bank (every item links to its public source; CI checks the links), Claude-generated likely questions with answers from your resume, and a company dossier with cited sources. | `packages/prep`, Interview prep page |
+
+## Needs you
+
+1. **Anthropic API key**, to try tailoring, cover letters, generated questions, the dossier and
+   web search for real. Tonight these were all tested with a fake model only.
+   - **This cloud session:** environment menu → **jobradar** → Edit → environment variable
+   `ANTHROPIC_API_KEY`. A new session picks it up.
+   - **Your Docker setup:** put it in `.env`.
+2. **Email:** create a Gmail app password (Google Account → Security → 2-Step Verification →
+   App passwords), put it in `.env` as `JOBRADAR_IMAP_PASSWORD`, then Settings → Email →
+   Connect → Test connection. Subscribe to JobStreet and LinkedIn job alerts for your titles.
+   The email parsers were built from synthetic emails in each sender's format, so please
+   forward or describe one real alert so I can calibrate them.
+3. **Try the wizard with your real resume** (`/welcome`). The title suggestions are the part
+   I'd most like your opinion on.
+
+## Known gaps (run #2)
+
+- Email classification is rules-first. Unusual wording falls back to the LLM, which needs the key.
+- The question bank is small (21 items). Your feedback on which topics matter most for
+  Lead → Staff/Head interviews will shape what gets added.
+- Docker compose still hasn't been run end to end here (no Docker daemon). CI builds all images.
+
+---
+
 # Overnight handoff: 29–30 Nov 2026
 
 You went to sleep after Phase 0. This file says what got built, what I decided on your
