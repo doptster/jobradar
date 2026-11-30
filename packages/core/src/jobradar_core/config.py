@@ -136,3 +136,63 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     p = Path(path or os.environ.get("JOBRADAR_CONFIG", "config/config.yaml"))
     data = yaml.safe_load(_expand_env(p.read_text())) or {}
     return AppConfig.model_validate(data)
+
+
+# ---- user-editable preferences (portal) --------------------------------------------
+
+#: Sections a user may edit in the portal. Storage, LLM provider/keys and module
+#: implementations stay in config.yaml / env (operator concerns, or secrets).
+EDITABLE_SECTIONS = ("profile", "search", "sources", "schedule", "fit_weights")
+
+
+class UserPreferences(BaseModel):
+    """What the portal edits. Stored in the DB; overrides config.yaml section by section."""
+
+    profile: ProfilePrefs | None = None
+    search: SearchPrefs | None = None
+    sources: dict[str, SourceConfig] | None = None
+    schedule: ScheduleConfig | None = None
+    fit_weights: dict[str, float] | None = None
+
+    @field_validator("sources", mode="before")
+    @classmethod
+    def _coerce_bool_sources(cls, v: Any) -> Any:
+        return AppConfig._coerce_bool_sources(v)
+
+
+def _merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def effective_config(base: AppConfig, prefs: dict[str, Any] | None) -> AppConfig:
+    """config.yaml defaults overlaid with the user's saved preferences."""
+    if not prefs:
+        return base
+    p = UserPreferences.model_validate(prefs)
+    data = base.model_dump(mode="json")
+    for section in ("profile", "search", "schedule"):
+        val = getattr(p, section)
+        if val is not None:
+            data[section] = val.model_dump(mode="json")
+    if p.sources is not None:
+        # per-source merge so operator-only keys in config.yaml survive
+        data["sources"] = _merge(
+            data.get("sources", {}), {k: v.model_dump(mode="json") for k, v in p.sources.items()}
+        )
+    if p.fit_weights is not None:
+        data["modules"]["fit_scorer"] = {**data["modules"]["fit_scorer"], "weights": p.fit_weights}
+    return AppConfig.model_validate(data)
+
+
+def editable_view(cfg: AppConfig) -> UserPreferences:
+    fs = cfg.modules.fit_scorer.model_dump()
+    return UserPreferences(
+        profile=cfg.profile,
+        search=cfg.search,
+        sources=cfg.sources,
+        schedule=cfg.schedule,
+        fit_weights=fs.get("weights"),
+    )

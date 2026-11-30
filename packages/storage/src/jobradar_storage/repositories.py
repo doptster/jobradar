@@ -298,3 +298,10 @@ class DocumentRepo:
         )
         row = self.s.scalar(stmt.order_by(DocumentRow.id.desc()).limit(1))
         return row.data if row else None
+
+
+def load_effective_config(session: Session, base: Any) -> Any:
+    """config.yaml (`base`) overlaid with preferences saved from the portal."""
+    from jobradar_core.config import effective_config
+
+    return effective_config(base, DocumentRepo(session).latest("preferences"))

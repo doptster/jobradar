@@ -265,6 +265,7 @@ class CrawlPipeline:
         self._families = {self.expander.classify(t).family for t in self.titles()} - {None}
         run_row = CrawlRunRow(id=res.run_id, started_at=utcnow(), errors={})
         self.s.add(run_row)
+        self.s.commit()  # visible as "running" while the crawl is in progress
         raws, ok_sources = self.fetch(res)
 
         jobs: list[Job] = []

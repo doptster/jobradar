@@ -7,6 +7,7 @@ const items = [
   { href: "/resume", label: "Resume" },
   { href: "/prep", label: "Interview prep" },
   { href: "/settings", label: "Settings" },
+  { href: "/welcome", label: "Setup wizard" },
 ];
 
 export function Nav() {

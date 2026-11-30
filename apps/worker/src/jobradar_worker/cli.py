@@ -48,11 +48,11 @@ def migrate(config: ConfigOpt = None) -> None:
 def crawl(config: ConfigOpt = None) -> None:
     """Run one crawl now (fetch -> enrich -> store)."""
     from jobradar_orchestrator import CrawlPipeline
-    from jobradar_storage import make_engine, make_session_factory
+    from jobradar_storage import load_effective_config, make_engine, make_session_factory
 
-    cfg = _cfg(config)
-    with make_session_factory(make_engine(cfg.storage.database_url))() as s:
-        res = CrawlPipeline(cfg, s).run()
+    base = _cfg(config)
+    with make_session_factory(make_engine(base.storage.database_url))() as s:
+        res = CrawlPipeline(load_effective_config(s, base), s).run()
     typer.echo(json.dumps(res.__dict__, indent=2, default=str))
     if res.errors:
         raise typer.Exit(code=1 if not (res.discovered or res.updated) else 0)
@@ -62,25 +62,52 @@ def crawl(config: ConfigOpt = None) -> None:
 def rescore(config: ConfigOpt = None) -> None:
     """Recompute fit scores for all active jobs (after changing preferences)."""
     from jobradar_orchestrator import CrawlPipeline
-    from jobradar_storage import make_engine, make_session_factory
+    from jobradar_storage import load_effective_config, make_engine, make_session_factory
 
-    cfg = _cfg(config)
-    with make_session_factory(make_engine(cfg.storage.database_url))() as s:
-        n = CrawlPipeline(cfg, s).score_all()
+    base = _cfg(config)
+    with make_session_factory(make_engine(base.storage.database_url))() as s:
+        n = CrawlPipeline(load_effective_config(s, base), s).score_all()
     typer.secho(f"scored {n} jobs", fg="green")
 
 
 @app.command()
 def schedule(config: ConfigOpt = None) -> None:
-    """Run the crawl on `schedule.crawl_cron` forever (used by the worker container)."""
+    """Run the crawl on the configured schedule forever (used by the worker container).
+
+    The schedule can be edited in the portal; it is re-read every 5 minutes.
+    """
     from apscheduler.schedulers.blocking import BlockingScheduler
     from apscheduler.triggers.cron import CronTrigger
+    from jobradar_storage import load_effective_config, make_engine, make_session_factory
 
-    cfg = _cfg(config)
-    sched = BlockingScheduler(timezone=cfg.schedule.timezone)
-    trigger = CronTrigger.from_crontab(cfg.schedule.crawl_cron, timezone=cfg.schedule.timezone)
-    sched.add_job(lambda: crawl(config), trigger, id="crawl", max_instances=1, coalesce=True)
-    typer.echo(f"scheduled crawl: {cfg.schedule.crawl_cron} ({cfg.schedule.timezone})")
+    base = _cfg(config)
+    factory = make_session_factory(make_engine(base.storage.database_url))
+
+    def current() -> tuple[str, str]:
+        with factory() as s:
+            sc = load_effective_config(s, base).schedule
+        return sc.crawl_cron, sc.timezone
+
+    cron, tz = current()
+    sched = BlockingScheduler(timezone=tz)
+    sched.add_job(
+        lambda: crawl(config),
+        CronTrigger.from_crontab(cron, timezone=tz),
+        id="crawl",
+        max_instances=1,
+        coalesce=True,
+    )
+    state = {"cron": cron, "tz": tz}
+
+    def refresh() -> None:
+        c, z = current()
+        if (c, z) != (state["cron"], state["tz"]):
+            sched.reschedule_job("crawl", trigger=CronTrigger.from_crontab(c, timezone=z))
+            state.update(cron=c, tz=z)
+            typer.echo(f"schedule changed: {c} ({z})")
+
+    sched.add_job(refresh, "interval", minutes=5, id="refresh-schedule")
+    typer.echo(f"scheduled crawl: {cron} ({tz})")
     sched.start()
 
 

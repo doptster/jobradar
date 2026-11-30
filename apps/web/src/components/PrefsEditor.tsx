@@ -1,0 +1,297 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { savePreferences, startFirstCrawl, suggestFromResume, verifyBoard } from "@/lib/actions";
+import type { KnownBoards, Prefs, Region, Suggestions } from "@/lib/api";
+import { UploadResume } from "./UploadResume";
+
+const LEVELS = ["senior", "lead", "staff", "principal", "manager", "senior_manager", "head", "director", "vp"];
+const LEVEL_LABEL: Record<string, string> = { senior_manager: "senior manager", vp: "VP" };
+const COUNTRIES = [{ code: "MY", name: "Malaysia" }, { code: "SG", name: "Singapore" }];
+const CURRENCIES = ["MYR", "SGD", "USD"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEIGHTS = [["level", "Level match"], ["skills", "Skills overlap"], ["salary", "Salary vs floor"], ["location", "Location"], ["recency", "Freshness"]] as const;
+
+const input = "rounded-md border border-border bg-bg px-3 py-2 text-base";
+const chipCls = (on: boolean) =>
+  `rounded-full border px-3 py-1 text-sm transition ${on ? "border-accent bg-accent text-white" : "border-border text-fg-muted hover:text-fg"}`;
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-lg border border-border bg-surface p-4">
+      <h2 className="font-medium">{title}</h2>
+      {hint && <p className="mb-3 text-sm text-fg-muted">{hint}</p>}
+      <div className="space-y-3">{children}</div>
+    </section>
+  );
+}
+
+/** Editable list of short strings shown as removable chips, with an add box. */
+function Tags({ value, onChange, placeholder, suggestions = [] }: {
+  value: string[]; onChange: (v: string[]) => void; placeholder: string; suggestions?: string[];
+}) {
+  const [draft, setDraft] = useState("");
+  const add = (t: string) => { const x = t.trim(); if (x && !value.some((v) => v.toLowerCase() === x.toLowerCase())) onChange([...value, x]); setDraft(""); };
+  const extra = suggestions.filter((s) => !value.some((v) => v.toLowerCase() === s.toLowerCase()));
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {value.map((v) => (
+          <button type="button" key={v} onClick={() => onChange(value.filter((x) => x !== v))} className={chipCls(true)} title="Remove">{v} ×</button>
+        ))}
+        {extra.map((s) => (
+          <button type="button" key={s} onClick={() => add(s)} className={chipCls(false)} title="Add">+ {s}</button>
+        ))}
+      </div>
+      <input className={`${input} w-full sm:w-80`} value={draft} placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(draft); } }}
+        onBlur={() => draft && add(draft)} />
+    </div>
+  );
+}
+
+function cronToUi(cron: string): { day: number; hour: number } {
+  const [m, h, , , dow] = cron.split(" ");
+  void m;
+  return { day: Number.isFinite(+dow) ? +dow : 1, hour: Number.isFinite(+h) ? +h : 2 };
+}
+
+export function PrefsEditor({ initial, known, mode, hasResume = false }: { initial: Prefs; known: KnownBoards; mode: "wizard" | "settings"; hasResume?: boolean }) {
+  const router = useRouter();
+  const [p, setP] = useState<Prefs>(initial);
+  const [sugg, setSugg] = useState<Suggestions | null>(null);
+  const [step, setStep] = useState(0);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const [custom, setCustom] = useState({ ats: "greenhouse", board: "", status: "" });
+
+  const set = (fn: (d: Prefs) => void) => setP((prev) => { const d = structuredClone(prev); fn(d); return d; });
+  const region = (code: string) => p.search.regions.find((r) => r.country === code);
+  const toggleCountry = (code: string) => set((d) => {
+    d.search.regions = region(code) ? d.search.regions.filter((r) => r.country !== code) : [...d.search.regions, { country: code, cities: [], remote: true } as Region];
+  });
+  const boards = (ats: string) => p.sources[ats]?.boards ?? [];
+  const toggleBoard = (ats: string, b: string) => set((d) => {
+    const cur = d.sources[ats] ?? { enabled: true, boards: [] };
+    const list = cur.boards ?? [];
+    cur.boards = list.includes(b) ? list.filter((x) => x !== b) : [...list, b];
+    cur.enabled = cur.boards.length > 0;
+    d.sources[ats] = cur;
+  });
+
+  const applySuggestions = (s: Suggestions) => set((d) => {
+    d.profile.name = s.name ?? d.profile.name;
+    d.profile.current_title = s.current_title ?? d.profile.current_title;
+    d.profile.current_level = s.current_level;
+    d.profile.years_experience = s.years_experience;
+    d.profile.skills = s.skills;
+    if (s.selected.length) d.search.titles = s.selected;
+    if (s.levels.length) d.search.levels = s.levels;
+    d.search.nice_to_have = s.skills.slice(0, 8);
+  });
+
+  const afterUpload = () => start(async () => {
+    const s = await suggestFromResume();
+    if (s) { setSugg(s); applySuggestions(s); setMsg({ ok: true, text: `Read your resume: ${s.current_title ?? "title not found"}, ${s.skills.length} skills. Review the suggestions below.` }); }
+  });
+
+  const save = (thenCrawl: boolean) => start(async () => {
+    const r = await savePreferences(p);
+    if (r.error) { setMsg({ ok: false, text: r.error }); return; }
+    if (thenCrawl) { await startFirstCrawl(); router.push("/?welcome=1"); return; }
+    setMsg({ ok: true, text: "Saved. Fit scores are being recalculated." });
+    router.refresh();
+  });
+
+  const { day, hour } = cronToUi(p.schedule.crawl_cron);
+  const titleSugg = sugg?.titles ?? [];
+
+  const sections = [
+    {
+      key: "resume", label: "Resume",
+      node: (
+        <Section title="Your resume" hint="JobRadar reads it to suggest titles, levels and skills, and to score fit. It stays on your server.">
+          <UploadResume hasResume={hasResume} onUploaded={afterUpload} />
+          {hasResume && <p className="text-sm text-fg-muted">A resume is on file. Uploading a new one refreshes the suggestions below.</p>}
+          {mode === "wizard" && <p className="text-sm text-fg-muted">No resume handy? Skip this and fill in the next steps by hand.</p>}
+        </Section>
+      ),
+    },
+    {
+      key: "targets", label: "Roles",
+      node: (
+        <Section title="Roles to look for" hint="Your seed titles. JobRadar also searches related titles at the levels you pick, including management roles like Head of Engineering.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">Current title<input className={`${input} mt-1 w-full`} value={p.profile.current_title ?? ""} onChange={(e) => set((d) => { d.profile.current_title = e.target.value; })} /></label>
+            <label className="text-sm">Years of experience<input type="number" min={0} className={`${input} mt-1 w-full`} value={p.profile.years_experience ?? ""} onChange={(e) => set((d) => { d.profile.years_experience = e.target.value === "" ? null : +e.target.value; })} /></label>
+          </div>
+          <p className="text-sm font-medium">Titles</p>
+          <Tags value={p.search.titles} onChange={(v) => set((d) => { d.search.titles = v; })} placeholder="Add a title and press Enter" suggestions={titleSugg} />
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.search.expand_titles} onChange={(e) => set((d) => { d.search.expand_titles = e.target.checked; })} /> Also search related titles automatically</label>
+          <p className="text-sm font-medium">Levels</p>
+          <div className="flex flex-wrap gap-1.5">
+            {LEVELS.map((l) => (
+              <button type="button" key={l} className={chipCls(p.search.levels.includes(l))}
+                onClick={() => set((d) => { d.search.levels = d.search.levels.includes(l) ? d.search.levels.filter((x) => x !== l) : [...d.search.levels, l]; })}>
+                {LEVEL_LABEL[l] ?? l}
+              </button>
+            ))}
+          </div>
+        </Section>
+      ),
+    },
+    {
+      key: "where", label: "Where & pay",
+      node: (
+        <Section title="Where and pay" hint="Salaries are compared in your currency. Jobs still show their own currency first.">
+          {COUNTRIES.map(({ code, name }) => {
+            const r = region(code);
+            return (
+              <div key={code} className="flex flex-wrap items-center gap-3">
+                <label className="flex w-32 items-center gap-2 text-sm"><input type="checkbox" checked={!!r} onChange={() => toggleCountry(code)} /> {name}</label>
+                {r && (
+                  <>
+                    <input className={`${input} w-56`} placeholder="Cities (optional), comma separated" value={r.cities.join(", ")}
+                      onChange={(e) => set((d) => { const x = d.search.regions.find((y) => y.country === code)!; x.cities = e.target.value.split(",").map((c) => c.trim()).filter(Boolean); })} />
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={r.remote} onChange={(e) => set((d) => { d.search.regions.find((y) => y.country === code)!.remote = e.target.checked; })} /> remote OK</label>
+                  </>
+                )}
+              </div>
+            );
+          })}
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">Currency<select className={`${input} mt-1 block`} value={p.search.salary.currency} onChange={(e) => set((d) => { d.search.salary.currency = e.target.value; })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className="text-sm">Minimum per month<input type="number" step={1000} min={0} className={`${input} mt-1 block w-44`} value={p.search.salary.min_monthly ?? ""} onChange={(e) => set((d) => { d.search.salary.min_monthly = e.target.value === "" ? null : +e.target.value; })} /></label>
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.search.salary.include_estimated} onChange={(e) => set((d) => { d.search.salary.include_estimated = e.target.checked; })} /> Use estimated salaries when a job doesn&apos;t list one</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.search.salary.include_unknown} onChange={(e) => set((d) => { d.search.salary.include_unknown = e.target.checked; })} /> Keep jobs with no salary information</label>
+        </Section>
+      ),
+    },
+    {
+      key: "skills", label: "Skills & filters",
+      node: (
+        <Section title="Skills and filters" hint="Nice-to-have skills raise the fit score. A job missing a must-have scores half as much. Excluded companies and keywords are dropped.">
+          <p className="text-sm font-medium">Your skills</p>
+          <Tags value={p.profile.skills} onChange={(v) => set((d) => { d.profile.skills = v; })} placeholder="Add a skill" />
+          <p className="text-sm font-medium">Nice to have</p>
+          <Tags value={p.search.nice_to_have} onChange={(v) => set((d) => { d.search.nice_to_have = v; })} placeholder="e.g. fintech" suggestions={(sugg?.skills ?? []).slice(0, 12)} />
+          <p className="text-sm font-medium">Must have</p>
+          <Tags value={p.search.must_have} onChange={(v) => set((d) => { d.search.must_have = v; })} placeholder="Leave empty unless it's a deal-breaker" />
+          <p className="text-sm font-medium">Exclude companies</p>
+          <Tags value={p.search.exclude_companies} onChange={(v) => set((d) => { d.search.exclude_companies = v; })} placeholder="e.g. your current employer" />
+          <p className="text-sm font-medium">Exclude title keywords</p>
+          <Tags value={p.search.exclude_keywords} onChange={(v) => set((d) => { d.search.exclude_keywords = v; })} placeholder="e.g. intern" />
+        </Section>
+      ),
+    },
+    {
+      key: "watch", label: "Companies",
+      node: (
+        <Section title="Company watchlist" hint="JobRadar checks these companies' own job boards every crawl. MyCareersFuture covers the wider Singapore market.">
+          {Object.entries(known).map(([ats, list]) => (
+            <div key={ats}>
+              <p className="text-xs uppercase text-fg-muted">{ats}</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {[...new Set([...Object.keys(list), ...boards(ats)])].map((b) => (
+                  <button type="button" key={b} className={chipCls(boards(ats).includes(b))} onClick={() => toggleBoard(ats, b)}>{list[b] ?? b}</button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sources.mycareersfuture?.enabled ?? false} onChange={(e) => set((d) => { d.sources.mycareersfuture = { ...(d.sources.mycareersfuture ?? {}), enabled: e.target.checked }; })} /> MyCareersFuture (Singapore job board)</label>
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            <span className="text-sm">Add a company:</span>
+            <select className={input} value={custom.ats} onChange={(e) => setCustom({ ...custom, ats: e.target.value, status: "" })}>{Object.keys(known).map((a) => <option key={a}>{a}</option>)}</select>
+            <input className={`${input} w-44`} placeholder="board name" value={custom.board} onChange={(e) => setCustom({ ...custom, board: e.target.value.trim(), status: "" })} />
+            <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2" disabled={!custom.board || pending}
+              onClick={() => start(async () => {
+                const r = await verifyBoard(custom.ats, custom.board);
+                if (r.ok) { if (!boards(custom.ats).includes(custom.board)) toggleBoard(custom.ats, custom.board); setCustom({ ...custom, board: "", status: `Added (${r.jobs} open jobs).` }); }
+                else setCustom({ ...custom, status: r.error ?? "Not found" });
+              })}>Check &amp; add</button>
+            {custom.status && <span className="text-sm text-fg-muted">{custom.status}</span>}
+          </div>
+          <p className="text-xs text-fg-muted">The board name is the last part of the company&apos;s careers URL, e.g. boards.greenhouse.io/<b>stripe</b>.</p>
+        </Section>
+      ),
+    },
+    ...(mode === "settings" ? [{
+      key: "advanced", label: "Advanced",
+      node: (
+        <Section title="Schedule and scoring" hint="When the weekly crawl runs, how strict “Apply now” is, and how fit is weighted.">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">Crawl day<select className={`${input} mt-1 block`} value={day} onChange={(e) => set((d) => { d.schedule.crawl_cron = `17 ${hour} * * ${e.target.value}`; })}>{DAYS.map((n, i) => <option key={n} value={i}>{n}</option>)}</select></label>
+            <label className="text-sm">Hour<select className={`${input} mt-1 block`} value={hour} onChange={(e) => set((d) => { d.schedule.crawl_cron = `17 ${e.target.value} * * ${day}`; })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:17</option>)}</select></label>
+            <span className="pb-2 text-sm text-fg-muted">{p.schedule.timezone}</span>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">Apply-now minimum fit<input type="number" min={50} max={100} className={`${input} mt-1 block w-28`} value={p.search.top_picks.min_fit} onChange={(e) => set((d) => { d.search.top_picks.min_fit = +e.target.value; })} /></label>
+            <label className="text-sm">Posted within (days)<input type="number" min={1} max={90} className={`${input} mt-1 block w-28`} value={p.search.top_picks.max_age_days} onChange={(e) => set((d) => { d.search.top_picks.max_age_days = +e.target.value; })} /></label>
+          </div>
+          <div className="space-y-2">
+            {WEIGHTS.map(([k, label]) => {
+              const v = p.fit_weights?.[k] ?? { level: 0.3, skills: 0.3, salary: 0.2, location: 0.1, recency: 0.1 }[k];
+              return (
+                <label key={k} className="grid grid-cols-[9rem_1fr_3rem] items-center gap-3 text-sm">
+                  {label}
+                  <input type="range" min={0} max={0.6} step={0.05} value={v} onChange={(e) => set((d) => { d.fit_weights = { level: 0.3, skills: 0.3, salary: 0.2, location: 0.1, recency: 0.1, ...(d.fit_weights ?? {}), [k]: +e.target.value }; })} />
+                  <span className="text-right tabular-nums">{Math.round(v * 100)}</span>
+                </label>
+              );
+            })}
+            <p className="text-xs text-fg-muted">Weights are relative: they&apos;re normalised to add up to 100.</p>
+          </div>
+        </Section>
+      ),
+    }] : []),
+  ];
+
+  const status = msg && <p className={`text-sm ${msg.ok ? "text-good" : "text-red-500"}`}>{msg.text}</p>;
+
+  if (mode === "settings") {
+    return (
+      <div className="space-y-4">
+        {sections.map((s) => <div key={s.key}>{s.node}</div>)}
+        <div className="sticky bottom-0 flex items-center gap-3 border-t border-border bg-bg py-3">
+          <button className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60" disabled={pending} onClick={() => save(false)}>{pending ? "Saving…" : "Save preferences"}</button>
+          {status}
+        </div>
+      </div>
+    );
+  }
+
+  const last = sections.length;
+  return (
+    <div className="space-y-4">
+      <ol className="flex flex-wrap gap-1 text-sm">
+        {[...sections.map((s) => s.label), "Review"].map((l, i) => (
+          <li key={l}><button type="button" onClick={() => setStep(i)} className={`rounded-full px-3 py-1 ${i === step ? "bg-accent text-white" : i < step ? "bg-surface-2" : "text-fg-muted"}`}>{i + 1}. {l}</button></li>
+        ))}
+      </ol>
+      {status}
+      {step < last ? sections[step].node : (
+        <Section title="Review" hint="You can change all of this later in Settings.">
+          <ul className="space-y-1 text-sm">
+            <li><b>Titles:</b> {p.search.titles.join(", ") || "none"}{p.search.expand_titles && " (+ related titles)"}</li>
+            <li><b>Levels:</b> {p.search.levels.join(", ") || "any"}</li>
+            <li><b>Where:</b> {p.search.regions.map((r) => `${r.country}${r.cities.length ? ` (${r.cities.join(", ")})` : ""}${r.remote ? ", remote OK" : ""}`).join("; ")}</li>
+            <li><b>Pay floor:</b> {p.search.salary.min_monthly ? `${p.search.salary.currency} ${p.search.salary.min_monthly.toLocaleString()}/month` : "none"}</li>
+            <li><b>Skills:</b> {p.profile.skills.join(", ") || "none"}</li>
+            <li><b>Companies:</b> {Object.values(p.sources).reduce((n, s) => n + (s.boards?.length ?? 0), 0)} boards{p.sources.mycareersfuture?.enabled && " + MyCareersFuture"}</li>
+          </ul>
+          <button className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60" disabled={pending || !p.search.titles.length || !p.search.regions.length} onClick={() => save(true)}>
+            {pending ? "Saving…" : "Save and find jobs"}
+          </button>
+          <p className="text-xs text-fg-muted">The first crawl takes about 3 minutes. Jobs appear as soon as it finishes.</p>
+        </Section>
+      )}
+      <div className="flex justify-between">
+        <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-40" disabled={step === 0} onClick={() => setStep(step - 1)}>← Back</button>
+        {step < last && <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => setStep(step + 1)}>{step === 0 ? "Next (or skip)" : "Next"} →</button>}
+      </div>
+    </div>
+  );
+}

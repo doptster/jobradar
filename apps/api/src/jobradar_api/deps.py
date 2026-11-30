@@ -39,8 +39,16 @@ def fit_impl(cfg: AppConfig) -> str | None:
     return f"{cls.name}@{cls.version}"
 
 
+def get_effective_config(s: Annotated[Session, Depends(get_session)]) -> AppConfig:
+    """config.yaml overlaid with the user's saved preferences (read per request)."""
+    from jobradar_storage import load_effective_config
+
+    cfg: AppConfig = load_effective_config(s, get_config())
+    return cfg
+
+
 SessionDep = Annotated[Session, Depends(get_session)]
-ConfigDep = Annotated[AppConfig, Depends(get_config)]
+ConfigDep = Annotated[AppConfig, Depends(get_effective_config)]
 
 
 def get_llm() -> Any:

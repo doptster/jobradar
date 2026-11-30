@@ -63,3 +63,28 @@ def test_registry_manual_and_missing() -> None:
     assert "dummy" in registry.available("fit_scorer")
     with pytest.raises(registry.PluginNotFound):
         registry.load("fit_scorer", "nope")
+
+
+def test_effective_config_overlays_preferences(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jobradar_core.config import editable_view, effective_config
+
+    monkeypatch.setenv("JOBRADAR_DB", "sqlite:///x.db")
+    base = load_config(EXAMPLE)
+    assert effective_config(base, None) is base
+    prefs = {
+        "search": {
+            "titles": ["Head of Engineering"],
+            "regions": [{"country": "SG"}],
+            "salary": {"currency": "SGD", "min_monthly": 15000},
+        },
+        "sources": {"greenhouse": {"boards": ["stripe"]}, "linkedin": True},
+        "fit_weights": {"skills": 0.5},
+    }
+    cfg = effective_config(base, prefs)
+    assert cfg.search.titles == ["Head of Engineering"] and cfg.search.salary.currency == "SGD"
+    assert cfg.sources["greenhouse"].model_dump()["boards"] == ["stripe"]
+    assert cfg.sources["linkedin"].enabled is True
+    assert cfg.sources["mycareersfuture"].enabled  # untouched sources survive
+    assert cfg.modules.fit_scorer.model_dump()["weights"] == {"skills": 0.5}
+    assert cfg.storage == base.storage and cfg.llm == base.llm  # operator sections untouched
+    assert editable_view(cfg).fit_weights == {"skills": 0.5}

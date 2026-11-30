@@ -10,6 +10,7 @@ from .repositories import (
     JobFilter,
     JobRepo,
     ScoredJob,
+    load_effective_config,
 )
 
 __all__ = [
@@ -21,6 +22,7 @@ __all__ = [
     "JobFilter",
     "JobRepo",
     "ScoredJob",
+    "load_effective_config",
     "make_engine",
     "make_session_factory",
 ]

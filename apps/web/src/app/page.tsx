@@ -5,7 +5,7 @@ import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { crawlNow, trackJob } from "@/lib/actions";
-import { api, since, type JobPage, type Stats, type TopPick } from "@/lib/api";
+import { api, since, type JobPage, type PrefsOut, type Stats, type TopPick } from "@/lib/api";
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -31,6 +31,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let page: JobPage = { items: [], total: 0 };
   let stats: Stats | null = null;
   let picks: TopPick[] = [];
+  let onboarded = true;
   let error: string | null = null;
   try {
     [page, stats] = await Promise.all([
@@ -38,6 +39,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       api<Stats>("/stats"),
     ]);
     picks = await api<TopPick[]>("/jobs/top-picks").catch(() => []);
+    onboarded = (await api<PrefsOut>("/preferences").catch(() => ({ onboarded: true }) as PrefsOut)).onboarded;
   } catch (e) {
     error = String(e);
   }
@@ -60,6 +62,15 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         </form>
       </header>
 
+      {!onboarded && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/40 bg-accent/5 p-4">
+          <p className="text-sm"><b>Make these results yours.</b> Upload your resume and set your targets; it takes about two minutes.</p>
+          <Link href="/welcome" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white">Set up</Link>
+        </div>
+      )}
+      {sp.welcome && stats?.last_crawl && !stats.last_crawl.finished_at && (
+        <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm">Your first crawl is running. It takes about 3 minutes; refresh to see new jobs.</p>
+      )}
       {!error && offset === 0 && (
         <section className="mt-4 rounded-lg border border-good/40 bg-good/5 p-4">
           <h2 className="font-medium">Apply now</h2>

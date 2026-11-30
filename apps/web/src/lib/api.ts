@@ -150,3 +150,24 @@ export type PersonalReport = {
   median_days_to_response: number | null;
   stale: { application_id: string; title: string; company: string; days_since_applied: number }[];
 };
+
+export type Region = { country: string; cities: string[]; remote: boolean };
+export type Prefs = {
+  profile: { name: string | null; current_title: string | null; current_level: string; years_experience: number | null; skills: string[]; resume_pdf?: string | null };
+  search: {
+    titles: string[]; expand_titles: boolean; levels: string[]; regions: Region[];
+    salary: { currency: string; min_monthly: number | null; max_monthly: number | null; include_estimated: boolean; include_unknown: boolean };
+    posted_within_days: number; must_have: string[]; nice_to_have: string[];
+    exclude_companies: string[]; exclude_keywords: string[];
+    top_picks: { min_fit: number; max_age_days: number; limit: number };
+  };
+  sources: Record<string, { enabled: boolean; boards?: string[]; names?: Record<string, string>; [k: string]: unknown }>;
+  schedule: { crawl_cron: string; timezone: string };
+  fit_weights: Record<string, number> | null;
+};
+export type PrefsOut = { onboarded: boolean; preferences: Prefs };
+export type Suggestions = {
+  name: string | null; current_title: string | null; current_level: string; years_experience: number | null;
+  skills: string[]; titles: string[]; selected: string[]; levels: string[];
+};
+export type KnownBoards = Record<string, Record<string, string>>;

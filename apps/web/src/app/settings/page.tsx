@@ -1,26 +1,33 @@
-import { api } from "@/lib/api";
+import { PrefsEditor } from "@/components/PrefsEditor";
+import { api, maybe, type KnownBoards, type PrefsOut, type Resume } from "@/lib/api";
 
 type Modules = Record<string, { active: string | null; available: string[] }>;
 
 export default async function SettingsPage() {
-  let modules: Modules = {};
-  try {
-    modules = await api<Modules>("/modules");
-  } catch {}
+  const [prefs, known, modules] = await Promise.all([
+    api<PrefsOut>("/preferences"), api<KnownBoards>("/boards/known"), api<Modules>("/modules").catch(() => ({} as Modules)),
+  ]);
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="mt-2 text-sm text-fg-muted">
-        Preferences live in <code>config/config.yaml</code>. Active module implementations:
-      </p>
-      <table className="mt-4 w-full text-left text-sm">
-        <thead className="text-fg-muted"><tr><th className="py-2">Module</th><th>Active</th><th>Installed</th></tr></thead>
-        <tbody className="divide-y divide-border">
-          {Object.entries(modules).map(([k, v]) => (
-            <tr key={k}><td className="py-2 font-mono">{k}</td><td>{v.active ?? "—"}</td><td>{v.available.join(", ") || "—"}</td></tr>
-          ))}
-        </tbody>
-      </table>
+    <section className="max-w-3xl space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="mt-1 text-sm text-fg-muted">Your search preferences. Saving recalculates every job&apos;s fit score; new sources take effect at the next crawl.</p>
+      </div>
+      <PrefsEditor hasResume={!!(await maybe<Resume>("/resume").catch(() => null))} initial={prefs.preferences} known={known} mode="settings" />
+      <details className="rounded-lg border border-border bg-surface p-4 text-sm">
+        <summary className="cursor-pointer font-medium">Installed modules (set in config.yaml)</summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left">
+            <thead className="text-fg-muted"><tr><th className="py-1">Module</th><th>Active</th><th>Installed</th></tr></thead>
+            <tbody className="divide-y divide-border">
+              {Object.entries(modules).map(([k, v]) => (
+                <tr key={k}><td className="py-1 font-mono">{k}</td><td>{v.active ?? "–"}</td><td>{v.available.join(", ") || "–"}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-fg-muted">Storage, LLM provider and API keys stay in config.yaml and .env on the server.</p>
+      </details>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, API_URL } from "./api";
+import { api, API_URL, type Prefs, type Suggestions } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -64,4 +64,33 @@ export async function buildApplyPack(formData: FormData) {
   const fp = formData.get("fp");
   await api(`/jobs/${fp}/apply-pack`, { method: "POST" });
   revalidatePath(`/jobs/${fp}/apply`);
+}
+
+export async function savePreferences(prefs: Prefs): Promise<{ error?: string }> {
+  const res = await fetch(`${API_URL}/preferences`, {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(prefs),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const d = body.detail;
+    return { error: Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(-2).join(".")}: ${e.msg}`).join("; ") : String(d ?? res.status) };
+  }
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function suggestFromResume(): Promise<Suggestions | null> {
+  const res = await fetch(`${API_URL}/preferences/suggest`, { method: "POST" });
+  return res.ok ? res.json() : null;
+}
+
+export async function verifyBoard(ats: string, board: string): Promise<{ ok: boolean; jobs: number; error: string | null }> {
+  const q = new URLSearchParams({ ats, board });
+  const res = await fetch(`${API_URL}/boards/verify?${q}`, { cache: "no-store" });
+  return res.ok ? res.json() : { ok: false, jobs: 0, error: `check failed (${res.status})` };
+}
+
+export async function startFirstCrawl() {
+  await fetch(`${API_URL}/crawl`, { method: "POST" });
+  revalidatePath("/", "layout");
 }

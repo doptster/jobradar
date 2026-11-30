@@ -45,8 +45,10 @@ def modules(cfg: ConfigDep) -> dict[str, Any]:
 
 
 def _run_crawl() -> None:
+    from jobradar_storage import load_effective_config
+
     with session_factory()() as s:
-        res = CrawlPipeline(get_config(), s).run()
+        res = CrawlPipeline(load_effective_config(s, get_config()), s).run()
     log.info("crawl finished: %s", res)
 
 
