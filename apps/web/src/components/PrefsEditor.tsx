@@ -202,6 +202,8 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
               </div>
             </div>
           ))}
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={p.sources.web_search?.enabled ?? false} onChange={(e) => set((d) => { d.sources.web_search = { max_queries: 6, ...(d.sources.web_search ?? {}), enabled: e.target.checked }; })} />
+            <span>Also search the web with Claude for postings on company career pages <span className="block text-xs text-fg-muted">Needs an Anthropic API key on the server. Up to {Number(p.sources.web_search?.max_queries ?? 6)} searches per crawl, roughly US$0.02–0.05 each. Only links Claude actually found in search results are kept.</span></span></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sources.mycareersfuture?.enabled ?? false} onChange={(e) => set((d) => { d.sources.mycareersfuture = { ...(d.sources.mycareersfuture ?? {}), enabled: e.target.checked }; })} /> MyCareersFuture (Singapore job board)</label>
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <span className="text-sm">Add a company:</span>

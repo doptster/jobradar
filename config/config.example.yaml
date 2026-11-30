@@ -39,6 +39,7 @@ sources:
     names: { ninjavan: Ninja Van, crypto: Crypto.com, nium: Nium }
   ashby:                               # jobs.ashbyhq.com/<token>
     boards: [airwallex, notion]
+  web_search: { enabled: false, max_queries: 6 }  # Claude web search; needs ANTHROPIC_API_KEY
   email_alerts: { enabled: false }     # jobs from LinkedIn/JobStreet alert emails (see email:)
   # Opt-in scrapers (LinkedIn/Indeed via python-jobspy). These sites' Terms of Service
   # forbid scraping. Enable only if you accept that:

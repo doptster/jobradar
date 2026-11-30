@@ -31,6 +31,7 @@ members = [
     "jobradar-sources-ats",
     "jobradar-sources-jobspy",
     "jobradar-sources-mcf",
+    "jobradar-sources-web",
     "jobradar-storage",
     "jobradar-title-taxonomy",
     "jobradar-tracker",
@@ -1256,6 +1257,21 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
+    { name = "jobradar-core", editable = "packages/core" },
+]
+
+[[package]]
+name = "jobradar-sources-web"
+version = "0.1.0"
+source = { editable = "packages/sources/sources-web" }
+dependencies = [
+    { name = "anthropic" },
+    { name = "jobradar-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anthropic", specifier = ">=2.0" },
     { name = "jobradar-core", editable = "packages/core" },
 ]
 
