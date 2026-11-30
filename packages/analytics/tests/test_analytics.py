@@ -111,3 +111,38 @@ def test_learned_predictor_falls_back_then_learns() -> None:
     assert p.predict(job(1, 5), FitScore(score=85, impl="x")) > p.predict(
         job(1, 5), FitScore(score=35, impl="x")
     )
+
+
+def test_top_picks_strict_rules() -> None:
+    from jobradar_analytics import top_picks
+    from jobradar_core.config import SearchPrefs
+
+    prefs = SearchPrefs.model_validate(
+        {
+            "titles": ["Lead Engineer"],
+            "levels": ["staff", "lead"],
+            "regions": [{"country": "SG"}],
+            "salary": {"currency": "MYR", "min_monthly": 20000},
+        }
+    )
+    now = datetime.now(UTC)
+
+    def j(i: int, **kw: object) -> Job:
+        return job(i, 2, posted_at=now - timedelta(days=kw.pop("age", 2)), **kw)  # type: ignore[arg-type]
+
+    rows = [
+        (j(1), FitScore(score=92, impl="x", chance=0.3)),  # pick
+        (j(2), FitScore(score=79, impl="x")),  # fit too low
+        (j(3, level=Level.JUNIOR), FitScore(score=95, impl="x")),  # wrong level
+        (j(4, age=40), FitScore(score=95, impl="x")),  # stale
+        (
+            j(5, salary=SalaryRange(currency="MYR", min=9000, max=12000)),
+            FitScore(score=95, impl="x"),
+        ),
+        (j(6), FitScore(score=88, impl="x")),  # tracked
+        (j(7), FitScore(score=85, impl="x")),  # pick, unknown pay
+    ]
+    picks = top_picks(rows, prefs, tracked={rows[5][0].fingerprint})
+    assert [p.fingerprint for p in picks] == [rows[0][0].fingerprint, rows[6][0].fingerprint]
+    assert "30% interview chance" in picks[0].why
+    assert top_picks(rows[1:5], prefs, tracked=set()) == []  # never relaxes the bar

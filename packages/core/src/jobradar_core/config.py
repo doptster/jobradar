@@ -27,6 +27,14 @@ class SalaryPref(BaseModel):
     include_unknown: bool = True
 
 
+class TopPicksPrefs(BaseModel):
+    """Rules for the "apply now" strip. Strict on purpose: an empty strip beats a weak pick."""
+
+    min_fit: float = 80
+    max_age_days: int = 21
+    limit: int = 5
+
+
 class SearchPrefs(BaseModel):
     titles: list[str] = Field(min_length=1)
     expand_titles: bool = True
@@ -38,6 +46,7 @@ class SearchPrefs(BaseModel):
     nice_to_have: list[str] = Field(default_factory=list)
     exclude_companies: list[str] = Field(default_factory=list)
     exclude_keywords: list[str] = Field(default_factory=list)
+    top_picks: TopPicksPrefs = Field(default_factory=TopPicksPrefs)
 
 
 class ProfilePrefs(BaseModel):

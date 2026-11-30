@@ -72,3 +72,33 @@ def test_html_to_text() -> None:
         "&lt;ul&gt;&lt;li&gt;Go&lt;/li&gt;&lt;/ul&gt;"
     )
     assert html_to_text(s) == "Hello\xa0world\n\nGo"
+
+
+def test_keeps_local_currency_view() -> None:
+    j = N.normalize(
+        raw(
+            location="Singapore",
+            salary_min=12000,
+            salary_max=18000,
+            salary_currency="SGD",
+            salary_period=SalaryPeriod.MONTHLY,
+        )
+    )
+    assert j.salary and (j.salary.local_currency, j.salary.local_min, j.salary.local_max) == (
+        "SGD",
+        12000,
+        18000,
+    )
+    assert j.salary.currency == "MYR"
+
+
+def test_local_view_is_monthly_for_annual() -> None:
+    j = N.normalize(
+        raw(
+            salary_min=120000,
+            salary_max=180000,
+            salary_currency="SGD",
+            salary_period=SalaryPeriod.ANNUAL,
+        )
+    )
+    assert j.salary and (j.salary.local_min, j.salary.local_max) == (10000, 15000)

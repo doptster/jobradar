@@ -1284,6 +1284,7 @@ version = "0.1.0"
 source = { editable = "apps/worker" }
 dependencies = [
     { name = "apscheduler" },
+    { name = "jobradar-analytics" },
     { name = "jobradar-core" },
     { name = "jobradar-orchestrator" },
     { name = "jobradar-storage" },
@@ -1293,6 +1294,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "apscheduler", specifier = ">=3.10,<4" },
+    { name = "jobradar-analytics", editable = "packages/analytics" },
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-orchestrator", editable = "packages/orchestrator" },
     { name = "jobradar-storage", editable = "packages/storage" },

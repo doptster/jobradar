@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from jobradar_core.models import Country, Level
 from jobradar_storage import ApplicationRepo, FitScoreRepo, JobFilter, JobRepo
+from pydantic import BaseModel
 
 from ..deps import ConfigDep, SessionDep, fit_impl
 from ..schemas import JobOut, JobPage
@@ -24,7 +25,7 @@ def list_jobs(
     include_estimated: bool | None = None,
     include_unknown: bool | None = None,
     min_fit: float | None = None,
-    sort: Literal["fit", "recent", "salary"] = "fit",
+    sort: Literal["fit", "chance", "recent", "salary"] = "fit",
     limit: int = Query(50, le=200),
     offset: int = 0,
 ) -> JobPage:
@@ -62,6 +63,35 @@ def list_jobs(
             )
         )
     return JobPage(items=out, total=total)
+
+
+class TopPick(BaseModel):
+    job: JobOut
+    why: str
+
+
+@router.get("/top-picks", response_model=list[TopPick])
+def top_picks_route(s: SessionDep, cfg: ConfigDep) -> list[TopPick]:
+    """The few jobs worth applying to now (see search.top_picks in config)."""
+    from jobradar_analytics import top_picks
+
+    items, _ = JobRepo(s).search_scored(
+        JobFilter(
+            fit_impl=fit_impl(cfg), sort="fit", min_fit=cfg.search.top_picks.min_fit, limit=500
+        )
+    )
+    tracked = {a.job_fingerprint for a in ApplicationRepo(s).list()}
+    picks = top_picks([(i.job, i.fit) for i in items], cfg.search, tracked)
+    by_fp = {i.job.fingerprint: i for i in items}
+    return [
+        TopPick(
+            job=JobOut.model_validate(
+                {**by_fp[p.fingerprint].job.model_dump(), "fit": by_fp[p.fingerprint].fit}
+            ),
+            why=p.why,
+        )
+        for p in picks
+    ]
 
 
 @router.get("/{fingerprint}", response_model=JobOut)

@@ -19,14 +19,25 @@ from jobradar_core.contracts import (
     FitScorer,
     JobSource,
     Normalizer,
+    ResponsePredictor,
     SalaryEstimator,
     SkillExtractor,
     TitleExpander,
 )
 from jobradar_core.events import CrawlCompleted, EventBus, JobDiscovered, JobUpdated
 from jobradar_core.events import bus as default_bus
-from jobradar_core.models import Country, Job, Level, Profile, RawJob, SearchQuery, utcnow
-from jobradar_storage import DocumentRepo, FitScoreRepo, JobFilter, JobRepo
+from jobradar_core.fx import COUNTRY_CURRENCY, DEFAULT_FX, convert
+from jobradar_core.models import (
+    Country,
+    Job,
+    Level,
+    Profile,
+    RawJob,
+    SalaryRange,
+    SearchQuery,
+    utcnow,
+)
+from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFilter, JobRepo
 from jobradar_storage.db import CrawlRunRow
 from sqlalchemy.orm import Session
 
@@ -179,12 +190,30 @@ class CrawlPipeline:
         train = labelled_extra + [j for j in jobs if j.salary and j.fingerprint not in seen]
         self.salary.fit(train)
         cur = self.cfg.search.salary.currency
-        return [
-            j
-            if j.salary
-            else j.model_copy(update={"salary_estimate": self.salary.estimate(j, cur)})
-            for j in jobs
-        ]
+        out = []
+        for j in jobs:
+            if not j.salary:
+                est = self.salary.estimate(j, cur)
+                j = j.model_copy(update={"salary_estimate": self.localise(est, j)})
+            out.append(j)
+        return out
+
+    def localise(self, rng: SalaryRange | None, job: Job) -> SalaryRange | None:
+        """Add the job-currency view (e.g. SGD for SG roles) to a range in user currency."""
+        if rng is None or rng.local_currency:
+            return rng
+        local = COUNTRY_CURRENCY.get(job.country, rng.currency)
+        rates = {**DEFAULT_FX, **getattr(self.normalizer, "fx", {})}
+        try:
+            return rng.model_copy(
+                update={
+                    "local_currency": local,
+                    "local_min": convert(rng.min, rng.currency, local, rates),
+                    "local_max": convert(rng.max, rng.currency, local, rates),
+                }
+            )
+        except KeyError:
+            return rng
 
     def score_all(self, profile: Profile | None = None) -> int:
         """(Re)score every active job with the configured scorer. Cheap: pure rules."""
@@ -192,17 +221,42 @@ class CrawlPipeline:
             self.cfg, DocumentRepo(self.s).latest("resume"), self.skills
         )
         repo, fits = JobRepo(self.s), FitScoreRepo(self.s)
+        predictor = self.response_predictor()
         n, offset = 0, 0
         while True:
             jobs, _ = repo.search(JobFilter(limit=500, offset=offset))
             if not jobs:
                 break
             for job in jobs:
-                fits.upsert(job.fingerprint, self.scorer.score(profile, self.cfg.search, job))
+                fs = self.scorer.score(profile, self.cfg.search, job)
+                if predictor is not None:
+                    fs = fs.model_copy(update={"chance": predictor.predict(job, fs)})
+                fits.upsert(job.fingerprint, fs)
                 n += 1
             offset += len(jobs)
         self.s.commit()
         return n
+
+    def response_predictor(self) -> ResponsePredictor | None:
+        """Configured predictor fitted on your tracker history; None if not installed."""
+        try:
+            pred: ResponsePredictor = _make(
+                "response_predictor", self.cfg.modules.response_predictor
+            )
+        except registry.PluginNotFound:
+            return None
+        impl = f"{self.scorer.name}@{self.scorer.version}"
+        fits = FitScoreRepo(self.s)
+        apps = ApplicationRepo(self.s).list()
+        jobs = JobRepo(self.s).get_many([a.job_fingerprint for a in apps])
+        pred.fit(
+            [
+                (a, jobs[a.job_fingerprint], fits.get(a.job_fingerprint, impl))
+                for a in apps
+                if a.job_fingerprint in jobs
+            ]
+        )
+        return pred
 
     # ---- run ----------------------------------------------------------------
     def run(self) -> CrawlResult:

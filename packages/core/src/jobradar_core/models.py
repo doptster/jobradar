@@ -77,6 +77,10 @@ class SalaryRange(BaseModel):
     source: SalarySource = SalarySource.LISTED
     confidence: Confidence = Confidence.HIGH
     estimator: str | None = None  # impl_name@version when estimated
+    # The same monthly range in the job's own currency (e.g. SGD for SG), for display.
+    local_currency: str | None = None
+    local_min: float | None = None
+    local_max: float | None = None
 
     def monthly(self) -> SalaryRange:
         if self.period is SalaryPeriod.MONTHLY:
@@ -87,6 +91,8 @@ class SalaryRange(BaseModel):
                 "min": None if self.min is None else self.min * f,
                 "max": None if self.max is None else self.max * f,
                 "p50": None if self.p50 is None else self.p50 * f,
+                "local_min": None if self.local_min is None else self.local_min * f,
+                "local_max": None if self.local_max is None else self.local_max * f,
                 "period": SalaryPeriod.MONTHLY,
             }
         )
@@ -190,6 +196,8 @@ class FitScore(BaseModel):
     components: dict[str, float] = Field(default_factory=dict)
     reasons: list[str] = Field(default_factory=list)
     impl: str  # name@version
+    # P(employer responds), from the configured ResponsePredictor; None if unavailable
+    chance: float | None = Field(default=None, ge=0, le=1)
 
 
 class SearchQuery(BaseModel):

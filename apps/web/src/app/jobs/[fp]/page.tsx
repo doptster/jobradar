@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { FitBadge } from "@/components/FitBadge";
 import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
+import { Chance } from "@/components/Chance";
 import { trackJob } from "@/lib/actions";
 import { api, maybe, since, type Job } from "@/lib/api";
 
-type Chance = { probability: number; model: string; trained_on: number };
+type ChanceInfo = { probability: number; model: string; trained_on: number };
 
 const LABELS: Record<string, string> = { level: "Level", skills: "Skills", salary: "Salary", location: "Location", recency: "Recency" };
 
@@ -18,7 +19,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
   } catch {
     notFound();
   }
-  const chance = await maybe<Chance>(`/analytics/response/${fp}`).catch(() => null);
+  const chance = await maybe<ChanceInfo>(`/analytics/response/${fp}`).catch(() => null);
   return (
     <article className="max-w-3xl">
       <Link href="/" className="text-sm text-fg-muted hover:text-fg">← Jobs</Link>
@@ -30,11 +31,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
             {job.company} · {job.location ?? job.country} · {job.level} · posted {since(job.posted_at ?? job.first_seen)}
           </p>
           <p className="mt-1"><SalaryText job={job} detail /></p>
-          {chance && (
-            <p className="mt-1 text-sm text-fg-muted" title={chance.model.startsWith("heuristic") ? "Rough prior from fit, posting age and channel. It becomes a model of your own outcomes after ~20 applications." : `Learned from your ${chance.trained_on} outcomes`}>
-              Response chance ≈ <b className="text-fg">{Math.round(chance.probability * 100)}%</b> ({chance.model.startsWith("heuristic") ? "rough estimate" : `from your ${chance.trained_on} outcomes`})
-            </p>
-          )}
+          <p className="mt-1 text-sm text-fg-muted"><Chance fit={job.fit} long />{chance && !chance.model.startsWith("heuristic") && ` · learned from your ${chance.trained_on} outcomes`}</p>
         </div>
       </header>
 

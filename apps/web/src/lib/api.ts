@@ -8,9 +8,12 @@ export type SalaryRange = {
   p50: number | null;
   source: "listed" | "estimated";
   confidence: "low" | "medium" | "high";
+  local_currency: string | null;
+  local_min: number | null;
+  local_max: number | null;
 };
 
-export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string };
+export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null };
 
 export type Status =
   | "saved" | "applying" | "applied" | "screening" | "interviewing"
@@ -69,12 +72,26 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+const k = (n: number | null) => (n == null ? "?" : `${Math.round(n / 1000)}k`);
+
+/** Salary in the job's own currency first (e.g. SGD for SG), your currency after it. */
 export function salaryOf(job: Pick<Job, "salary" | "salary_estimate">) {
   const s = job.salary ?? job.salary_estimate;
   if (!s || (s.min == null && s.max == null)) return null;
-  const k = (n: number | null) => (n == null ? "?" : `${Math.round(n / 1000)}k`);
-  return { text: `${s.currency} ${k(s.min)}–${k(s.max)}/mo`, estimated: s.source === "estimated", confidence: s.confidence };
+  const mine = `${s.currency} ${k(s.min)}–${k(s.max)}/mo`;
+  const local = s.local_currency && s.local_currency !== s.currency && (s.local_min != null || s.local_max != null)
+    ? `${s.local_currency} ${k(s.local_min)}–${k(s.local_max)}/mo` : null;
+  return {
+    text: local ?? mine,
+    converted: local ? `≈ ${mine}` : null,
+    estimated: s.source === "estimated",
+    confidence: s.confidence,
+  };
 }
+
+export const chancePct = (f: Fit | null | undefined) => (f?.chance == null ? null : Math.round(f.chance * 100));
+
+export type TopPick = { job: Job; why: string };
 
 export function since(iso: string | null): string {
   if (!iso) return "";

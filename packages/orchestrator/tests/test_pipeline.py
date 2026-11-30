@@ -191,3 +191,8 @@ def test_salary_estimates_fill_gaps(session: Session) -> None:
     CrawlPipeline(cfg, session).run()
     jobs, _ = JobRepo(session).search(__import__("jobradar_storage").JobFilter())
     assert jobs and all(j.salary_estimate and j.salary_estimate.source == "estimated" for j in jobs)
+    sg = next(j for j in jobs if j.country is Country.SG)
+    assert sg.salary_estimate and sg.salary_estimate.local_currency == "SGD"
+    assert (
+        sg.salary_estimate.local_max is not None and sg.salary_estimate.local_max < 2
+    )  # MYR 2 -> SGD

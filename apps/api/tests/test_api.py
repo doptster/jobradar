@@ -80,3 +80,10 @@ def test_analytics_endpoints(client: TestClient) -> None:
     assert p["funnel"]["applied"] == 1 and p["response_rate"] == 0.0
     rc = client.get(f"/analytics/response/{fp}").json()
     assert 0 < rc["probability"] < 1 and rc["model"].startswith("heuristic")
+
+
+def test_top_picks_and_chance_sort(client: TestClient) -> None:
+    picks = client.get("/jobs/top-picks").json()
+    # fixture jobs have fit 88 (staff) and 60 (lead): only the 88 clears min_fit 80
+    assert [p["job"]["title"] for p in picks] == ["Staff Engineer"] and "fit 88" in picks[0]["why"]
+    assert client.get("/jobs", params={"sort": "chance"}).status_code == 200

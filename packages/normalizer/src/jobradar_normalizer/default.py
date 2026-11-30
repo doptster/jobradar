@@ -114,6 +114,9 @@ class DefaultNormalizer:
             period=period,
             source=SalarySource.LISTED,
             confidence=Confidence.HIGH if cur == self.currency else Confidence.MEDIUM,
+            local_currency=cur,
+            local_min=lo,
+            local_max=hi,
         )
         return rng.monthly() if period is SalaryPeriod.ANNUAL else rng
 

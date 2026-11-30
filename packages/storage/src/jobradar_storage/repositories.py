@@ -153,6 +153,7 @@ class JobRepo:
         total = self.s.scalar(select(func.count()).select_from(stmt.subquery())) or 0
         order: list[Any] = {
             "fit": [func.coalesce(FitScoreRow.score, -1).desc()],
+            "chance": [func.coalesce(FitScoreRow.chance, -1).desc()],
             "salary": [func.coalesce(JobRow.salary_max, JobRow.salary_min, -1).desc()],
         }.get(f.sort, [])
         order += [func.coalesce(JobRow.posted_at, JobRow.first_seen).desc(), JobRow.fingerprint]
@@ -163,7 +164,13 @@ class JobRepo:
 def _fit(row: FitScoreRow | None) -> FitScore | None:
     if row is None:
         return None
-    return FitScore(score=row.score, components=row.components, reasons=row.reasons, impl=row.impl)
+    return FitScore(
+        score=row.score,
+        components=row.components,
+        reasons=row.reasons,
+        impl=row.impl,
+        chance=row.chance,
+    )
 
 
 class FitScoreRepo:
@@ -175,6 +182,7 @@ class FitScoreRepo:
             job_fingerprint=fingerprint, impl=fs.impl
         )
         row.score, row.components, row.reasons = fs.score, fs.components, fs.reasons
+        row.chance = fs.chance
         row.computed_at = utcnow()
         self.s.add(row)
 

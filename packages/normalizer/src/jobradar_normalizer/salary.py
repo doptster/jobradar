@@ -4,32 +4,17 @@ from __future__ import annotations
 
 import re
 
-from jobradar_core.models import SalaryPeriod
+from jobradar_core.fx import DEFAULT_FX, convert
 
-# Units per 1 USD. Approximate; override via config:
-#   modules: { normalizer: { impl: default, fx: { MYR: 4.3 } } }
-DEFAULT_FX: dict[str, float] = {
-    "USD": 1.0,
-    "SGD": 1.30,
-    "MYR": 4.25,
-    "EUR": 0.92,
-    "GBP": 0.78,
-    "AUD": 1.52,
-    "CAD": 1.38,
-    "NZD": 1.68,
-    "HKD": 7.8,
-    "JPY": 150.0,
-    "CNY": 7.2,
-    "TWD": 32.0,
-    "KRW": 1380.0,
-    "INR": 84.0,
-    "IDR": 16000.0,
-    "PHP": 58.0,
-    "THB": 34.0,
-    "VND": 25500.0,
-    "AED": 3.67,
-    "CHF": 0.88,
-}
+__all__ = [
+    "DEFAULT_FX",
+    "convert",
+    "detect_currency",
+    "detect_period",
+    "infer_period",
+    "parse_salary_text",
+]
+from jobradar_core.models import SalaryPeriod
 
 _SYMBOLS = [
     ("CA$", "CAD"),
@@ -94,13 +79,3 @@ def infer_period(
     v = hi or lo or 0
     usd = v / fx.get(currency, 1.0)
     return SalaryPeriod.ANNUAL if usd >= 25_000 else SalaryPeriod.MONTHLY
-
-
-def convert(amount: float | None, src: str, dst: str, fx: dict[str, float]) -> float | None:
-    if amount is None:
-        return None
-    if src == dst:
-        return amount
-    if src not in fx or dst not in fx:
-        raise KeyError(f"no FX rate for {src}->{dst}")
-    return round(amount / fx[src] * fx[dst], 2)
