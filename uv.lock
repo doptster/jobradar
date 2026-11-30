@@ -25,6 +25,7 @@ members = [
     "jobradar-llm",
     "jobradar-normalizer",
     "jobradar-orchestrator",
+    "jobradar-prep",
     "jobradar-resume",
     "jobradar-salary-estimator",
     "jobradar-skill-extractor",
@@ -1005,6 +1006,7 @@ dependencies = [
     { name = "jobradar-core" },
     { name = "jobradar-llm" },
     { name = "jobradar-orchestrator" },
+    { name = "jobradar-prep" },
     { name = "jobradar-resume" },
     { name = "jobradar-storage" },
     { name = "jobradar-tracker" },
@@ -1025,6 +1027,7 @@ requires-dist = [
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-llm", editable = "packages/llm" },
     { name = "jobradar-orchestrator", editable = "packages/orchestrator" },
+    { name = "jobradar-prep", editable = "packages/prep" },
     { name = "jobradar-resume", editable = "packages/resume" },
     { name = "jobradar-storage", editable = "packages/storage" },
     { name = "jobradar-tracker", editable = "packages/tracker" },
@@ -1154,6 +1157,29 @@ requires-dist = [
     { name = "jobradar-email-ingest", editable = "packages/email-ingest" },
     { name = "jobradar-storage", editable = "packages/storage" },
 ]
+
+[[package]]
+name = "jobradar-prep"
+version = "0.1.0"
+source = { editable = "packages/prep" }
+dependencies = [
+    { name = "jobradar-core" },
+    { name = "pyyaml" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "jobradar-llm" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jobradar-core", editable = "packages/core" },
+    { name = "pyyaml", specifier = ">=6.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "jobradar-llm", editable = "packages/llm" }]
 
 [[package]]
 name = "jobradar-resume"

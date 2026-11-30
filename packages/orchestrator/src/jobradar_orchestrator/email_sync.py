@@ -126,6 +126,11 @@ def accept_suggestion(s: Session, event_id: int) -> str:
         app_id = apps.create(job.fingerprint, to).id
     ev.state, ev.application_id = "accepted", app_id
     s.commit()
+    from jobradar_core.events import StatusChanged, bus
+
+    bus.publish(
+        StatusChanged(application_id=app_id, job_fingerprint="", from_status=None, to_status=to)
+    )
     return app_id
 
 

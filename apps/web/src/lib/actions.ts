@@ -118,3 +118,41 @@ export async function syncEmail(): Promise<{ ok: boolean; text: string }> {
     ? { ok: true, text: `Read ${body.fetched} emails: ${body.suggestions} suggested updates, ${body.alerts} job alerts.` }
     : { ok: false, text: String(body.detail ?? res.status) };
 }
+
+export async function prepMark(formData: FormData) {
+  const app = formData.get("app"), idx = formData.get("idx");
+  const done = formData.get("done") === "1";
+  const rating = formData.get("rating") ? Number(formData.get("rating")) : null;
+  await api(`/prep/plan/${app}/sessions/${idx}`, json({ done, rating }));
+  revalidatePath("/prep");
+}
+
+export async function prepNewPlan(formData: FormData) {
+  const app = formData.get("app");
+  const d = formData.get("date");
+  await api(`/prep/plan/${app}`, json({ interview_date: d || null }));
+  revalidatePath("/prep");
+}
+
+export async function prepRoutineDone(formData: FormData) {
+  await api("/prep/routine/done", json({ item_id: formData.get("item"), rating: Number(formData.get("rating")) }));
+  revalidatePath("/prep");
+}
+
+export async function prepSetRoutine(formData: FormData) {
+  const slots = [0, 1, 2, 3, 4].map((i) => ({
+    weekday: Number(formData.get(`day${i}`)), category: String(formData.get(`cat${i}`) ?? ""), minutes: Number(formData.get(`min${i}`) || 45),
+  })).filter((s) => s.category);
+  await fetch(`${API_URL}/prep/routine`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(slots) });
+  revalidatePath("/prep");
+}
+
+export async function prepQuestions(formData: FormData) {
+  await fetch(`${API_URL}/prep/questions/${formData.get("app")}`, { method: "POST" });
+  revalidatePath("/prep");
+}
+
+export async function prepDossier(formData: FormData) {
+  await fetch(`${API_URL}/prep/dossier/${formData.get("app")}`, { method: "POST" });
+  revalidatePath("/prep");
+}

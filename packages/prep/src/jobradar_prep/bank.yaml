@@ -1,0 +1,129 @@
+# Curated practice items. Every item links to a public source; CI checks the links.
+# category: dsa | system_design | behavioural | leadership
+# levels: which seniority bands it suits (ic_senior, ic_staff, manager)
+- id: two-sum
+  category: dsa
+  title: "Two Sum (hash map warm-up)"
+  levels: [ic_senior]
+  minutes: 20
+  url: https://leetcode.com/problems/two-sum/
+- id: lru-cache
+  category: dsa
+  title: "Design an LRU cache"
+  levels: [ic_senior, ic_staff]
+  minutes: 45
+  url: https://leetcode.com/problems/lru-cache/
+- id: merge-intervals
+  category: dsa
+  title: "Merge intervals"
+  levels: [ic_senior, ic_staff]
+  minutes: 30
+  url: https://leetcode.com/problems/merge-intervals/
+- id: number-of-islands
+  category: dsa
+  title: "Number of islands (graph traversal)"
+  levels: [ic_senior]
+  minutes: 30
+  url: https://leetcode.com/problems/number-of-islands/
+- id: course-schedule
+  category: dsa
+  title: "Course schedule (topological sort)"
+  levels: [ic_senior, ic_staff]
+  minutes: 40
+  url: https://leetcode.com/problems/course-schedule/
+- id: top-k-frequent
+  category: dsa
+  title: "Top K frequent elements (heaps)"
+  levels: [ic_senior, ic_staff]
+  minutes: 30
+  url: https://leetcode.com/problems/top-k-frequent-elements/
+- id: longest-substring
+  category: dsa
+  title: "Longest substring without repeating characters (sliding window)"
+  levels: [ic_senior]
+  minutes: 30
+  url: https://leetcode.com/problems/longest-substring-without-repeating-characters/
+- id: median-stream
+  category: dsa
+  title: "Find median from data stream"
+  levels: [ic_staff]
+  minutes: 45
+  url: https://leetcode.com/problems/find-median-from-data-stream/
+- id: sd-primer
+  category: system_design
+  title: "System design fundamentals review (scalability, caching, queues, consistency)"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 60
+  url: https://github.com/donnemartin/system-design-primer
+- id: sd-url-shortener
+  category: system_design
+  title: "Design a URL shortener (Pastebin / bit.ly)"
+  levels: [ic_senior, ic_staff]
+  minutes: 60
+  url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md
+- id: sd-twitter
+  category: system_design
+  title: "Design a social feed / timeline"
+  levels: [ic_senior, ic_staff]
+  minutes: 60
+  url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/twitter/README.md
+- id: sd-web-crawler
+  category: system_design
+  title: "Design a web crawler"
+  levels: [ic_staff]
+  minutes: 60
+  url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/web_crawler/README.md
+- id: sd-key-value
+  category: system_design
+  title: "Design a key-value cache for a search engine"
+  levels: [ic_staff]
+  minutes: 60
+  url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/query_cache/README.md
+- id: sd-scaling-aws
+  category: system_design
+  title: "Scale a system to millions of users on AWS"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 60
+  url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/scaling_aws/README.md
+- id: sd-mint
+  category: system_design
+  title: "Design a personal finance tracker (Mint.com): money, ledgers, batch jobs"
+  levels: [ic_senior, ic_staff]
+  minutes: 60
+  url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/mint/README.md
+- id: beh-tih
+  category: behavioural
+  title: "Common behavioural questions and the STAR method"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 45
+  url: https://www.techinterviewhandbook.org/behavioral-interview-questions/
+- id: beh-self-intro
+  category: behavioural
+  title: "Your 2-minute self introduction"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 30
+  url: https://www.techinterviewhandbook.org/self-introduction/
+- id: beh-questions-to-ask
+  category: behavioural
+  title: "Prepare questions to ask the interviewer"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 20
+  url: https://www.techinterviewhandbook.org/final-questions/
+- id: lead-staff-archetypes
+  category: leadership
+  title: "Staff engineer archetypes and operating at staff level"
+  levels: [ic_staff]
+  minutes: 45
+  url: https://staffeng.com/guides/staff-archetypes/
+- id: lead-staff-stories
+  category: leadership
+  title: "Read staff-engineer stories; map your own examples"
+  levels: [ic_staff, manager]
+  minutes: 45
+  url: https://staffeng.com/stories/
+- id: lead-em-interviewing
+  category: leadership
+  title: "Engineering management interview topics (people, delivery, strategy)"
+  levels: [manager]
+  minutes: 60
+  url: https://github.com/yangshun/tech-interview-handbook

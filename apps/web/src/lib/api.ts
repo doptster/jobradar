@@ -179,3 +179,12 @@ export type InboxItem = {
   proposed_status: Status | null; reason: string | null; confidence: number;
 };
 export type EmailStatus = { enabled: boolean; configured: boolean; username: string; last_sync: string | null; pending: number };
+
+export type PrepSession = { day: string; category: string; title: string; minutes: number; url: string | null; item_id: string | null; done: boolean; rating: number | null };
+export type PrepPlan = { application_id: string | null; title: string; interview_date: string; band: string; sessions: PrepSession[] };
+export type PrepOverview = { application_id: string; title: string; company: string; status: Status; has_plan: boolean; interview_date: string | null; done: number; total: number };
+export type RoutineSlot = { weekday: number; category: string; minutes: number };
+export type Routine = { slots: RoutineSlot[]; week_start: string; sessions: PrepSession[] };
+export type BankItem = { id: string; category: string; title: string; levels: string[]; minutes: number; url: string };
+export type QA = { category: string; question: string; why_asked: string; model_answer: string; source: string };
+export type Dossier = { company: string; summary: string; talking_points: string[]; sources: { title: string; url: string }[]; grounded: boolean };
