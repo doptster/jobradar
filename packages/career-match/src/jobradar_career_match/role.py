@@ -90,8 +90,14 @@ def _mgmt_share(sig: dict[str, list[str]]) -> float:
     return sum(len(v) for k, v in sig.items() if k in mgmt) / total if total else 0.0
 
 
-def domains_in(text: str) -> list[str]:
-    return [k for k, d in load_rules()["domains"].items() if re.search(d["pattern"], text, re.I)]
+def domains_in(text: str, min_hits: int = 1) -> list[str]:
+    """Domains whose pattern matches at least `min_hits` lines of `text`."""
+    ls = text.splitlines()
+    return [
+        k
+        for k, d in load_rules()["domains"].items()
+        if sum(1 for ln in ls if re.search(d["pattern"], ln, re.I)) >= min_hits
+    ]
 
 
 def _short(s: str, n: int = 90) -> str:
@@ -130,7 +136,8 @@ def compare(
     nature = conf * raw + (1 - conf) * NEUTRAL
 
     # 3. domain
-    jd_d, cv_d = domains_in(jd_text), domains_in(resume_text)
+    jd_d = domains_in("\n".join(jd_lines(jd_text)), int(rules["jd_domain_min_hits"]))
+    cv_d = domains_in(resume_text)
     if not jd_d:
         dom = NEUTRAL
     elif set(jd_d) & set(cv_d):

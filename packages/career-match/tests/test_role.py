@@ -44,8 +44,12 @@ def test_domains_and_adjacency() -> None:
     assert "crypto" in domains_in("We build a crypto exchange") and domains_in("Bake bread") == []
     games = compare(IC_LEAD, GAMES_JD, IDF)
     assert games.parts["domain"] == 0.3 and any("New domain" in g for g in games.gaps)
-    crypto = compare(IC_LEAD, "Staff Engineer at a crypto exchange. Architect the platform.", IDF)
+    jd = "Staff Engineer at a crypto exchange. Architect our blockchain settlement platform."
+    crypto = compare(IC_LEAD, jd, IDF)
     assert crypto.parts["domain"] == 0.6  # payments/fintech resume -> crypto is adjacent
+    # one passing mention is not the company's domain; "infrastructure"/"AI" alone are not either
+    once = compare(IC_LEAD, "Join our crypto team. Build AI tools and infrastructure.", IDF)
+    assert once.jd_domains == [] and once.parts["domain"] == 0.7
 
 
 def test_wording_similarity_orders_related_jobs_first() -> None:

@@ -1,3 +1,47 @@
+# Run #4: 1 Dec 2026 (fit compares your resume with the job description)
+
+Your question: "can the fit score also compare my resume vs the job description and nature?" Yes.
+Each job now gets a **role match** on top of the skills/level/salary fit:
+
+- **Responsibilities:** what the JD asks you to do (architecture, leading a team, hiring, mentoring,
+  cross-team work, strategy, stakeholders…) is matched line by line to your resume. The job page
+  shows each JD line next to your resume line, or "not shown in your resume".
+- **Nature of the role:** how much of the job is people/strategy management versus hands-on work,
+  compared with how your resume reads. For example, a Head role read by a hands-on lead's resume
+  gives "This role is ~70% people/strategy management; your resume reads ~20%".
+- **Domain:** payments, crypto, data/ML and so on. The same domain scores best, an adjacent one
+  (payments ↔ crypto) is partial, and a new domain is noted as a gap.
+- **Wording overlap:** TF-IDF similarity between your resume and the JD, shown relative to your
+  best-matching job in the crawl.
+
+**Final fit = 65% previous fit + 35% role match.** The weights and the share are in `rules.yaml`.
+The job page has a new **"How your experience matches this role"** section. There is also an
+optional **"Deep compare with Claude"** button, which needs your API key and runs only when you
+click it. It gives a requirement-by-requirement verdict that quotes your resume, and the result
+is saved per job.
+
+Calibrated on the real 283-job snapshot:
+- **Boilerplate:** JD sentences about the company, equal opportunity, the hiring process,
+  benefits and "how to apply" are ignored. Before this, "we value diversity when hiring" counted as
+  a hiring responsibility.
+- **Thin evidence:** parts with only one or two signals are pulled toward neutral.
+- **Domain needs 2 mentions:** a domain counts only when the JD mentions it in 2+ sentences, and
+  generic tech words ("infrastructure", "AI", "security") don't count as a domain by
+  themselves.
+
+The preview runs the same code in the browser. It agrees with Python on all 849 resume×job test
+pairs, up to a 0.001 rounding difference (https://claude.ai/artifact/CYNxN4RbL352SZW9c2uDpJ).
+
+Code: `packages/career-match/src/jobradar_career_match/role.py` (rules: `rules.yaml` →
+`domains`, `jd_boilerplate`, `role_weights`, `role_share`), `deep.py`, the blend in
+`orchestrator/pipeline.py` (`_RoleBlender`), `apps/web/src/components/RoleMatchPanel.tsx`.
+
+**Worth your review:** the signal and domain patterns in `rules.yaml`. They're regexes, so expect
+some misses and false hits. Example: "built at Agoda" in a company blurb still counts as
+"shipping and delivery". Tell me where a job page's mapping looks wrong and I'll tune them.
+
+---
+
 # Run #3: 1 Dec 2026 (resume is now required)
 
 Your feedback: "it still didn't ask for my resume". Fixed in both places:

@@ -97,13 +97,13 @@ management_signals: [people_lead, manage_managers, hiring, strategy]
 domains:
   payments: {label: payments, pattern: '\b(payments?|card issuing|acquiring|remittance|cross[- ]border|wallets?|checkout)\b', adjacent: [fintech, crypto, ecommerce]}
   fintech: {label: fintech / banking / wealth, pattern: '\b(fintech|bank(ing)?|wealth|invest(ment|ing)|lending|credit|insurance|insurtech|robo[- ]advis\w*|brokerage)\b', adjacent: [payments, crypto]}
-  crypto: {label: crypto / web3, pattern: '\b(crypto\w*|blockchain|web3|defi|digital assets?|tokens?|exchange matching)\b', adjacent: [fintech, payments]}
+  crypto: {label: crypto / web3, pattern: '\b(crypto(currenc(y|ies)|s)?|blockchain|web3|defi|digital assets?|tokeni[sz]ation|exchange matching)\b', adjacent: [fintech, payments]}
   ecommerce: {label: e-commerce / marketplace, pattern: '\b(e-?commerce|marketplace|retail|merchants?|shopping|catalog(ue)?)\b', adjacent: [payments, logistics, adtech]}
-  logistics: {label: logistics / mobility, pattern: '\b(logistics|supply chain|delivery|fleet|warehouse|ride[- ]hailing|mobility|last[- ]mile)\b', adjacent: [ecommerce]}
-  data_ml: {label: data / ML / AI, pattern: '\b(machine learning|ml|ai|llms?|data platform|data science|analytics platform|recommendation|mlops)\b', adjacent: [adtech, devtools]}
-  security: {label: security, pattern: '\b(security|appsec|infosec|threat|fraud|risk detection|identity and access|iam)\b', adjacent: [fintech, devtools]}
-  devtools: {label: infrastructure / dev tools, pattern: '\b(developer tools?|devtools|infrastructure|platform engineering|observability|ci/cd|cloud platform|kubernetes platform)\b', adjacent: [data_ml, security, saas]}
-  healthtech: {label: health tech, pattern: '\b(health(care|tech)?|medical|clinical|patients?|pharma)\b', adjacent: []}
+  logistics: {label: logistics / mobility, pattern: '\b(logistics|supply chain|(food|parcel|last[- ]mile) delivery|delivery (drivers?|riders?|partners?|network)|fleet|warehouses?|ride[- ]hailing|mobility)\b', adjacent: [ecommerce]}
+  data_ml: {label: data / ML / AI, pattern: '\b(machine learning|ml (models?|platform|engineer\w*|ops)|mlops|ai (products?|platform|models?|research|agents?)|llms?|data (platform|science)|recommendation (systems?|engine))\b', adjacent: [adtech, devtools]}
+  security: {label: security, pattern: '\b(cyber ?security|security (engineering|operations|products?|platform|research)|appsec|infosec|threat (model\w*|detection|intel\w*)|fraud|identity and access)\b', adjacent: [fintech, devtools]}
+  devtools: {label: infrastructure / dev tools, pattern: '\b(developer tools?|devtools|developer (platform|experience|productivity)|platform engineering|internal developer platform|observability (platform|product|tooling))\b', adjacent: [data_ml, security, saas]}
+  healthtech: {label: health tech, pattern: '\b(healthcare|health ?tech|medical|clinical|patients?|pharma\w*)\b', adjacent: []}
   gaming: {label: gaming, pattern: '\b(gaming|games?|esports|game engine)\b', adjacent: [adtech]}
   adtech: {label: ads / marketing tech, pattern: '\b(ad[- ]?tech|advertising|ads platform|marketing tech|martech|growth platform)\b', adjacent: [ecommerce, data_ml]}
   saas: {label: B2B SaaS, pattern: '\b(saas|b2b|enterprise software|multi[- ]tenant)\b', adjacent: [devtools]}
@@ -113,6 +113,9 @@ role_weights: {responsibilities: 0.45, nature: 0.2, domain: 0.15, wording: 0.2}
 role_share: 0.35
 
 stopwords: [a, about, above, across, after, all, also, an, and, any, are, as, at, be, been, being, both, but, by, can, could, do, does, each, either, etc, for, from, has, have, help, how, if, in, including, into, is, it, its, job, join, just, like, make, may, more, most, must, new, not, of, on, one, or, other, our, out, over, own, per, plus, role, should, so, some, such, team, than, that, the, their, them, then, there, these, they, this, those, through, to, up, us, use, using, very, we, well, were, what, when, where, which, while, who, will, with, within, work, working, would, years, you, your]
+
+# A JD names a domain only when it appears in at least this many of its sentences.
+jd_domain_min_hits: 2
 
 # Job-description sentences that are about the employer or the process, not the role.
 # Dropped before looking for responsibilities (resumes are not filtered).
