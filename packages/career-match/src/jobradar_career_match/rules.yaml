@@ -1,0 +1,90 @@
+# Career-match rules as data. Python (jobradar_career_match) and the browser preview both
+# evaluate this file, so they give the same answer. Patterns are case-insensitive regexes
+# matched line by line against the resume; each hit is quoted back as evidence.
+version: "0.1.0"
+
+# Most recent title -> level (first match wins).
+levels:
+  - [cxo, '\b(cto|chief technology officer)\b']
+  - [vp, '\b(vp|vice president)\b']
+  - [director, '\bdirector\b']
+  - [head, '\bhead of\b']
+  - [senior_manager, '\b(senior|sr\.?) (engineering |software )?manager\b']
+  - [manager, '\b(engineering|software|development|technical|tech) manager\b|\bmanager,? (software|engineering)\b']
+  - [principal, '\bprincipal\b']
+  - [staff, '\bstaff\b']
+  - [lead, '\b(lead|tech lead|team lead|technical lead)\b']
+  - [senior, '\b(senior|sr\.?|snr\.?)\b']
+  - [mid, '\b(engineer|developer|programmer)\b']
+
+signals:
+  people_lead:
+    label: leading a team
+    pattern: '\bled (a |the )?(team|squad|group)\b|\bled \d+\b|\bteam of \d+|\bmanag(ed|ing) (a )?(team|\d+)|\bdirect reports?\b|\bline manag|\bpeople manag|\bheaded (a |the )?team'
+  manage_managers:
+    label: managing managers or several teams
+    pattern: '\bmanag(ed|ing) (\d+ )?(engineering )?managers\b|\bmanager of managers\b|\b\d+ teams\b|\bmultiple teams\b|\b(org|organi[sz]ation) of \d+|\bleads? reporting to me\b'
+  hiring:
+    label: hiring and growing teams
+    pattern: '\bhir(ed|ing)\b|\brecruit(ed|ing)?\b|\bgrew (the |a )?(team|org)\b|\bbuilt (the |a )?(team|org)\b|\binterview(ed|ing)\b'
+  mentoring:
+    label: mentoring and coaching
+    pattern: '\bmentor(ed|ing|ship)?\b|\bcoach(ed|ing)?\b|\bonboard(ed|ing)\b'
+  architecture:
+    label: architecture and technical direction
+    pattern: '\barchitect(ed|ure|ing)?\b|\bsystem design\b|\btechnical (direction|vision|strategy)\b|\bdesign(ed)? (the )?(platform|system|service)s?\b|\btech lead\b'
+  cross_team:
+    label: cross-team or org-wide impact
+    pattern: '\bcross[- ](team|functional|org)\b|\bacross (teams|the (org|organi[sz]ation|company|engineering))\b|\b(company|org|organi[sz]ation)[- ]wide\b|\bplatform (team|for)\b|\bmultiple (teams|squads)\b'
+  strategy:
+    label: strategy, roadmap or budget ownership
+    pattern: '\bstrateg(y|ic)\b|\broadmap\b|\bokrs?\b|\bvision\b|\bbudget\b|\bheadcount\b|\bplanning\b'
+  scale:
+    label: measurable scale or impact
+    pattern: '\b\d+(\.\d+)?\s?(k|m|bn|million|billion)\b|\b\d+(\.\d+)?\s?%|\bp9[59]\b|\bthroughput\b|\b\d+x\b'
+  delivery:
+    label: shipping and delivery
+    pattern: '\b(delivered|shipped|launched|released|migrat(ed|ion)|built|implemented)\b'
+  stakeholders:
+    label: working with product and business stakeholders
+    pattern: '\bstakeholders?\b|\bproduct (managers?|team|owners?)\b|\bbusiness (teams?|stakeholders|units?)\b|\bexecutives?\b|\bleadership team\b'
+
+# Target levels: years usually expected, and how much each signal matters (weights sum ~1).
+targets:
+  senior:
+    track: ic
+    min_years: 4
+    titles: [Senior Software Engineer, Senior Backend Engineer]
+    weights: {delivery: 0.35, scale: 0.25, architecture: 0.2, mentoring: 0.2}
+  lead:
+    track: ic
+    min_years: 6
+    titles: [Lead Engineer, Tech Lead]
+    weights: {people_lead: 0.25, architecture: 0.2, delivery: 0.2, mentoring: 0.2, stakeholders: 0.15}
+  staff:
+    track: ic
+    min_years: 8
+    titles: [Staff Engineer, Staff Software Engineer]
+    weights: {architecture: 0.3, cross_team: 0.25, scale: 0.15, mentoring: 0.15, strategy: 0.15}
+  principal:
+    track: ic
+    min_years: 11
+    titles: [Principal Engineer]
+    weights: {architecture: 0.3, cross_team: 0.3, strategy: 0.25, scale: 0.15}
+  manager:
+    track: management
+    min_years: 6
+    titles: [Engineering Manager]
+    weights: {people_lead: 0.35, hiring: 0.2, mentoring: 0.15, delivery: 0.15, stakeholders: 0.15}
+  senior_manager:
+    track: management
+    min_years: 9
+    titles: [Senior Engineering Manager]
+    weights: {people_lead: 0.2, manage_managers: 0.3, hiring: 0.2, strategy: 0.15, stakeholders: 0.15}
+  head:
+    track: management
+    min_years: 10
+    titles: [Head of Engineering]
+    weights: {manage_managers: 0.3, strategy: 0.25, hiring: 0.2, stakeholders: 0.15, cross_team: 0.1}
+
+ladder: [junior, mid, senior, lead, staff, principal, manager, senior_manager, head, director, vp, cxo]

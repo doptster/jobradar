@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { savePreferences, startFirstCrawl, suggestFromResume, syncEmail, testEmail, verifyBoard } from "@/lib/actions";
-import type { KnownBoards, Prefs, Region, Suggestions } from "@/lib/api";
+import { useEffect, useState, useTransition } from "react";
+import { getTitleFits, savePreferences, startFirstCrawl, suggestFromResume, syncEmail, testEmail, verifyBoard } from "@/lib/actions";
+import type { KnownBoards, Prefs, Region, Suggestions, TitleFit } from "@/lib/api";
 import { UploadResume } from "./UploadResume";
 
 const LEVELS = ["senior", "lead", "staff", "principal", "manager", "senior_manager", "head", "director", "vp"];
@@ -67,6 +67,34 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
   const [pending, start] = useTransition();
   const [custom, setCustom] = useState({ ats: "greenhouse", board: "", status: "" });
   const [mailMsg, setMailMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [resumeOk, setResumeOk] = useState(hasResume);
+  const [fits, setFits] = useState<TitleFit[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  // titles chosen from the fit list drive the search titles and levels
+  // `all` = the full fit list (passed explicitly so a fresh list isn't read from stale state)
+  const chooseFits = (chosen: TitleFit[], all: TitleFit[] = fits ?? [], keepCustom = true) => set((d) => {
+    const titles = chosen.flatMap((f) => [f.title, ...f.alt_titles.slice(0, 1)]);
+    const custom = keepCustom ? d.search.titles.filter((t) => !all.some((f) => f.title === t || f.alt_titles.includes(t))) : [];
+    d.search.titles = [...new Set([...titles, ...custom])];
+    d.search.levels = [...new Set(chosen.map((f) => f.level))];
+  });
+  const loadFits = async (preselect: boolean) => {
+    const fs = await getTitleFits();
+    setFits(fs);
+    if (preselect && fs.length) {
+      // strong matches, else the best three that aren't a step down
+      const up = fs.filter((f) => !f.note?.startsWith("a step below"));
+      const strong = up.filter((f) => f.score >= 70);
+      chooseFits(strong.length ? strong : up.slice(0, 3), fs, false);
+    }
+  };
+  useEffect(() => { if (hasResume) void loadFits(mode === "wizard" && !initial.search.titles.length); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const isChosen = (f: TitleFit) => p.search.titles.includes(f.title);
+  const toggleFit = (f: TitleFit) => {
+    const chosen = (fits ?? []).filter((x) => (x === f ? !isChosen(x) : isChosen(x)));
+    chooseFits(chosen);
+  };
 
   const set = (fn: (d: Prefs) => void) => setP((prev) => { const d = structuredClone(prev); fn(d); return d; });
   const region = (code: string) => p.search.regions.find((r) => r.country === code);
@@ -94,8 +122,11 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
   });
 
   const afterUpload = () => start(async () => {
+    setResumeOk(true);
     const s = await suggestFromResume();
-    if (s) { setSugg(s); applySuggestions(s); setMsg({ ok: true, text: `Read your resume: ${s.current_title ?? "title not found"}, ${s.skills.length} skills. Review the suggestions below.` }); }
+    if (s) { setSugg(s); applySuggestions(s); }
+    await loadFits(true);
+    setMsg({ ok: true, text: s ? `Read your resume: ${s.current_title ?? "title not found"}, ${s.years_experience ?? "?"} years, ${s.skills.length} skills.` : "Resume uploaded." });
   });
 
   const save = (thenCrawl: boolean) => start(async () => {
@@ -114,9 +145,53 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
       key: "resume", label: "Resume",
       node: (
         <Section title="Your resume" hint="JobRadar reads it to suggest titles, levels and skills, and to score fit. It stays on your server.">
-          <UploadResume hasResume={hasResume} onUploaded={afterUpload} />
-          {hasResume && <p className="text-sm text-fg-muted">A resume is on file. Uploading a new one refreshes the suggestions below.</p>}
-          {mode === "wizard" && <p className="text-sm text-fg-muted">No resume handy? Skip this and fill in the next steps by hand.</p>}
+          <UploadResume hasResume={resumeOk} onUploaded={afterUpload} />
+          {resumeOk ? (
+            <div className="rounded-md bg-surface-2 p-3 text-sm">
+              <p className="font-medium">What JobRadar read</p>
+              <p className="text-fg-muted">
+                {p.profile.name ?? sugg?.name ?? "Name not found"} · {p.profile.current_title ?? "current title not found"} · {p.profile.years_experience ?? "?"} years
+              </p>
+              {p.profile.skills.length > 0 && <p className="mt-1 text-xs text-fg-muted">Skills: {p.profile.skills.join(", ")}</p>}
+              <p className="mt-1 text-xs text-fg-muted">Something wrong? Fix your resume and upload it again, or adjust the fields in the next steps.</p>
+            </div>
+          ) : (
+            <p className="text-sm text-fg-muted"><b>Required.</b> Your resume decides which titles fit you, every job&apos;s fit score, and what each job is missing. PDF only; it stays on your server.</p>
+          )}
+        </Section>
+      ),
+    },
+    {
+      key: "fits", label: "Titles that fit you",
+      node: (
+        <Section title="Titles that fit you" hint="Scored from your resume: years of experience, plus evidence of leadership, architecture, cross-team scope, hiring and strategy. Pick the ones to search for.">
+          {!fits && <p className="text-sm text-fg-muted">{resumeOk ? "Reading your resume…" : "Upload your resume first."}</p>}
+          {fits && fits.length === 0 && <p className="text-sm text-fg-muted">No titles could be scored. Check that your resume has role titles and dates.</p>}
+          <ul className="space-y-2">
+            {(fits ?? []).map((f) => (
+              <li key={f.title} className={`rounded-md border p-3 ${isChosen(f) ? "border-accent bg-accent/5" : "border-border"}`}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input type="checkbox" aria-label={`Search for ${f.title}`} checked={isChosen(f)} onChange={() => toggleFit(f)} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{f.title} <span className="text-xs font-normal text-fg-muted">{f.track === "management" ? "management" : "individual contributor"}{f.note ? ` · ${f.note}` : ""}</span></p>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="h-2 w-40 max-w-full overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full" style={{ width: `${f.score}%`, background: f.score >= 70 ? "var(--good)" : f.score >= 55 ? "var(--ok)" : "var(--fg-muted)" }} /></span>
+                      <span className="text-sm tabular-nums">{Math.round(f.score)}% fit</span>
+                      {f.open_jobs != null && <span className="text-xs text-fg-muted">· {f.open_jobs} open {f.open_jobs === 1 ? "job" : "jobs"} now</span>}
+                    </div>
+                  </div>
+                  <button type="button" className="text-sm text-accent" onClick={() => setOpen(open === f.title ? null : f.title)}>{open === f.title ? "Hide why" : "Why?"}</button>
+                </div>
+                {open === f.title && (
+                  <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+                    <div><p className="text-xs font-medium text-good">From your resume</p><ul className="list-disc pl-5 text-fg-muted">{f.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>
+                    <div><p className="text-xs font-medium text-red-500">Gaps</p>{f.gaps.length ? <ul className="list-disc pl-5 text-fg-muted">{f.gaps.map((g) => <li key={g}>{g}</li>)}</ul> : <p className="text-fg-muted">None found.</p>}</div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-fg-muted">Titles you tick become your search titles. You can add your own on the next step.</p>
         </Section>
       ),
     },
@@ -295,7 +370,7 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
     <div className="space-y-4">
       <ol className="flex flex-wrap gap-1 text-sm">
         {[...sections.map((s) => s.label), "Review"].map((l, i) => (
-          <li key={l}><button type="button" onClick={() => setStep(i)} className={`rounded-full px-3 py-1 ${i === step ? "bg-accent text-white" : i < step ? "bg-surface-2" : "text-fg-muted"}`}>{i + 1}. {l}</button></li>
+          <li key={l}><button type="button" disabled={i > 0 && !resumeOk} onClick={() => setStep(i)} className={`disabled:opacity-40 ${`rounded-full px-3 py-1 ${i === step ? "bg-accent text-white" : i < step ? "bg-surface-2" : "text-fg-muted"}`}`}>{i + 1}. {l}</button></li>
         ))}
       </ol>
       {status}
@@ -317,7 +392,10 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
       )}
       <div className="flex justify-between">
         <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-40" disabled={step === 0} onClick={() => setStep(step - 1)}>← Back</button>
-        {step < last && <button type="button" className="rounded-md border border-border px-3 py-1.5 text-sm" onClick={() => setStep(step + 1)}>{step === 0 ? "Next (or skip)" : "Next"} →</button>}
+        {step < last && (
+          <button type="button" className="rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40" disabled={!resumeOk || pending}
+            title={resumeOk ? undefined : "Upload your resume to continue"} onClick={() => setStep(step + 1)}>Next →</button>
+        )}
       </div>
     </div>
   );

@@ -84,5 +84,37 @@ def test_remote_outside_countries_partial_credit() -> None:
 
 
 def test_custom_weights_normalised() -> None:
-    s = RuleScorer(weights={"skills": 1.0, "level": 0, "salary": 0, "location": 0, "recency": 0})
+    s = RuleScorer(
+        weights={
+            "skills": 1.0,
+            "level": 0,
+            "salary": 0,
+            "location": 0,
+            "recency": 0,
+            "experience": 0,
+        }
+    )
     assert s.score(ME, PREFS, job(skills=["python"])).score == 100
+
+
+def test_required_years_parsing() -> None:
+    from jobradar_fit_score.rule import required_years
+
+    assert required_years("You have 8+ years of software engineering experience.") == 8
+    assert required_years("Minimum of 5 years experience; 10+ years of experience preferred") == 10
+    assert required_years("3-5 years of relevant experience") == 3
+    assert required_years("Founded 120 years ago") is None
+
+
+def test_experience_component_and_gaps() -> None:
+    me = ME.model_copy(update={"years_experience": 6, "resume_text": "Built Kafka pipelines"})
+    j = job(
+        description="We need 8+ years of experience with Kafka and Go.",
+        skills=["python", "kafka", "go"],
+    )
+    fs = RuleScorer().score(me, PREFS, j)
+    assert fs.components["experience"] == 0.75
+    assert fs.matched == ["python", "kafka"]  # kafka found in resume text, not the profile list
+    assert fs.gaps[0] == "8+ years of experience (you have 6)" and "go" in fs.gaps
+    senior = RuleScorer().score(me.model_copy(update={"years_experience": 12}), PREFS, j)
+    assert senior.components["experience"] == 1.0 and senior.score > fs.score

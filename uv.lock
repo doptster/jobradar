@@ -18,6 +18,7 @@ members = [
     "jobradar-analytics",
     "jobradar-api",
     "jobradar-apply-assist",
+    "jobradar-career-match",
     "jobradar-core",
     "jobradar-dedupe",
     "jobradar-email-ingest",
@@ -1003,6 +1004,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "jobradar-analytics" },
     { name = "jobradar-apply-assist" },
+    { name = "jobradar-career-match" },
     { name = "jobradar-core" },
     { name = "jobradar-llm" },
     { name = "jobradar-orchestrator" },
@@ -1024,6 +1026,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "jobradar-analytics", editable = "packages/analytics" },
     { name = "jobradar-apply-assist", editable = "packages/apply-assist" },
+    { name = "jobradar-career-match", editable = "packages/career-match" },
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-llm", editable = "packages/llm" },
     { name = "jobradar-orchestrator", editable = "packages/orchestrator" },
@@ -1056,6 +1059,21 @@ requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "jobradar-llm", editable = "packages/llm" }]
+
+[[package]]
+name = "jobradar-career-match"
+version = "0.1.0"
+source = { editable = "packages/career-match" }
+dependencies = [
+    { name = "jobradar-core" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jobradar-core", editable = "packages/core" },
+    { name = "pyyaml", specifier = ">=6.0" },
+]
 
 [[package]]
 name = "jobradar-core"
@@ -1146,6 +1164,7 @@ name = "jobradar-orchestrator"
 version = "0.1.0"
 source = { editable = "packages/orchestrator" }
 dependencies = [
+    { name = "jobradar-career-match" },
     { name = "jobradar-core" },
     { name = "jobradar-email-ingest" },
     { name = "jobradar-storage" },
@@ -1153,6 +1172,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "jobradar-career-match", editable = "packages/career-match" },
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-email-ingest", editable = "packages/email-ingest" },
     { name = "jobradar-storage", editable = "packages/storage" },

@@ -13,7 +13,7 @@ export type SalaryRange = {
   local_max: number | null;
 };
 
-export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null };
+export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[] };
 
 export type Status =
   | "saved" | "applying" | "applied" | "screening" | "interviewing"
@@ -188,3 +188,8 @@ export type Routine = { slots: RoutineSlot[]; week_start: string; sessions: Prep
 export type BankItem = { id: string; category: string; title: string; levels: string[]; minutes: number; url: string };
 export type QA = { category: string; question: string; why_asked: string; model_answer: string; source: string };
 export type Dossier = { company: string; summary: string; talking_points: string[]; sources: { title: string; url: string }[]; grounded: boolean };
+
+export type TitleFit = {
+  title: string; alt_titles: string[]; level: string; track: string; score: number;
+  reasons: string[]; gaps: string[]; note: string | null; open_jobs: number | null; impl: string;
+};

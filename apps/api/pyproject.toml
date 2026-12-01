@@ -13,6 +13,7 @@ dependencies = [
   "jobradar-apply-assist",
   "jobradar-analytics",
   "jobradar-prep",
+  "jobradar-career-match",
   "python-multipart>=0.0.12",
   "fastapi>=0.115",
   "uvicorn[standard]>=0.32",
@@ -28,6 +29,7 @@ jobradar-resume = { workspace = true }
 jobradar-apply-assist = { workspace = true }
 jobradar-analytics = { workspace = true }
 jobradar-prep = { workspace = true }
+jobradar-career-match = { workspace = true }
 
 [dependency-groups]
 dev = ["httpx>=0.27"]

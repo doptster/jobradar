@@ -33,6 +33,8 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 "**/tests/**" = ["E501"]  # long literal test data
 # resumes use typographic dashes; matching/rendering them is intentional
 "packages/resume/src/**" = ["RUF001"]
+"packages/career-match/src/**" = ["RUF001"]
+"packages/fit-score/src/**" = ["RUF001"]
 
 [tool.mypy]
 python_version = "3.12"

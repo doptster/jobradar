@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse
 from jobradar_apply_assist import ApplyAssistant, ApplyPack
 from jobradar_llm import LLMError, LLMRefusal
@@ -56,6 +56,7 @@ async def upload_resume(
     file: UploadFile,
     s: SessionDep,
     llm: LLMDep,
+    bg: BackgroundTasks,
     structure: bool = Query(True, description="use the LLM if configured"),
 ) -> Resume:
     data = await file.read()
@@ -70,7 +71,14 @@ async def upload_resume(
         raise HTTPException(400, f"could not read this PDF: {e}") from e
     DocumentRepo(s).save("resume", resume.model_dump(), impl="resume@0.1.0")
     s.commit()
+    bg.add_task(_rescore)  # every job's fit now reflects this resume
     return resume
+
+
+def _rescore() -> None:
+    from .preferences import _rescore as rescore
+
+    rescore()
 
 
 @router.get("/resume", response_model=Resume)

@@ -14,12 +14,34 @@ Transparent weighted rules, each component in [0, 1]:
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 from jobradar_core.config import SearchPrefs
 from jobradar_core.models import FitScore, Job, Level, Profile, WorkMode
 
-DEFAULT_WEIGHTS = {"level": 0.30, "skills": 0.30, "salary": 0.20, "location": 0.10, "recency": 0.10}
+DEFAULT_WEIGHTS = {
+    "level": 0.25,
+    "skills": 0.30,
+    "experience": 0.10,
+    "salary": 0.15,
+    "location": 0.10,
+    "recency": 0.10,
+}
+
+# "8+ years", "minimum of 5 years", "5-8 years of experience"
+_YEARS = re.compile(
+    r"(?:minimum (?:of )?|at least )?(\d{1,2})\s*(?:\+|-\s*\d{1,2})?\s*"
+    r"(?:\+\s*)?years?(?:['’]s?)?(?: of)?(?: \w+){0,3} experience",
+    re.I,
+)
+
+
+def required_years(text: str) -> int | None:
+    """The years of experience a JD asks for (largest plausible mention), if any."""
+    found = [int(m.group(1)) for m in _YEARS.finditer(text) if 1 <= int(m.group(1)) <= 20]
+    return max(found) if found else None
+
 
 _LADDER = [
     Level.JUNIOR,
@@ -39,7 +61,7 @@ _LADDER = [
 
 class RuleScorer:
     name = "rule"
-    version = "0.1.0"
+    version = "0.2.0"
 
     def __init__(
         self, weights: dict[str, float] | None = None, stale_days: int = 60, **_: object
@@ -67,17 +89,22 @@ class RuleScorer:
 
     @staticmethod
     def skills(profile: Profile, prefs: SearchPrefs, job: Job) -> tuple[float, str | None]:
-        mine = {s.lower() for s in [*profile.skills, *prefs.nice_to_have]}
+        """Share of the job's skills your resume/profile covers (same basis as matched/gaps).
+
+        Saturates at ~60% coverage: few people tick every box on a long JD skills list.
+        """
         theirs = [s.lower() for s in job.skills]
         if not theirs:
             return 0.5, None
-        if not mine:
+        mine = {s.lower() for s in [*profile.skills, *prefs.nice_to_have]}
+        text = profile.resume_text.lower()
+        if not mine and not text:
             return 0.5, "Add skills to your profile for a better match"
-        hit = [s for s in theirs if s in mine]
-        score = min(1.0, len(hit) / min(len(theirs), 6))
+        hit = [s for s in theirs if s in mine or (text and s in text)]
+        score = min(1.0, len(hit) / max(1.0, 0.6 * len(theirs)))
         if hit:
-            return score, "Skills: " + ", ".join(hit[:5])
-        return score, "None of the listed skills are in your profile"
+            return score, f"Skills: {len(hit)} of {len(theirs)} covered ({', '.join(hit[:4])})"
+        return score, "None of the listed skills are in your resume"
 
     @staticmethod
     def salary(prefs: SearchPrefs, job: Job) -> tuple[float, str | None]:
@@ -117,10 +144,32 @@ class RuleScorer:
         return score, ("Posted this week" if days <= 7 else None)
 
     # -- total ------------------------------------------------------------------------
+    @staticmethod
+    def experience(profile: Profile, job: Job) -> tuple[float, str | None]:
+        need = required_years(job.description)
+        have = profile.years_experience
+        if need is None or have is None:
+            return 0.7, None
+        if have >= need:
+            return 1.0, f"Asks for {need}+ years; you have {have:.0f}"
+        return max(0.0, have / need), f"Asks for {need}+ years; you have {have:.0f}"
+
+    @staticmethod
+    def coverage(profile: Profile, job: Job) -> tuple[list[str], list[str], list[str]]:
+        """(matched, gaps, extra gaps) of the job's skills against your resume/profile."""
+        mine = {s.lower() for s in profile.skills}
+        text = profile.resume_text.lower()
+        matched: list[str] = []
+        gaps: list[str] = []
+        for sk in job.skills:
+            (matched if sk.lower() in mine or (text and sk.lower() in text) else gaps).append(sk)
+        return matched, gaps, []
+
     def score(self, profile: Profile, prefs: SearchPrefs, job: Job) -> FitScore:
         parts = {
             "level": self.level(prefs, job),
             "skills": self.skills(profile, prefs, job),
+            "experience": self.experience(profile, job),
             "salary": self.salary(prefs, job),
             "location": self.location(prefs, job),
             "recency": self.recency(job),
@@ -132,10 +181,16 @@ class RuleScorer:
         if missing:
             total *= 0.5
             reasons.insert(0, "Missing must-haves: " + ", ".join(missing))
+        matched, gaps, _ = self.coverage(profile, job)
+        need, have = required_years(job.description), profile.years_experience
+        if need is not None and have is not None and have < need:
+            gaps = [f"{need}+ years of experience (you have {have:.0f})", *gaps]
         # round components so the score is stable across runs within the same day
         return FitScore(
             score=round(total * 100, 1),
             components={k: round(v, 3) for k, (v, _) in parts.items()},
             reasons=reasons,
             impl=f"{self.name}@{self.version}",
+            matched=matched,
+            gaps=[*(f"Must-have: {m}" for m in missing), *gaps],
         )

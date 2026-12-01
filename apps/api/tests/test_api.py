@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from jobradar_core.models import Country, FitScore, Job, Level
+from jobradar_fit_score import RuleScorer
 from jobradar_storage import FitScoreRepo, JobRepo, make_engine, make_session_factory
 from jobradar_storage.migrate import upgrade
 
@@ -26,7 +27,9 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         ]:
             j = Job(title=title, company="Acme", url="u", country=Country.SG, level=lvl)
             JobRepo(s).upsert(j)
-            FitScoreRepo(s).upsert(j.fingerprint, FitScore(score=score, impl="rule@0.1.0"))
+            FitScoreRepo(s).upsert(
+                j.fingerprint, FitScore(score=score, impl=f"rule@{RuleScorer.version}")
+            )
         s.commit()
     from jobradar_api.main import app
 

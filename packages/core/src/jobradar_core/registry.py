@@ -23,6 +23,7 @@ GROUPS = {
     "salary_estimator": "jobradar.salary_estimators",
     "fit_scorer": "jobradar.fit_scorers",
     "response_predictor": "jobradar.response_predictors",
+    "career_matcher": "jobradar.career_matchers",
     "llm": "jobradar.llm_providers",
 }
 

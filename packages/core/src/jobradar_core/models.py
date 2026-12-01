@@ -198,6 +198,23 @@ class FitScore(BaseModel):
     impl: str  # name@version
     # P(employer responds), from the configured ResponsePredictor; None if unavailable
     chance: float | None = Field(default=None, ge=0, le=1)
+    matched: list[str] = Field(default_factory=list)  # job requirements your resume covers
+    gaps: list[str] = Field(default_factory=list)  # job requirements it doesn't show
+
+
+class TitleFit(BaseModel):
+    """How well a resume fits a target title (career-match)."""
+
+    title: str
+    alt_titles: list[str] = Field(default_factory=list)
+    level: Level
+    track: Track
+    score: float = Field(ge=0, le=100)
+    reasons: list[str] = Field(default_factory=list)  # with quoted resume evidence
+    gaps: list[str] = Field(default_factory=list)
+    note: str | None = None  # e.g. "a step below your current level"
+    open_jobs: int | None = None  # filled by the API from the job database
+    impl: str = ""
 
 
 class SearchQuery(BaseModel):

@@ -87,6 +87,8 @@ class FitScoreRow(Base):
     components: Mapped[dict[str, Any]] = mapped_column(JSON)
     reasons: Mapped[list[str]] = mapped_column(JSON)
     chance: Mapped[float | None] = mapped_column(Float, nullable=True)
+    matched: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    gaps: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

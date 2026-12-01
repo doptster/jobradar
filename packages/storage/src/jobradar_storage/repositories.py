@@ -170,6 +170,8 @@ def _fit(row: FitScoreRow | None) -> FitScore | None:
         reasons=row.reasons,
         impl=row.impl,
         chance=row.chance,
+        matched=row.matched or [],
+        gaps=row.gaps or [],
     )
 
 
@@ -183,6 +185,7 @@ class FitScoreRepo:
         )
         row.score, row.components, row.reasons = fs.score, fs.components, fs.reasons
         row.chance = fs.chance
+        row.matched, row.gaps = fs.matched, fs.gaps
         row.computed_at = utcnow()
         self.s.add(row)
 

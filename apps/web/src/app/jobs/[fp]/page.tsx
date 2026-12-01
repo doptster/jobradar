@@ -9,7 +9,7 @@ import { api, maybe, since, type Job } from "@/lib/api";
 
 type ChanceInfo = { probability: number; model: string; trained_on: number };
 
-const LABELS: Record<string, string> = { level: "Level", skills: "Skills", salary: "Salary", location: "Location", recency: "Recency" };
+const LABELS: Record<string, string> = { level: "Level", skills: "Skills", experience: "Experience", salary: "Salary", location: "Location", recency: "Recency" };
 
 export default async function JobPage({ params }: { params: Promise<{ fp: string }> }) {
   const { fp } = await params;
@@ -66,6 +66,23 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
             {job.fit.reasons.map((r) => <li key={r}>{r}</li>)}
           </ul>
           <p className="mt-2 text-xs text-fg-muted">Scored by {job.fit.impl}</p>
+        </section>
+      )}
+
+      {job.fit && (job.fit.matched.length > 0 || job.fit.gaps.length > 0) && (
+        <section className="mt-4 rounded-lg border border-border bg-surface p-4">
+          <h2 className="font-medium">Your resume vs this job</h2>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="text-xs font-medium text-good">Covered by your resume ({job.fit.matched.length})</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">{job.fit.matched.map((m) => <span key={m} className="rounded-full bg-good/15 px-2.5 py-0.5 text-xs">{m}</span>)}</div>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-red-500">Not shown in your resume ({job.fit.gaps.length})</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">{job.fit.gaps.map((g) => <span key={g} className="rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs">{g}</span>)}</div>
+            </div>
+          </div>
+          {job.fit.gaps.length > 0 && <p className="mt-2 text-xs text-fg-muted">If you have this experience, say so in your resume: <Link href={`/jobs/${job.fingerprint}/apply`} className="text-accent">Tailor &amp; apply</Link> suggests where.</p>}
         </section>
       )}
 

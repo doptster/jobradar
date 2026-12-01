@@ -72,11 +72,16 @@ def build_profile(
     found: list[str] = []
     if resume and skills:
         found = skills.extract(" ".join([resume.get("text", ""), *resume.get("skills", [])]))
+    years = p.years_experience
+    if years is None and resume:
+        from jobradar_career_match import years_of_experience
+
+        years = years_of_experience(resume.get("text", ""))
     return Profile(
         name=p.name or (resume or {}).get("name") or None,
         current_title=p.current_title,
         current_level=p.current_level,
-        years_experience=p.years_experience,
+        years_experience=years,
         skills=list(dict.fromkeys([*p.skills, *found])),
         summary=(resume or {}).get("summary", ""),
         resume_text=(resume or {}).get("text", ""),

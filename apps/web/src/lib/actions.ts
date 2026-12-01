@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, API_URL, type Prefs, type Suggestions } from "./api";
+import { api, API_URL, type Prefs, type Suggestions, type TitleFit } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -155,4 +155,9 @@ export async function prepQuestions(formData: FormData) {
 export async function prepDossier(formData: FormData) {
   await fetch(`${API_URL}/prep/dossier/${formData.get("app")}`, { method: "POST" });
   revalidatePath("/prep");
+}
+
+export async function getTitleFits(): Promise<TitleFit[]> {
+  const res = await fetch(`${API_URL}/career/titles`, { cache: "no-store" });
+  return res.ok ? res.json() : [];
 }

@@ -1,0 +1,19 @@
+[project]
+name = "jobradar-career-match"
+version = "0.1.0"
+description = "JobRadar career match: which job titles your resume fits, with evidence and gaps"
+requires-python = ">=3.12"
+dependencies = ["jobradar-core", "pyyaml>=6.0"]
+
+[project.entry-points."jobradar.career_matchers"]
+rules = "jobradar_career_match.rules:RulesCareerMatcher"
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_career_match"]

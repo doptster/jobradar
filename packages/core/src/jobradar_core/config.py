@@ -81,6 +81,7 @@ class ModulesConfig(BaseModel):
     salary_estimator: ModuleChoice = ModuleChoice(impl="gbm")
     fit_scorer: ModuleChoice = ModuleChoice(impl="rule")
     response_predictor: ModuleChoice = ModuleChoice(impl="learned")
+    career_matcher: ModuleChoice = ModuleChoice(impl="rules")
 
 
 class LLMConfig(BaseModel):

@@ -6,11 +6,12 @@ Contract test suites in `jobradar_core.testing` verify any implementation.
 
 from .enrichment import Deduper, Normalizer, SkillExtractor
 from .llm import LLMMessage, LLMProvider
-from .scoring import FitScorer, ResponsePredictor, SalaryEstimator
+from .scoring import CareerMatcher, FitScorer, ResponsePredictor, SalaryEstimator
 from .sources import JobSource
 from .taxonomy import TitleExpander, TitleInfo
 
 __all__ = [
+    "CareerMatcher",
     "Deduper",
     "FitScorer",
     "JobSource",
