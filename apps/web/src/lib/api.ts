@@ -13,7 +13,7 @@ export type SalaryRange = {
   local_max: number | null;
 };
 
-export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[] };
+export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[]; role: RoleMatch | null };
 
 export type Status =
   | "saved" | "applying" | "applied" | "screening" | "interviewing"
@@ -192,4 +192,15 @@ export type Dossier = { company: string; summary: string; talking_points: string
 export type TitleFit = {
   title: string; alt_titles: string[]; level: string; track: string; score: number;
   reasons: string[]; gaps: string[]; note: string | null; open_jobs: number | null; impl: string;
+};
+
+export type RoleMatch = {
+  score: number; parts: Record<string, number>;
+  demands: { signal: string; label: string; jd_line: string; resume_line: string | null }[];
+  jd_mgmt: number; resume_mgmt: number; jd_domains: string[]; resume_domains: string[];
+  reasons: string[]; gaps: string[]; impl: string;
+};
+export type DeepCompare = {
+  summary: string; overall: "strong" | "good" | "stretch" | "weak";
+  requirements: { requirement: string; verdict: "strong" | "partial" | "missing"; evidence: string; advice: string }[];
 };

@@ -29,7 +29,7 @@ signals:
     pattern: '\bhir(ed|ing)\b|\brecruit(ed|ing)?\b|\bgrew (the |a )?(team|org)\b|\bbuilt (the |a )?(team|org)\b|\binterview(ed|ing)\b'
   mentoring:
     label: mentoring and coaching
-    pattern: '\bmentor(ed|ing|ship)?\b|\bcoach(ed|ing)?\b|\bonboard(ed|ing)\b'
+    pattern: '\bmentor(ed|ing|ship)?\b|\bcoach(ed|ing)?\b|\bonboard(ed|ing) (new )?(engineers|hires|developers|members|joiners)\b'
   architecture:
     label: architecture and technical direction
     pattern: '\barchitect(ed|ure|ing)?\b|\bsystem design\b|\btechnical (direction|vision|strategy)\b|\bdesign(ed)? (the )?(platform|system|service)s?\b|\btech lead\b'
@@ -88,3 +88,32 @@ targets:
     weights: {manage_managers: 0.3, strategy: 0.25, hiring: 0.2, stakeholders: 0.15, cross_team: 0.1}
 
 ladder: [junior, mid, senior, lead, staff, principal, manager, senior_manager, head, director, vp, cxo]
+
+# ---- role match (resume vs a job description) -----------------------------------
+# Signals that make a role "people management" rather than hands-on IC work.
+management_signals: [people_lead, manage_managers, hiring, strategy]
+
+# Industries/domains. Patterns run on whole texts; `adjacent` domains count as partial.
+domains:
+  payments: {label: payments, pattern: '\b(payments?|card issuing|acquiring|remittance|cross[- ]border|wallets?|checkout)\b', adjacent: [fintech, crypto, ecommerce]}
+  fintech: {label: fintech / banking / wealth, pattern: '\b(fintech|bank(ing)?|wealth|invest(ment|ing)|lending|credit|insurance|insurtech|robo[- ]advis\w*|brokerage)\b', adjacent: [payments, crypto]}
+  crypto: {label: crypto / web3, pattern: '\b(crypto\w*|blockchain|web3|defi|digital assets?|tokens?|exchange matching)\b', adjacent: [fintech, payments]}
+  ecommerce: {label: e-commerce / marketplace, pattern: '\b(e-?commerce|marketplace|retail|merchants?|shopping|catalog(ue)?)\b', adjacent: [payments, logistics, adtech]}
+  logistics: {label: logistics / mobility, pattern: '\b(logistics|supply chain|delivery|fleet|warehouse|ride[- ]hailing|mobility|last[- ]mile)\b', adjacent: [ecommerce]}
+  data_ml: {label: data / ML / AI, pattern: '\b(machine learning|ml|ai|llms?|data platform|data science|analytics platform|recommendation|mlops)\b', adjacent: [adtech, devtools]}
+  security: {label: security, pattern: '\b(security|appsec|infosec|threat|fraud|risk detection|identity and access|iam)\b', adjacent: [fintech, devtools]}
+  devtools: {label: infrastructure / dev tools, pattern: '\b(developer tools?|devtools|infrastructure|platform engineering|observability|ci/cd|cloud platform|kubernetes platform)\b', adjacent: [data_ml, security, saas]}
+  healthtech: {label: health tech, pattern: '\b(health(care|tech)?|medical|clinical|patients?|pharma)\b', adjacent: []}
+  gaming: {label: gaming, pattern: '\b(gaming|games?|esports|game engine)\b', adjacent: [adtech]}
+  adtech: {label: ads / marketing tech, pattern: '\b(ad[- ]?tech|advertising|ads platform|marketing tech|martech|growth platform)\b', adjacent: [ecommerce, data_ml]}
+  saas: {label: B2B SaaS, pattern: '\b(saas|b2b|enterprise software|multi[- ]tenant)\b', adjacent: [devtools]}
+
+# Part weights of the role match, and its share of the final fit (the rest is the rule fit).
+role_weights: {responsibilities: 0.45, nature: 0.2, domain: 0.15, wording: 0.2}
+role_share: 0.35
+
+stopwords: [a, about, above, across, after, all, also, an, and, any, are, as, at, be, been, being, both, but, by, can, could, do, does, each, either, etc, for, from, has, have, help, how, if, in, including, into, is, it, its, job, join, just, like, make, may, more, most, must, new, not, of, on, one, or, other, our, out, over, own, per, plus, role, should, so, some, such, team, than, that, the, their, them, then, there, these, they, this, those, through, to, up, us, use, using, very, we, well, were, what, when, where, which, while, who, will, with, within, work, working, would, years, you, your]
+
+# Job-description sentences that are about the employer or the process, not the role.
+# Dropped before looking for responsibilities (resumes are not filtered).
+jd_boilerplate: '\bequal (employment )?opportunit|\bdivers(e|ity)\b|\binclusi(ve|on)\b|\bdiscriminat|\b(race|religion|gender|sexual orientation|disabilit(y|ies)|marital)\b|\bhiring process\b|\brecruit(ing|ment) (process|agenc)|\baccommodation|\b(personal data|privacy (notice|policy))\b|\bour story\b|\bfounded in\b|\bsince (19|20)\d{2}\b|\bheadquartered\b|\bwe are proud\b|\bclick here\b|\b(benefits|perks|insurance|leave days|bonus)\b|\bvisa\b|\b(how )?to apply\b|\bapply (now|today)\b|\bunsolicited\b|\bthird[- ]party\b|\bwe(''re| are) (hiring|looking)\b|\byour (interview|application|cv|resume)\b|\bea (licen[cs]e|reg)|\bshortlisted\b|\bwho we are\b|\babout (us|the company)\b'

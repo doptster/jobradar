@@ -8,8 +8,12 @@ dependencies = ["jobradar-core", "pyyaml>=6.0"]
 [project.entry-points."jobradar.career_matchers"]
 rules = "jobradar_career_match.rules:RulesCareerMatcher"
 
+[dependency-groups]
+dev = ["jobradar-llm"]
+
 [tool.uv.sources]
 jobradar-core = { workspace = true }
+jobradar-llm = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

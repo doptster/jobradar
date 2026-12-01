@@ -1069,11 +1069,19 @@ dependencies = [
     { name = "pyyaml" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "jobradar-llm" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "jobradar-core", editable = "packages/core" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "jobradar-llm", editable = "packages/llm" }]
 
 [[package]]
 name = "jobradar-core"

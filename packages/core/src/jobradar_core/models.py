@@ -200,6 +200,7 @@ class FitScore(BaseModel):
     chance: float | None = Field(default=None, ge=0, le=1)
     matched: list[str] = Field(default_factory=list)  # job requirements your resume covers
     gaps: list[str] = Field(default_factory=list)  # job requirements it doesn't show
+    role: dict[str, Any] | None = None  # resume vs JD role match (career-match RoleMatch)
 
 
 class TitleFit(BaseModel):

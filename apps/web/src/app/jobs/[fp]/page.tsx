@@ -5,11 +5,12 @@ import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { trackJob } from "@/lib/actions";
-import { api, maybe, since, type Job } from "@/lib/api";
+import { api, maybe, since, type DeepCompare, type Job, type LLMStatus } from "@/lib/api";
+import { RoleMatchPanel } from "@/components/RoleMatchPanel";
 
 type ChanceInfo = { probability: number; model: string; trained_on: number };
 
-const LABELS: Record<string, string> = { level: "Level", skills: "Skills", experience: "Experience", salary: "Salary", location: "Location", recency: "Recency" };
+const LABELS: Record<string, string> = { level: "Level", skills: "Skills", experience: "Experience", salary: "Salary", location: "Location", recency: "Recency", responsibilities: "Responsibilities", nature: "Role nature", domain: "Domain", wording: "Wording" };
 
 export default async function JobPage({ params }: { params: Promise<{ fp: string }> }) {
   const { fp } = await params;
@@ -19,7 +20,11 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
   } catch {
     notFound();
   }
-  const chance = await maybe<ChanceInfo>(`/analytics/response/${fp}`).catch(() => null);
+  const [chance, deep, llm] = await Promise.all([
+    maybe<ChanceInfo>(`/analytics/response/${fp}`).catch(() => null),
+    maybe<DeepCompare>(`/jobs/${fp}/deep-compare`).catch(() => null),
+    maybe<LLMStatus>("/llm/status").catch(() => null),
+  ]);
   return (
     <article className="max-w-3xl">
       <Link href="/" className="text-sm text-fg-muted hover:text-fg">← Jobs</Link>
@@ -69,9 +74,11 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
         </section>
       )}
 
+      {job.fit?.role && <RoleMatchPanel fp={job.fingerprint} role={job.fit.role} deep={deep} llm={!!llm?.configured} />}
+
       {job.fit && (job.fit.matched.length > 0 || job.fit.gaps.length > 0) && (
         <section className="mt-4 rounded-lg border border-border bg-surface p-4">
-          <h2 className="font-medium">Your resume vs this job</h2>
+          <h2 className="font-medium">Skills: your resume vs this job</h2>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             <div>
               <p className="text-xs font-medium text-good">Covered by your resume ({job.fit.matched.length})</p>

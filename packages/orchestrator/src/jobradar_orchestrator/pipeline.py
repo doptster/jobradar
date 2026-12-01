@@ -29,6 +29,7 @@ from jobradar_core.events import bus as default_bus
 from jobradar_core.fx import COUNTRY_CURRENCY, DEFAULT_FX, convert
 from jobradar_core.models import (
     Country,
+    FitScore,
     Job,
     Level,
     Profile,
@@ -62,6 +63,37 @@ class CrawlResult:
 def _make(kind: str, choice: ModuleChoice) -> Any:
     opts = {k: v for k, v in choice.model_dump().items() if k != "impl"}
     return registry.create(kind, choice.impl, **opts)
+
+
+class _RoleBlender:
+    """Blends the rule fit with career-match's resume-vs-JD role match (when a resume exists)."""
+
+    def __init__(self, resume_text: str, descriptions: list[str]) -> None:
+        self.resume = resume_text
+        self.enabled = bool(resume_text.strip())
+        if self.enabled:
+            from jobradar_career_match import fit_idf, role_settings, wording_ceiling
+
+            self.idf = fit_idf([*descriptions, resume_text])
+            self.ceiling = wording_ceiling(resume_text, descriptions, self.idf)
+            self.share = role_settings()["share"]
+
+    def blend(self, fs: FitScore, job: Job) -> FitScore:
+        if not self.enabled or not job.description.strip():
+            return fs
+        from jobradar_career_match import compare
+
+        m = compare(self.resume, job.description, self.idf, self.ceiling)
+        score = round((1 - self.share) * fs.score + self.share * m.score * 100, 1)
+        return fs.model_copy(
+            update={
+                "score": score,
+                "components": {**fs.components, **{k: v for k, v in m.parts.items()}},
+                "reasons": [*m.reasons[:2], *fs.reasons],
+                "gaps": [*fs.gaps, *m.gaps],
+                "role": m.model_dump(),
+            }
+        )
 
 
 def build_profile(
@@ -230,26 +262,25 @@ class CrawlPipeline:
             return rng
 
     def score_all(self, profile: Profile | None = None) -> int:
-        """(Re)score every active job with the configured scorer. Cheap: pure rules."""
+        """(Re)score every active job: rule fit blended with the resume-vs-JD role match."""
         profile = profile or build_profile(
             self.cfg, DocumentRepo(self.s).latest("resume"), self.skills
         )
         repo, fits = JobRepo(self.s), FitScoreRepo(self.s)
         predictor = self.response_predictor()
-        n, offset = 0, 0
-        while True:
-            jobs, _ = repo.search(JobFilter(limit=500, offset=offset))
-            if not jobs:
-                break
-            for job in jobs:
-                fs = self.scorer.score(profile, self.cfg.search, job)
-                if predictor is not None:
-                    fs = fs.model_copy(update={"chance": predictor.predict(job, fs)})
-                fits.upsert(job.fingerprint, fs)
-                n += 1
-            offset += len(jobs)
+        jobs: list[Job] = []
+        offset = 0
+        while batch := repo.search(JobFilter(limit=500, offset=offset))[0]:
+            jobs += batch
+            offset += len(batch)
+        role = _RoleBlender(profile.resume_text, [j.description for j in jobs])
+        for job in jobs:
+            fs = role.blend(self.scorer.score(profile, self.cfg.search, job), job)
+            if predictor is not None:
+                fs = fs.model_copy(update={"chance": predictor.predict(job, fs)})
+            fits.upsert(job.fingerprint, fs)
         self.s.commit()
-        return n
+        return len(jobs)
 
     def response_predictor(self) -> ResponsePredictor | None:
         """Configured predictor fitted on your tracker history; None if not installed."""

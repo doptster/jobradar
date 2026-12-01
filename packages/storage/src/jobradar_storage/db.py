@@ -89,6 +89,7 @@ class FitScoreRow(Base):
     chance: Mapped[float | None] = mapped_column(Float, nullable=True)
     matched: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     gaps: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    role: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

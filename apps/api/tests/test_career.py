@@ -81,3 +81,27 @@ def test_onboarding_titles_and_rescore_on_upload(client: tuple[TestClient, str])
     job = c.get(f"/jobs/{fp}").json()
     assert job["fit"]["impl"] == f"rule@{RuleScorer.version}"
     assert set(job["fit"]["matched"]) >= {"kotlin", "kafka"} and "golang" in job["fit"]["gaps"]
+    # ...and is blended with the resume-vs-JD role match
+    role = job["fit"]["role"]
+    assert role and {"responsibilities", "nature", "domain", "wording"} <= set(
+        job["fit"]["components"]
+    )
+    assert role["impl"].startswith("role@") and 0 <= role["score"] <= 1
+
+
+def test_deep_compare_needs_llm_then_works(client: tuple[TestClient, str]) -> None:
+    import json
+
+    from jobradar_api import deps
+    from jobradar_api.main import app
+    from jobradar_llm.fake import FakeProvider
+
+    c, fp = client
+    c.post("/resume?structure=false", files={"file": ("cv.pdf", pdf(), "application/pdf")})
+    app.dependency_overrides[deps.get_llm] = lambda: None
+    assert c.post(f"/jobs/{fp}/deep-compare").status_code == 503
+    reply = json.dumps({"summary": "s", "overall": "good", "requirements": []})
+    app.dependency_overrides[deps.get_llm] = lambda: FakeProvider(responses={"Compare": reply})
+    assert c.post(f"/jobs/{fp}/deep-compare").json()["overall"] == "good"
+    assert c.get(f"/jobs/{fp}/deep-compare").json()["summary"] == "s"
+    app.dependency_overrides.clear()

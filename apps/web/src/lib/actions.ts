@@ -161,3 +161,8 @@ export async function getTitleFits(): Promise<TitleFit[]> {
   const res = await fetch(`${API_URL}/career/titles`, { cache: "no-store" });
   return res.ok ? res.json() : [];
 }
+
+export async function deepCompare(formData: FormData) {
+  await fetch(`${API_URL}/jobs/${formData.get("fp")}/deep-compare`, { method: "POST" });
+  revalidatePath(`/jobs/${formData.get("fp")}`);
+}
