@@ -1,3 +1,28 @@
+# Run #3: 1 Dec 2026 (resume is now required)
+
+Your feedback: "it still didn't ask for my resume". Fixed in both places:
+
+- **Real app:** every page redirects to the setup wizard until a resume is uploaded. Step 1 can't
+  be skipped, and it shows what was read (name, current title, years, skills). The new step 2,
+  **"Titles that fit you"**, scores Senior / Lead / Staff / Principal / EM / Senior EM / Head from
+  your resume (0–100). Each title shows quoted evidence ("Architected the event-driven order
+  pipeline…") and gaps ("No clear evidence of managing managers"), marks step-downs and stretches,
+  and lists how many open jobs there are at that level. Strong fits are pre-ticked; the ticked
+  titles become your search.
+- **Every job** is re-scored from your resume as soon as it's uploaded. That includes a new
+  experience component (the JD's "8+ years" against yours), and each job page has a **"Your resume
+  vs this job"** panel showing what you cover and what's missing.
+- **Preview** (https://claude.ai/artifact/CYNxN4RbL352SZW9c2uDpJ): it now starts by asking for your
+  resume, as a PDF or pasted text. The resume is read **in your browser and never uploaded**. You
+  get the same title fits, and all 283 jobs are re-scored with gaps. The browser runs the same
+  rules file as the app; on the test resumes the scores matched exactly.
+
+How the title scores work: `packages/career-match/src/jobradar_career_match/rules.yaml`. It's
+readable and editable. Each level lists the years it usually expects and the weighted evidence it
+looks for. 30% of the score is years, 70% is evidence.
+
+---
+
 # Overnight handoff #2: 30 Nov 2026 (your preview feedback)
 
 Everything from your 8 comments is built, tested and pushed. Interview prep (Phase 4)
