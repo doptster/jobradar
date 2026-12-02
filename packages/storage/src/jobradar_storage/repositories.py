@@ -43,6 +43,7 @@ class JobFilter:
     sort: str = "recent"  # recent | fit | salary
     limit: int = 50
     offset: int = 0
+    show_hidden: bool = False  # include jobs your tuning hides
 
 
 @dataclass
@@ -122,6 +123,8 @@ class JobRepo:
         )
         if f.min_fit is not None:
             stmt = stmt.where(FitScoreRow.score >= f.min_fit)
+        if not f.show_hidden:
+            stmt = stmt.where(FitScoreRow.hidden.is_(None))
         if f.active_only:
             stmt = stmt.where(JobRow.active.is_(True))
         if f.q:
@@ -173,6 +176,8 @@ def _fit(row: FitScoreRow | None) -> FitScore | None:
         matched=row.matched or [],
         gaps=row.gaps or [],
         role=row.role,
+        specialty=row.specialty,
+        hidden=row.hidden,
     )
 
 
@@ -187,11 +192,22 @@ class FitScoreRepo:
         row.score, row.components, row.reasons = fs.score, fs.components, fs.reasons
         row.chance = fs.chance
         row.matched, row.gaps, row.role = fs.matched, fs.gaps, fs.role
+        row.specialty, row.hidden = fs.specialty, fs.hidden
         row.computed_at = utcnow()
         self.s.add(row)
 
     def get(self, fingerprint: str, impl: str) -> FitScore | None:
         return _fit(self.s.get(FitScoreRow, (fingerprint, impl)))
+
+    def hidden_count(self, impl: str) -> int:
+        """Active jobs your tuning currently hides."""
+        stmt = (
+            select(func.count())
+            .select_from(FitScoreRow)
+            .join(JobRow, JobRow.fingerprint == FitScoreRow.job_fingerprint)
+            .where(FitScoreRow.impl == impl, FitScoreRow.hidden.is_not(None), JobRow.active)
+        )
+        return int(self.s.scalar(stmt) or 0)
 
 
 class CrawlRunRepo:

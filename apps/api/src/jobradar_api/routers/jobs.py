@@ -26,6 +26,7 @@ def list_jobs(
     include_unknown: bool | None = None,
     min_fit: float | None = None,
     sort: Literal["fit", "chance", "recent", "salary"] = "fit",
+    show_hidden: bool = False,
     limit: int = Query(50, le=200),
     offset: int = 0,
 ) -> JobPage:
@@ -46,8 +47,11 @@ def list_jobs(
             sort=sort,
             limit=limit,
             offset=offset,
+            show_hidden=show_hidden,
         )
     )
+    impl = fit_impl(cfg)
+    hidden = FitScoreRepo(s).hidden_count(impl) if impl else 0
     apps = {a.job_fingerprint: a for a in ApplicationRepo(s).list()}
     out = []
     for it in items:
@@ -62,7 +66,7 @@ def list_jobs(
                 }
             )
         )
-    return JobPage(items=out, total=total)
+    return JobPage(items=out, total=total, hidden=hidden)
 
 
 class TopPick(BaseModel):

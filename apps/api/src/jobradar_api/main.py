@@ -14,6 +14,7 @@ from .routers import (
     prep,
     system,
     tracker,
+    tuning,
 )
 
 app = FastAPI(title="JobRadar API", version=__version__)
@@ -27,3 +28,4 @@ app.include_router(preferences.router)
 app.include_router(inbox.router)
 app.include_router(prep.router)
 app.include_router(career.router)
+app.include_router(tuning.router)

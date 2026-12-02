@@ -28,7 +28,7 @@ function qs(sp: SP, patch: Record<string, string | null> = {}): string {
 export default async function JobsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const offset = Number(sp.offset ?? 0) || 0;
-  let page: JobPage = { items: [], total: 0 };
+  let page: JobPage = { items: [], total: 0, hidden: 0 };
   let stats: Stats | null = null;
   let picks: TopPick[] = [];
   let onboarded = true;
@@ -124,7 +124,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       </form>
 
       {error && <p className="mt-4 text-sm text-red-500">API unreachable: {error}</p>}
-      <p className="mt-4 text-sm text-fg-muted">{page.total} jobs</p>
+      <p className="mt-4 text-sm text-fg-muted">
+        {page.total} jobs
+        {page.hidden > 0 && (sp.show_hidden === "true"
+          ? <> · including {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: null, offset: null })}`}>hide them</Link></>
+          : <> · {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: "true", offset: null })}`}>show</Link></>)}
+      </p>
       <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
         {page.items.map((j) => (
           <li key={j.fingerprint} className="flex gap-3 p-4">

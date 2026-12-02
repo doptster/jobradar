@@ -32,7 +32,7 @@ def top_picks(
     floor = prefs.salary.min_monthly
     out: list[tuple[float, Pick]] = []
     for job, fit in scored:
-        if fit is None or fit.score < rules.min_fit or job.fingerprint in tracked:
+        if fit is None or fit.hidden or fit.score < rules.min_fit or job.fingerprint in tracked:
             continue
         if prefs.levels and job.level not in prefs.levels:
             continue

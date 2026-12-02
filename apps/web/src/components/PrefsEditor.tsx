@@ -11,10 +11,12 @@ const LEVEL_LABEL: Record<string, string> = { senior_manager: "senior manager", 
 const COUNTRIES = [{ code: "MY", name: "Malaysia" }, { code: "SG", name: "Singapore" }];
 const CURRENCIES = ["MYR", "SGD", "USD"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const WEIGHTS = [["level", "Level match"], ["skills", "Skills overlap"], ["salary", "Salary vs floor"], ["location", "Location"], ["recency", "Freshness"]] as const;
+const WEIGHTS = [["level", "Level match"], ["skills", "Skills overlap"], ["experience", "Years of experience"], ["salary", "Salary vs floor"], ["location", "Location"], ["recency", "Freshness"]] as const;
+// fit-score RuleScorer DEFAULT_WEIGHTS
+const DEFAULT_WEIGHTS: Record<string, number> = { level: 0.25, skills: 0.3, experience: 0.1, salary: 0.15, location: 0.1, recency: 0.1 };
 
-const input = "rounded-md border border-border bg-bg px-3 py-2 text-base";
-const chipCls = (on: boolean) =>
+export const input = "rounded-md border border-border bg-bg px-3 py-2 text-base";
+export const chipCls = (on: boolean) =>
   `rounded-full border px-3 py-1 text-sm transition ${on ? "border-accent bg-accent text-white" : "border-border text-fg-muted hover:text-fg"}`;
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -28,7 +30,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /** Editable list of short strings shown as removable chips, with an add box. */
-function Tags({ value, onChange, placeholder, suggestions = [] }: {
+export function Tags({ value, onChange, placeholder, suggestions = [] }: {
   value: string[]; onChange: (v: string[]) => void; placeholder: string; suggestions?: string[];
 }) {
   const [draft, setDraft] = useState("");
@@ -335,11 +337,11 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
           </div>
           <div className="space-y-2">
             {WEIGHTS.map(([k, label]) => {
-              const v = p.fit_weights?.[k] ?? { level: 0.3, skills: 0.3, salary: 0.2, location: 0.1, recency: 0.1 }[k];
+              const v = p.fit_weights?.[k] ?? DEFAULT_WEIGHTS[k];
               return (
                 <label key={k} className="grid grid-cols-[9rem_1fr_3rem] items-center gap-3 text-sm">
                   {label}
-                  <input type="range" min={0} max={0.6} step={0.05} value={v} onChange={(e) => set((d) => { d.fit_weights = { level: 0.3, skills: 0.3, salary: 0.2, location: 0.1, recency: 0.1, ...(d.fit_weights ?? {}), [k]: +e.target.value }; })} />
+                  <input type="range" min={0} max={0.6} step={0.05} value={v} onChange={(e) => set((d) => { d.fit_weights = { ...DEFAULT_WEIGHTS, ...(d.fit_weights ?? {}), [k]: +e.target.value }; })} />
                   <span className="text-right tabular-nums">{Math.round(v * 100)}</span>
                 </label>
               );

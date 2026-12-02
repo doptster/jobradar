@@ -96,6 +96,69 @@ class _RoleBlender:
         )
 
 
+class _Tuning:
+    """Your Tuning choices: hide or down-rank jobs by specialty, hide by title keyword, boost
+    by keyword. Runs after the role blend; fit-score itself stays untouched."""
+
+    def __init__(self, cfg: AppConfig, resume_text: str) -> None:
+        from jobradar_career_match.specialty import resume_specialties, specialty_labels, yours
+
+        self.labels = specialty_labels()
+        self.mine = yours(resume_specialties(resume_text)) if resume_text.strip() else []
+        self.t = cfg.tuning
+        self.choice = specialty_choices(cfg, self.mine)
+        self.hide_kw = [k.strip().lower() for k in cfg.search.exclude_keywords if k.strip()]
+        self.boost = [
+            (k.strip(), re.compile(rf"\b{re.escape(k.strip())}\b", re.I))
+            for k in self.t.boost_keywords
+            if k.strip()
+        ]
+
+    def apply(self, fs: FitScore, job: Job) -> FitScore:
+        from jobradar_career_match.specialty import job_specialty
+
+        sp = job_specialty(job.title, job.description).primary
+        choice = self.choice.get(sp) if sp else None
+        label = self.labels.get(sp or "", "")
+        score, reasons, comp = fs.score, list(fs.reasons), dict(fs.components)
+        low = job.title.lower()
+        kw = next((k for k in self.hide_kw if k in low), None)
+        hidden = f'Title has "{kw}" (hidden in Tuning)' if kw else None
+        if choice == "hide":
+            hidden = hidden or f"{label} (hidden in Tuning)"
+        if choice == "ok":
+            comp["specialty"] = 0.5
+            if self.t.ok_penalty:
+                score -= self.t.ok_penalty
+                reasons.insert(0, f"Outside your specialties: {label} (-{self.t.ok_penalty:g})")
+        elif choice == "want":
+            comp["specialty"] = 1.0
+            reasons.insert(0, f"Your specialty: {label}")
+        text = f"{job.title}\n{job.description}"
+        boosts = [k for k, rx in self.boost if rx.search(text)]
+        if boosts and self.t.boost_points:
+            score += self.t.boost_points
+            reasons.insert(0, f"Boosted: {', '.join(boosts)} (+{self.t.boost_points:g})")
+        return fs.model_copy(
+            update={
+                "score": round(min(100.0, max(0.0, score)), 1),
+                "components": comp,
+                "reasons": reasons,
+                "specialty": sp,
+                "hidden": hidden,
+            }
+        )
+
+
+def specialty_choices(cfg: AppConfig, mine: list[str]) -> dict[str, str]:
+    """want / ok / hide per specialty: your saved choice, else "want" for your resume's
+    specialties and their adjacent ones (all of them if the resume shows none), else "ok"."""
+    from jobradar_career_match.specialty import default_wanted, specialty_labels
+
+    saved, wanted = cfg.tuning.specialties, default_wanted(mine)
+    return {k: saved.get(k) or ("want" if k in wanted else "ok") for k in specialty_labels()}
+
+
 def build_profile(
     cfg: AppConfig, resume: dict[str, Any] | None = None, skills: SkillExtractor | None = None
 ) -> Profile:
@@ -162,7 +225,10 @@ class CrawlPipeline:
     # ---- stages -------------------------------------------------------------
     def titles(self) -> list[str]:
         s = self.cfg.search
-        return self.expander.expand(s.titles, s.levels) if s.expand_titles else list(s.titles)
+        if not s.expand_titles:
+            return list(s.titles)
+        skip = {t.lower() for t in s.skip_titles}
+        return [t for t in self.expander.expand(s.titles, s.levels) if t.lower() not in skip]
 
     def sources(self) -> dict[str, JobSource]:
         out: dict[str, JobSource] = {}
@@ -261,26 +327,41 @@ class CrawlPipeline:
         except KeyError:
             return rng
 
-    def score_all(self, profile: Profile | None = None) -> int:
-        """(Re)score every active job: rule fit blended with the resume-vs-JD role match."""
-        profile = profile or build_profile(
-            self.cfg, DocumentRepo(self.s).latest("resume"), self.skills
-        )
-        repo, fits = JobRepo(self.s), FitScoreRepo(self.s)
-        predictor = self.response_predictor()
-        jobs: list[Job] = []
-        offset = 0
+    def active_jobs(self) -> list[Job]:
+        repo, jobs, offset = JobRepo(self.s), [], 0
         while batch := repo.search(JobFilter(limit=500, offset=offset))[0]:
             jobs += batch
             offset += len(batch)
+        return jobs
+
+    def score_jobs(
+        self, jobs: list[Job], profile: Profile | None = None, with_chance: bool = True
+    ) -> list[tuple[Job, FitScore]]:
+        """Score jobs without saving: rule fit, blended with the resume-vs-JD role match,
+        then your Tuning (specialties, keywords)."""
+        profile = profile or build_profile(
+            self.cfg, DocumentRepo(self.s).latest("resume"), self.skills
+        )
+        predictor = self.response_predictor() if with_chance else None
         role = _RoleBlender(profile.resume_text, [j.description for j in jobs])
+        tuning = _Tuning(self.cfg, profile.resume_text)
+        out = []
         for job in jobs:
             fs = role.blend(self.scorer.score(profile, self.cfg.search, job), job)
+            fs = tuning.apply(fs, job)
             if predictor is not None:
                 fs = fs.model_copy(update={"chance": predictor.predict(job, fs)})
+            out.append((job, fs))
+        return out
+
+    def score_all(self, profile: Profile | None = None) -> int:
+        """(Re)score and save every active job."""
+        fits = FitScoreRepo(self.s)
+        scored = self.score_jobs(self.active_jobs(), profile)
+        for job, fs in scored:
             fits.upsert(job.fingerprint, fs)
         self.s.commit()
-        return len(jobs)
+        return len(scored)
 
     def response_predictor(self) -> ResponsePredictor | None:
         """Configured predictor fitted on your tracker history; None if not installed."""

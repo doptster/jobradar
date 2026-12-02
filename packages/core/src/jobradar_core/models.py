@@ -201,6 +201,8 @@ class FitScore(BaseModel):
     matched: list[str] = Field(default_factory=list)  # job requirements your resume covers
     gaps: list[str] = Field(default_factory=list)  # job requirements it doesn't show
     role: dict[str, Any] | None = None  # resume vs JD role match (career-match RoleMatch)
+    specialty: str | None = None  # the job's specialty (backend, qa_test, …), None = unclear
+    hidden: str | None = None  # why your tuning hides this job; None = shown
 
 
 class TitleFit(BaseModel):

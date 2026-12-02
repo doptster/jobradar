@@ -120,3 +120,23 @@ jd_domain_min_hits: 2
 # Job-description sentences that are about the employer or the process, not the role.
 # Dropped before looking for responsibilities (resumes are not filtered).
 jd_boilerplate: '\bequal (employment )?opportunit|\bdivers(e|ity)\b|\binclusi(ve|on)\b|\bdiscriminat|\b(race|religion|gender|sexual orientation|disabilit(y|ies)|marital)\b|\bhiring process\b|\brecruit(ing|ment) (process|agenc)|\baccommodation|\b(personal data|privacy (notice|policy))\b|\bour story\b|\bfounded in\b|\bsince (19|20)\d{2}\b|\bheadquartered\b|\bwe are proud\b|\bclick here\b|\b(benefits|perks|insurance|leave days|bonus)\b|\bvisa\b|\b(how )?to apply\b|\bapply (now|today)\b|\bunsolicited\b|\bthird[- ]party\b|\bwe(''re| are) (hiring|looking)\b|\byour (interview|application|cv|resume)\b|\bea (licen[cs]e|reg)|\bshortlisted\b|\bwho we are\b|\babout (us|the company)\b'
+
+# What kind of engineering a job (or your resume) is. `title`: words in a job title (worth 3);
+# `jd`: words in a JD sentence or resume line (worth 1 per sentence). Order breaks ties.
+# `adjacent`: also defaulted to Want when your resume shows this specialty.
+# `title_only`: only the job title can make this a job's specialty (its JD words still count).
+specialties:
+  backend: {label: Backend, title: '\b(back[- ]?end|server[- ]side|api|java|golang|go)\b', jd: '\b(back[- ]?end|microservices?|apis?|rest(ful)?|grpc|distributed systems?|kafka|postgres(ql)?|mysql|databases?|server[- ]side|spring( boot)?|node\.?js|django|event[- ]driven)\b', adjacent: [fullstack, devops_sre, data_eng]}
+  frontend: {label: Frontend, title: '\b(front[- ]?end|ui engineer|web developer|react)\b', jd: '\b(front[- ]?end|react(\.?js)?|vue(\.?js)?|angular|css|html|ui components?|next\.?js|design systems?)\b', adjacent: [fullstack, mobile]}
+  fullstack: {label: Full-stack, title: '\bfull[- ]?stack\b', jd: '\bfull[- ]?stack\b', adjacent: [backend, frontend]}
+  mobile: {label: Mobile, title: '\b(mobile(?! robots?)|ios|android|flutter|react native)\b', jd: '\b(ios|android|swift(ui)?|flutter|react native|mobile apps?)\b', adjacent: [frontend]}
+  qa_test: {label: QA / test, title: '\b(sdet|engineer in test|qa|quality assurance|quality engineer\w*|test(ing)? (automation|engineer|lead|manager|analyst)|automation (tester|test engineer)|testers?)\b', jd: '\b(test automation|automated (tests?|testing)|test (suites?|cases?|plans?|frameworks?|strateg(y|ies))|regression( testing)?|flaky|selenium|playwright|cypress|appium|squish|quality assurance)\b', adjacent: []}
+  devops_sre: {label: DevOps / SRE / platform, title: '\b(devops|sre|site reliability|platform engineer\w*|infrastructure|cloud engineer|devsecops)\b', jd: '\b(terraform|k8s|helm|observability|on[- ]call|incident (response|management)|site reliability|infrastructure as code|prometheus|grafana|devops)\b', adjacent: [backend, security]}
+  data_eng: {label: Data engineering, title: '\b(data engineer\w*|analytics engineer\w*|etl|data platform)\b', jd: '\b(etl|elt|data pipelines?|spark|airflow|dbt|data warehouse|snowflake|bigquery|redshift|databricks|data lakes?)\b', adjacent: [backend, ml_ai]}
+  ml_ai: {label: ML / AI, title: '\b(machine learning|ml|ai|data scientist|applied scientist|llm|nlp|computer vision)\b', jd: '\b(machine learning|deep learning|pytorch|tensorflow|llms?|model training|nlp|computer vision|mlops|feature stores?|fine[- ]tun\w+)\b', adjacent: [data_eng]}
+  security: {label: Security, title: '\b(security|appsec|infosec|penetration|cyber)\b', jd: '\b(vulnerabilit(y|ies)|threat model\w*|penetration test\w*|siem|soc 2|iso 27001|owasp|appsec|cyber ?security)\b', adjacent: [devops_sre]}
+  embedded: {label: Embedded / firmware, title: '\b(embedded|firmware|rtos|iot)\b', jd: '\b(embedded|firmware|rtos|microcontrollers?|bare[- ]metal|device drivers?)\b', adjacent: [hardware]}
+  hardware: {label: Hardware / non-software, title: '\b(mechatronic\w*|mechanical|electrical|electronics?|hardware|semiconductor|asic|fpga|rtl|pcb|rf|analog|(component |design )?validation|verification|process engineer|hbm|failure analysis)\b', jd: '\b(mechatronic\w*|semiconductor|wafer|asic|fpga|rtl|verilog|pcb|schematics?|oscilloscopes?|failure analysis|mechanical design|hbm|dram)\b', adjacent: [embedded], title_only: true}
+# A job without a title hit gets a specialty only when its top specialty has at least
+# `min_points` JD sentences and `min_share` of all specialty sentences.
+specialty_rules: {min_points: 3, min_share: 0.4, resume_share: 0.2, resume_min_points: 2}

@@ -13,7 +13,7 @@ export type SalaryRange = {
   local_max: number | null;
 };
 
-export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[]; role: RoleMatch | null };
+export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[]; role: RoleMatch | null; specialty: string | null; hidden: string | null };
 
 export type Status =
   | "saved" | "applying" | "applied" | "screening" | "interviewing"
@@ -43,7 +43,7 @@ export type Job = {
   application_status: Status | null;
 };
 
-export type JobPage = { items: Job[]; total: number };
+export type JobPage = { items: Job[]; total: number; hidden: number };
 
 export type Application = {
   id: string;
@@ -160,11 +160,24 @@ export type Prefs = {
     posted_within_days: number; must_have: string[]; nice_to_have: string[];
     exclude_companies: string[]; exclude_keywords: string[];
     top_picks: { min_fit: number; max_age_days: number; limit: number };
+    skip_titles: string[];
   };
   sources: Record<string, { enabled: boolean; boards?: string[]; names?: Record<string, string>; [k: string]: unknown }>;
   schedule: { crawl_cron: string; timezone: string };
   email: { enabled: boolean; host: string; username: string; password_env: string; folder: string; since_days: number; use_llm: boolean };
   fit_weights: Record<string, number> | null;
+  tuning: Tuning;
+};
+export type Choice = "want" | "ok" | "hide";
+export type Tuning = { specialties: Record<string, Choice>; ok_penalty: number; boost_keywords: string[]; boost_points: number };
+export type TuningOut = {
+  tuning: Tuning; exclude_keywords: string[]; unclear_jobs: number; expand_titles: boolean; hidden: number;
+  specialties: { key: string; label: string; choice: Choice; default: Choice; jobs: number; yours: boolean; evidence: string | null }[];
+  titles: { title: string; skipped: boolean }[];
+};
+export type TuningPreview = {
+  top: { fingerprint: string; title: string; company: string; specialty: string | null; before: number | null; after: number; before_rank: number | null; rank: number; why: string | null }[];
+  hidden: number; newly_hidden: string[]; lowered: number; boosted: number; total: number;
 };
 export type PrefsOut = { onboarded: boolean; preferences: Prefs };
 export type Suggestions = {

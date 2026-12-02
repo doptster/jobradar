@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
@@ -47,6 +47,25 @@ class SearchPrefs(BaseModel):
     exclude_companies: list[str] = Field(default_factory=list)
     exclude_keywords: list[str] = Field(default_factory=list)
     top_picks: TopPicksPrefs = Field(default_factory=TopPicksPrefs)
+    skip_titles: list[str] = Field(default_factory=list)  # expanded titles you switched off
+
+
+SpecialtyChoice = Literal["want", "ok", "hide"]
+
+
+class TuningPrefs(BaseModel):
+    """How the finder treats each job specialty, plus title-keyword boosts.
+
+    `specialties` maps a specialty key (backend, qa_test, mobile…) to want / ok / hide.
+    Missing keys default to "want" when your resume shows that specialty (or shows none),
+    otherwise "ok". "ok" jobs lose `ok_penalty` fit points; "hide" jobs are hidden.
+    Title keywords to hide live in `search.exclude_keywords`.
+    """
+
+    specialties: dict[str, SpecialtyChoice] = Field(default_factory=dict)
+    ok_penalty: float = Field(default=15, ge=0, le=50)
+    boost_keywords: list[str] = Field(default_factory=list)
+    boost_points: float = Field(default=5, ge=0, le=30)
 
 
 class ProfilePrefs(BaseModel):
@@ -122,6 +141,7 @@ class AppConfig(BaseModel):
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     email: EmailConfig = Field(default_factory=EmailConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
+    tuning: TuningPrefs = Field(default_factory=TuningPrefs)
 
     @field_validator("sources", mode="before")
     @classmethod
@@ -156,7 +176,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
 
 #: Sections a user may edit in the portal. Storage, LLM provider/keys and module
 #: implementations stay in config.yaml / env (operator concerns, or secrets).
-EDITABLE_SECTIONS = ("profile", "search", "sources", "schedule", "email", "fit_weights")
+EDITABLE_SECTIONS = ("profile", "search", "sources", "schedule", "email", "fit_weights", "tuning")
 
 
 class UserPreferences(BaseModel):
@@ -168,6 +188,7 @@ class UserPreferences(BaseModel):
     schedule: ScheduleConfig | None = None
     email: EmailConfig | None = None
     fit_weights: dict[str, float] | None = None
+    tuning: TuningPrefs | None = None
 
     @field_validator("sources", mode="before")
     @classmethod
@@ -188,7 +209,7 @@ def effective_config(base: AppConfig, prefs: dict[str, Any] | None) -> AppConfig
         return base
     p = UserPreferences.model_validate(prefs)
     data = base.model_dump(mode="json")
-    for section in ("profile", "search", "schedule", "email"):
+    for section in ("profile", "search", "schedule", "email", "tuning"):
         val = getattr(p, section)
         if val is not None:
             data[section] = val.model_dump(mode="json")
@@ -211,4 +232,5 @@ def editable_view(cfg: AppConfig) -> UserPreferences:
         schedule=cfg.schedule,
         email=cfg.email,
         fit_weights=fs.get("weights"),
+        tuning=cfg.tuning,
     )

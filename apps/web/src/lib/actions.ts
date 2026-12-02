@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, API_URL, type Prefs, type Suggestions, type TitleFit } from "./api";
+import { api, API_URL, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -165,4 +165,15 @@ export async function getTitleFits(): Promise<TitleFit[]> {
 export async function deepCompare(formData: FormData) {
   await fetch(`${API_URL}/jobs/${formData.get("fp")}/deep-compare`, { method: "POST" });
   revalidatePath(`/jobs/${formData.get("fp")}`);
+}
+
+export async function previewTuning(tuning: Tuning, exclude_keywords: string[]): Promise<TuningPreview | { error: string }> {
+  const res = await fetch(`${API_URL}/tuning/preview`, json({ tuning, exclude_keywords }));
+  return res.ok ? res.json() : { error: `preview failed (${res.status})` };
+}
+
+/** Save the Tuning page: merged into your saved preferences, then every job is rescored. */
+export async function saveTuning(patch: { tuning: Tuning; search: Partial<Prefs["search"]> }): Promise<{ error?: string }> {
+  const cur = (await api<PrefsOut>("/preferences")).preferences;
+  return savePreferences({ ...cur, tuning: patch.tuning, search: { ...cur.search, ...patch.search } });
 }

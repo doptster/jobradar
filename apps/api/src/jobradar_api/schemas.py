@@ -21,6 +21,7 @@ class JobOut(Job):
 class JobPage(BaseModel):
     items: list[JobOut]
     total: int
+    hidden: int = 0  # active jobs your Tuning hides (shown with show_hidden=true)
 
 
 class JobSummary(BaseModel):

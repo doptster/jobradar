@@ -1,0 +1,166 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { previewTuning, saveTuning } from "@/lib/actions";
+import type { Choice, Prefs, TuningOut, TuningPreview } from "@/lib/api";
+import { Tags, input } from "./PrefsEditor";
+
+const CHOICES: { v: Choice; label: string; hint: string }[] = [
+  { v: "want", label: "Want", hint: "Score as usual" },
+  { v: "ok", label: "OK", hint: "Keep, but score lower" },
+  { v: "hide", label: "Hide", hint: "Leave out of your list and Apply now" },
+];
+const card = "rounded-lg border border-border bg-surface p-4";
+
+export function TuningEditor({ initial, search }: { initial: TuningOut; search: Prefs["search"] }) {
+  const [t, setT] = useState(initial.tuning);
+  const [choice, setChoice] = useState<Record<string, Choice>>(Object.fromEntries(initial.specialties.map((s) => [s.key, s.choice])));
+  const [hideKw, setHideKw] = useState(initial.exclude_keywords);
+  const [expand, setExpand] = useState(search.expand_titles);
+  const [skip, setSkip] = useState(new Set(search.skip_titles.map((x) => x.toLowerCase())));
+  const [days, setDays] = useState(search.posted_within_days);
+  const [picks, setPicks] = useState(search.top_picks);
+  const [pv, setPv] = useState<TuningPreview | null>(null);
+  const [pvErr, setPvErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, start] = useTransition();
+  const seq = useRef(0);
+
+  const tuning = { ...t, specialties: choice };
+  const key = JSON.stringify([tuning, hideKw]);
+  useEffect(() => {
+    const n = ++seq.current;
+    const id = setTimeout(async () => {
+      const r = await previewTuning(tuning, hideKw);
+      if (n !== seq.current) return; // a newer change is on its way
+      if ("error" in r) setPvErr(r.error); else { setPv(r); setPvErr(null); }
+    }, 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const save = () => start(async () => {
+    const r = await saveTuning({
+      tuning,
+      search: { exclude_keywords: hideKw, expand_titles: expand, skip_titles: initial.titles.filter((x) => skip.has(x.title.toLowerCase())).map((x) => x.title), posted_within_days: days, top_picks: picks },
+    });
+    setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: "Saved. Rescoring your jobs now; the Jobs page updates in a few seconds." });
+  });
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0 space-y-4">
+        <section className={card}>
+          <h2 className="font-medium">Specialties</h2>
+          <p className="mt-1 text-sm text-fg-muted">What kind of engineering each job is, read from its title and description. Yours are pre-set from your resume.</p>
+          <ul className="mt-3 divide-y divide-border">
+            {initial.specialties.map((s) => (
+              <li key={s.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <div className="min-w-0 flex-1 basis-48">
+                  <span className="font-medium">{s.label}</span>
+                  <span className="ml-2 text-xs text-fg-muted">{s.jobs} {s.jobs === 1 ? "job" : "jobs"}</span>
+                  {s.yours && <span className="ml-2 rounded-full bg-good/15 px-2 py-0.5 text-xs text-good" title={s.evidence ?? ""}>from your resume</span>}
+                  {s.yours && s.evidence && <p className="truncate text-xs text-fg-muted">“{s.evidence}”</p>}
+                </div>
+                <div role="radiogroup" aria-label={s.label} className="flex overflow-hidden rounded-md border border-border text-sm">
+                  {CHOICES.map((c) => (
+                    <button key={c.v} type="button" role="radio" aria-checked={choice[s.key] === c.v} title={c.hint}
+                      onClick={() => setChoice({ ...choice, [s.key]: c.v })}
+                      className={`px-3 py-1 ${choice[s.key] === c.v ? (c.v === "hide" ? "bg-red-500 text-white" : c.v === "ok" ? "bg-ok text-white" : "bg-accent text-white") : "hover:bg-surface-2"}`}>{c.label}</button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-fg-muted">{initial.unclear_jobs} jobs don&apos;t say clearly; they&apos;re scored as usual.</p>
+          <label className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <span>&ldquo;OK&rdquo; jobs score</span>
+            <input type="range" min={0} max={40} step={5} value={t.ok_penalty} onChange={(e) => setT({ ...t, ok_penalty: +e.target.value })} aria-label="OK penalty" />
+            <span className="tabular-nums">−{t.ok_penalty} points</span>
+          </label>
+        </section>
+
+        <section className={card}>
+          <h2 className="font-medium">Keywords</h2>
+          <h3 className="mt-3 text-sm font-medium">Hide jobs whose title contains</h3>
+          <div className="mt-1"><Tags value={hideKw} onChange={setHideKw} placeholder="e.g. test, QA, sales — Enter to add" suggestions={["test", "QA", "intern", "sales"]} /></div>
+          <h3 className="mt-4 text-sm font-medium">Boost jobs that mention</h3>
+          <div className="mt-1"><Tags value={t.boost_keywords} onChange={(v) => setT({ ...t, boost_keywords: v })} placeholder="e.g. payments, Kafka — Enter to add" /></div>
+          <label className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+            <span>Boost by</span>
+            <input type="range" min={0} max={20} step={1} value={t.boost_points} onChange={(e) => setT({ ...t, boost_points: +e.target.value })} aria-label="Boost points" />
+            <span className="tabular-nums">+{t.boost_points} points</span>
+          </label>
+        </section>
+
+        <section className={card}>
+          <h2 className="font-medium">Finder</h2>
+          <p className="mt-1 text-sm text-fg-muted">What the weekly crawl searches for. These apply from the next crawl.</p>
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={expand} onChange={(e) => setExpand(e.target.checked)} /> Also search related titles (Staff, Principal, Head of…)
+          </label>
+          {expand && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {initial.titles.map((x) => {
+                const off = skip.has(x.title.toLowerCase());
+                return (
+                  <button key={x.title} type="button" aria-pressed={!off}
+                    onClick={() => { const s = new Set(skip); if (off) s.delete(x.title.toLowerCase()); else s.add(x.title.toLowerCase()); setSkip(s); }}
+                    className={`rounded-full border px-3 py-1 text-sm ${off ? "border-border text-fg-muted line-through" : "border-accent bg-accent/10"}`}>{x.title}</button>
+                );
+              })}
+            </div>
+          )}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">Jobs posted within (days)
+              <input type="number" min={1} max={90} className={`${input} mt-1 w-full`} value={days} onChange={(e) => setDays(+e.target.value || 14)} /></label>
+            <label className="text-sm">Apply now: minimum fit
+              <input type="number" min={0} max={100} className={`${input} mt-1 w-full`} value={picks.min_fit} onChange={(e) => setPicks({ ...picks, min_fit: +e.target.value })} /></label>
+            <label className="text-sm">Apply now: posted within (days)
+              <input type="number" min={1} max={90} className={`${input} mt-1 w-full`} value={picks.max_age_days} onChange={(e) => setPicks({ ...picks, max_age_days: +e.target.value })} /></label>
+            <label className="text-sm">Apply now: how many
+              <input type="number" min={1} max={20} className={`${input} mt-1 w-full`} value={picks.limit} onChange={(e) => setPicks({ ...picks, limit: +e.target.value })} /></label>
+          </div>
+          <p className="mt-3 text-xs text-fg-muted">Fit-score weights are in <Link className="text-accent" href="/settings">Settings → Advanced</Link>.</p>
+        </section>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={save} disabled={saving} className="rounded-md bg-accent px-4 py-2 font-medium text-white disabled:opacity-60">{saving ? "Saving…" : "Save and rescore"}</button>
+          {msg && <span className={`text-sm ${msg.ok ? "text-good" : "text-red-500"}`}>{msg.text} {msg.ok && <Link className="text-accent" href="/">Back to jobs →</Link>}</span>}
+        </div>
+      </div>
+
+      <aside className={`${card} h-fit lg:sticky lg:top-4`} aria-live="polite">
+        <h2 className="font-medium">Preview</h2>
+        <p className="text-xs text-fg-muted">Your top 20 with these settings, before you save.</p>
+        {pvErr && <p className="mt-2 text-sm text-red-500">{pvErr}</p>}
+        {!pv && !pvErr && <p className="mt-2 text-sm text-fg-muted">Scoring…</p>}
+        {pv && (
+          <>
+            <p className="mt-2 text-sm"><b>{pv.hidden}</b> hidden · <b>{pv.lowered}</b> scored lower · <b>{pv.boosted}</b> boosted <span className="text-fg-muted">of {pv.total}</span></p>
+            {pv.newly_hidden.length > 0 && <p className="mt-1 text-xs text-fg-muted">Newly hidden: {pv.newly_hidden.join(" · ")}</p>}
+            <ol className="mt-2 divide-y divide-border text-sm">
+              {pv.top.map((r) => {
+                const move = r.before_rank == null ? null : r.before_rank - r.rank;
+                return (
+                  <li key={r.fingerprint} className="flex gap-2 py-1.5">
+                    <span className="w-5 shrink-0 text-right tabular-nums text-fg-muted">{r.rank}</span>
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/jobs/${r.fingerprint}`} className="block truncate hover:underline">{r.title}</Link>
+                      <span className="block truncate text-xs text-fg-muted">{r.company}{r.why ? ` · ${r.why}` : ""}</span>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <span>{r.before != null && Math.round(r.before) !== Math.round(r.after) ? <><span className="text-fg-muted">{Math.round(r.before)}→</span>{Math.round(r.after)}</> : Math.round(r.after)}</span>
+                      <span className={`block text-xs ${move == null ? "text-accent" : move > 0 ? "text-good" : move < 0 ? "text-red-500" : "text-fg-muted"}`}>{move == null ? "new" : move > 0 ? `↑${move}` : move < 0 ? `↓${-move}` : ""}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}
