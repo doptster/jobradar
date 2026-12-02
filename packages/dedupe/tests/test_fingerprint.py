@@ -62,6 +62,7 @@ def test_legal_entity_alias_merges_board_and_government_listing() -> None:
         {},
     )
     assert len(out) == 1 and out[0].sources == ["smartrecruiters:1", "mycareersfuture:9"]
+    assert out[0].company == "Grab"  # the brand, not the legal entity
     # an alias never merges different roles at the same company
     two = D.dedupe(
         [j("Data Engineer", company="Grab"), j("Product Designer", company="Grabtaxi")], {}

@@ -26,8 +26,12 @@ def jaccard(a: str, b: str) -> float:
 
 def merge(base: Job, other: Job) -> Job:
     """`base` keeps its identity (title/company/location => fingerprint)."""
+    # show the brand ("Grab"), not the legal entity ("Grabtaxi Holdings Pte. Ltd."); both
+    # share a company_key, so the fingerprint doesn't change
+    brand = min(base.company, other.company, key=len)
     return base.model_copy(
         update={
+            "company": brand if company_key(brand) == company_key(base.company) else base.company,
             "sources": list(dict.fromkeys([*base.sources, *other.sources])),
             "salary": base.salary or other.salary,
             "description": max(base.description, other.description, key=len),
