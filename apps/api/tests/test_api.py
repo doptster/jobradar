@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from jobradar_core.models import Country, FitScore, Job, Level
+from jobradar_core.models import Country, FitScore, Job, Level, SalaryRange
 from jobradar_fit_score import RuleScorer
 from jobradar_storage import FitScoreRepo, JobRepo, make_engine, make_session_factory
 from jobradar_storage.migrate import upgrade
@@ -25,7 +25,14 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
             ("Staff Engineer", Level.STAFF, 88.0),
             ("Lead Engineer", Level.LEAD, 60.0),
         ]:
-            j = Job(title=title, company="Acme", url="u", country=Country.SG, level=lvl)
+            j = Job(
+                title=title,
+                company="Acme",
+                url="u",
+                country=Country.SG,
+                level=lvl,
+                salary=SalaryRange(currency="MYR", min=20000, max=30000),
+            )
             JobRepo(s).upsert(j)
             FitScoreRepo(s).upsert(
                 j.fingerprint, FitScore(score=score, impl=f"rule@{RuleScorer.version}")
@@ -90,3 +97,9 @@ def test_top_picks_and_chance_sort(client: TestClient) -> None:
     # fixture jobs have fit 88 (staff) and 60 (lead): only the 88 clears min_fit 80
     assert [p["job"]["title"] for p in picks] == ["Staff Engineer"] and "fit 88" in picks[0]["why"]
     assert client.get("/jobs", params={"sort": "chance"}).status_code == 200
+    # Apply now follows the Jobs page filters, incl. a minimum typed in another currency
+    assert client.get("/jobs/top-picks", params={"country": "MY"}).json() == []
+    sgd = {"min_salary": 8000, "salary_currency": "SGD"}  # ≈ MYR 26k: 30k max clears it
+    assert len(client.get("/jobs/top-picks", params=sgd).json()) == 1
+    assert client.get("/jobs/top-picks", params={**sgd, "min_salary": 10000}).json() == []
+    assert client.get("/jobs", params={**sgd, "min_salary": 10000}).json()["total"] == 0

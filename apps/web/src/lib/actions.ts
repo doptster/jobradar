@@ -177,3 +177,9 @@ export async function saveTuning(patch: { tuning: Tuning; search: Partial<Prefs[
   const cur = (await api<PrefsOut>("/preferences")).preferences;
   return savePreferences({ ...cur, tuning: patch.tuning, search: { ...cur.search, ...patch.search } });
 }
+
+export async function searchReviews(formData: FormData) {
+  const q = new URLSearchParams({ company: String(formData.get("company")), country: String(formData.get("country") ?? "") });
+  await fetch(`${API_URL}/prep/reviews?${q}`, { method: "POST" });
+  revalidatePath(`/jobs/${formData.get("fp")}`);
+}

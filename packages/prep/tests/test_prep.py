@@ -150,3 +150,82 @@ def test_bank_links_resolve() -> None:
             if r.status_code == 404:  # 403/429 = bot protection, not a dead link
                 bad.append(f"{item.id}: {item.url}")
     assert not bad, bad
+
+
+def _client(answer: str, seen: list[str]) -> object:
+    class C:
+        messages = NS(
+            create=lambda **kw: NS(
+                stop_reason="end_turn",
+                content=[
+                    NS(type="web_search_tool_result", content=[NS(url=u) for u in seen]),
+                    NS(type="text", text=answer),
+                ],
+            )
+        )
+
+    return C()
+
+
+def test_reviews_grounded_or_nothing() -> None:
+    from jobradar_prep import review_links, summarise_reviews
+
+    links = review_links("Acme Pay")
+    assert [x.site for x in links][:2] == ["Glassdoor", "Indeed"]
+    assert "site%3Aglassdoor.com+Acme+Pay+reviews" in links[0].url
+    ok = json.dumps(
+        {
+            "found": True,
+            "overall": "Mixed.",
+            "ratings": ["Glassdoor 3.9/5"],
+            "pros": ["pay"],
+            "cons": ["hours"],
+            "engineering": "",
+            "sources": [
+                {"title": "GD", "url": "https://www.glassdoor.com/Reviews/acme"},
+                {"title": "made up", "url": "https://fake.example/r"},
+            ],
+        }
+    )
+    r = summarise_reviews("Acme Pay", _client(ok, ["https://glassdoor.com/Reviews/acme"]), "m")
+    assert r.found and r.ratings == ["Glassdoor 3.9/5"] and len(r.sources) == 1
+    # claims with no link from the actual search are dropped entirely
+    r2 = summarise_reviews("Acme Pay", _client(ok, []), "m")
+    assert not r2.found and r2.ratings == [] and r2.pros == []
+
+
+def test_prep_brief_reads_the_jd() -> None:
+    from jobradar_core.models import FitScore
+    from jobradar_prep import prep_brief
+
+    job = Job(
+        title="Engineering Lead, Full Stack, Growth Team",
+        company="PayCo",
+        url="u",
+        country="SG",
+        level=Level.LEAD,
+        description=(
+            "You'll lead a full-stack team building growth experiments for activation and "
+            "retention.\nBuild React web experiences and APIs.\nHire and grow the team."
+        ),
+    )
+    fit = FitScore(
+        score=80,
+        impl="x",
+        gaps=["react", "Hiring (the job says: “Hire”)"],
+        specialty="fullstack",
+        role={
+            "demands": [
+                {"signal": "hiring", "resume_line": None},
+                {"signal": "architecture", "resume_line": "Architected X"},
+            ]
+        },
+    )
+    b = prep_brief(job, fit)
+    labels = [f.label for f in b.focus]
+    assert labels[:2] == ["Full-stack product engineering", "Growth and experimentation"]
+    assert b.focus[1].why and "activation" in b.focus[1].why
+    assert any(s.startswith("Hiring") for s in b.stories) and not any(
+        s.startswith("Architecture") for s in b.stories
+    )
+    assert b.brush_up == ["react"] and abs(sum(b.mix.values()) - 1) < 0.02 and b.practice

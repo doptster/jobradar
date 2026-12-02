@@ -20,11 +20,23 @@ class RegionPref(BaseModel):
 
 
 class SalaryPref(BaseModel):
-    currency: str = "MYR"
-    min_monthly: float | None = None
+    currency: str = "MYR"  # your currency: every salary is compared and shown in it
+    min_monthly: float | None = None  # your minimum, in `min_currency` (default: `currency`)
+    min_currency: str | None = None  # e.g. SGD when you think of your floor in SGD
     max_monthly: float | None = None
     include_estimated: bool = True
     include_unknown: bool = True
+
+    def floor(self) -> float | None:
+        """Your minimum monthly pay in `currency` (converted when typed in another one)."""
+        from .fx import convert
+
+        if self.min_monthly is None:
+            return None
+        try:
+            return convert(self.min_monthly, self.min_currency or self.currency, self.currency)
+        except KeyError:
+            return self.min_monthly
 
 
 class TopPicksPrefs(BaseModel):
@@ -32,7 +44,10 @@ class TopPicksPrefs(BaseModel):
 
     min_fit: float = 80
     max_age_days: int = 21
-    limit: int = 5
+    limit: int = 3
+    # only jobs whose pay (listed, or estimated if you use estimates) clears your minimum;
+    # False also lets in jobs that don't say what they pay
+    require_salary: bool = True
 
 
 class SearchPrefs(BaseModel):

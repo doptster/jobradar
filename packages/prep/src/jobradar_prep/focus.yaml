@@ -1,0 +1,92 @@
+# What to prepare for a specific job, read from its description. Rules as data.
+#
+# themes: a JD sentence matching `pattern` adds the theme (the sentence is quoted as "why").
+#   A theme whose key equals the job's specialty is added even without a matching sentence.
+# signals: the career-match evidence signals the JD asks for (from the role match) -> what to
+#   prepare, and which interview category they weigh up.
+# bands: what the loop usually looks like at that seniority.
+
+bands:
+  ic_senior: {label: "Senior / lead engineer loop", rounds: "Usually: 1-2 coding rounds, 1 system design, 1 behavioural, sometimes a hiring-manager chat about how you lead a team."}
+  ic_staff: {label: "Staff / principal loop", rounds: "Usually: 1 coding round (lighter), 1-2 system design (deep, with trade-offs), a technical-leadership / influence round, and behavioural."}
+  manager: {label: "Engineering manager / head loop", rounds: "Usually: people-management and hiring rounds, a system design or architecture review, cross-functional (product) round, and a senior-leader chat on strategy. Coding is rare."}
+
+themes:
+  growth:
+    label: Growth and experimentation
+    pattern: '\b(growth|a/b test\w*|experiment\w*|funnels?|activation|retention|conversion rates?|user acquisition|onboarding flow)\b'
+    prepare:
+      - "Design an experimentation / feature-flag platform (assignment, exposure logging, metrics pipeline)"
+      - "Metrics: pick a north-star and guardrail metrics for a feature; sample size and significance basics"
+      - "A story: an experiment you ran or shipped behind a flag: hypothesis, result, what you changed"
+  fullstack:
+    label: Full-stack product engineering
+    pattern: '\b(full[- ]?stack|front[- ]?end and back[- ]?end|end[- ]to[- ]end features?)\b'
+    prepare:
+      - "Design a feature end to end: API contract, data model, UI state, caching, auth"
+      - "Frontend depth check: rendering performance, state management, SSR vs CSR, accessibility"
+      - "How you'd split work and review quality across frontend and backend in your team"
+  frontend:
+    label: Frontend
+    pattern: '\b(react|vue|angular|web performance|core web vitals|design systems?)\b'
+    prepare:
+      - "Frontend system design: a dashboard or feed with pagination, caching and optimistic updates"
+      - "Performance: measuring and fixing slow pages (bundle size, rendering, network)"
+  backend:
+    label: Backend and distributed systems
+    pattern: '\b(microservices?|distributed systems?|high[- ]throughput|low[- ]latency|event[- ]driven|kafka)\b'
+    prepare:
+      - "System design with numbers: QPS, storage, partitioning, caching, queues"
+      - "Consistency and failure: retries, idempotency, exactly-once vs at-least-once"
+  payments:
+    label: Payments and money movement
+    pattern: '\b(payments?|ledgers?|reconciliation|settlement|card (issuing|acquiring)|remittance|wallets?)\b'
+    prepare:
+      - "Design a payment or ledger service: double-entry, idempotency keys, reconciliation"
+      - "Failure cases: duplicate charges, partial failures, refunds, currency conversion"
+  trading:
+    label: Trading and exchanges
+    pattern: '\b(matching engine|order ?book|trading (systems?|platform)|exchange|market data|derivatives|futures)\b'
+    prepare:
+      - "Design an order book / matching engine: data structures, latency, fairness"
+      - "Risk and correctness: balances, liquidation checks, replay and audit"
+  devops_sre:
+    label: Reliability and platform
+    pattern: '\b(slos?|slis?|on[- ]call|incident|observability|kubernetes|terraform|capacity planning|reliability)\b'
+    prepare:
+      - "An incident you led: detection, mitigation, the postmortem and what changed"
+      - "Design for reliability: SLOs, alerting, rollout and rollback, capacity planning"
+  data_eng:
+    label: Data platform
+    pattern: '\b(data pipelines?|etl|streaming|spark|airflow|data warehouse|data quality|lakehouse)\b'
+    prepare:
+      - "Design a data pipeline: batch vs streaming, late data, schema evolution, backfills"
+      - "Data quality: contracts, validation, lineage"
+  ml_ai:
+    label: ML / AI products
+    pattern: '\b(machine learning|llms?|ai agents?|rag|model serving|recommendation|embeddings?)\b'
+    prepare:
+      - "Design an LLM / ML feature: retrieval, evaluation, latency and cost, fallbacks"
+      - "How you'd measure quality offline and online"
+  mobile:
+    label: Mobile
+    pattern: '\b(ios|android|mobile apps?|react native|flutter|swift|kotlin multiplatform)\b'
+    prepare:
+      - "Mobile system design: offline sync, push, app size, release trains and crash monitoring"
+  security:
+    label: Security
+    pattern: '\b(threat model\w*|vulnerabilit\w+|appsec|authentication|authori[sz]ation|encryption|compliance)\b'
+    prepare:
+      - "Threat-model a service you built; authN/authZ design; secrets and key management"
+
+signals:
+  people_lead: {category: leadership, prepare: "Leadership stories: growing someone on your team, and handling low performance or conflict"}
+  manage_managers: {category: leadership, prepare: "Managing managers: how you coach leads, run an org, and spot problems a level down"}
+  hiring: {category: leadership, prepare: "Hiring: how you design the interview loop, a tough hire / no-hire call, building a team from scratch"}
+  mentoring: {category: leadership, prepare: "Mentoring: a concrete example of levelling someone up, and how you run design reviews"}
+  architecture: {category: system_design, prepare: "Architecture: walk through a system you designed, the trade-offs, and what you would change now"}
+  cross_team: {category: behavioural, prepare: "Influence without authority: a cross-team change you drove and how you got buy-in"}
+  strategy: {category: leadership, prepare: "Roadmap and strategy: how you prioritise, say no, and tie tech work to business goals"}
+  scale: {category: system_design, prepare: "Numbers: back-of-envelope estimates (traffic, storage, cost) and an impact story with metrics"}
+  delivery: {category: behavioural, prepare: "Execution: a project you shipped: scope, risks, what slipped and how you recovered"}
+  stakeholders: {category: behavioural, prepare: "Working with product and business: a disagreement with a PM and how it was resolved"}

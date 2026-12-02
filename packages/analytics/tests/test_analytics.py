@@ -131,7 +131,10 @@ def test_top_picks_strict_rules() -> None:
         return job(i, 2, posted_at=now - timedelta(days=kw.pop("age", 2)), **kw)  # type: ignore[arg-type]
 
     rows = [
-        (j(1), FitScore(score=92, impl="x", chance=0.3)),  # pick
+        (
+            j(1, salary=SalaryRange(currency="MYR", min=20000, max=26000)),
+            FitScore(score=92, impl="x", chance=0.3),
+        ),  # pick
         (j(2), FitScore(score=79, impl="x")),  # fit too low
         (j(3, level=Level.JUNIOR), FitScore(score=95, impl="x")),  # wrong level
         (j(4, age=40), FitScore(score=95, impl="x")),  # stale
@@ -140,9 +143,17 @@ def test_top_picks_strict_rules() -> None:
             FitScore(score=95, impl="x"),
         ),
         (j(6), FitScore(score=88, impl="x")),  # tracked
-        (j(7), FitScore(score=85, impl="x")),  # pick, unknown pay
+        (j(7), FitScore(score=85, impl="x")),  # unknown pay: only if you allow it
     ]
     picks = top_picks(rows, prefs, tracked={rows[5][0].fingerprint})
+    assert [p.fingerprint for p in picks] == [rows[0][0].fingerprint]
+    lenient = prefs.model_copy(deep=True)
+    lenient.top_picks.require_salary = False
+    picks = top_picks(rows, lenient, tracked={rows[5][0].fingerprint})
     assert [p.fingerprint for p in picks] == [rows[0][0].fingerprint, rows[6][0].fingerprint]
+    # a floor typed in SGD is converted: SGD 8,500 ≈ MYR 27.8k > the 26k max
+    sgd = prefs.model_copy(deep=True)
+    sgd.salary.min_monthly, sgd.salary.min_currency = 8500, "SGD"
+    assert top_picks(rows, sgd, tracked=set()) == []
     assert "30% interview chance" in picks[0].why
     assert top_picks(rows[1:5], prefs, tracked=set()) == []  # never relaxes the bar

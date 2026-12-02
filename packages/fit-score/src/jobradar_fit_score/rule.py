@@ -108,7 +108,7 @@ class RuleScorer:
 
     @staticmethod
     def salary(prefs: SearchPrefs, job: Job) -> tuple[float, str | None]:
-        floor = prefs.salary.min_monthly
+        floor = prefs.salary.floor()
         sal = job.effective_salary(prefs.salary.include_estimated)
         if floor is None:
             return 1.0, None

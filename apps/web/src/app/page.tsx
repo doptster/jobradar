@@ -33,18 +33,24 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let stats: Stats | null = null;
   let picks: TopPick[] = [];
   let onboarded = true;
+  let prefsCur: string | null = null;
   let error: string | null = null;
   try {
     [page, stats] = await Promise.all([
       api<JobPage>(`/jobs?${qs(sp, { limit: String(PAGE), offset: String(offset), include_estimated: sp.est === "0" ? "false" : null, est: null })}`),
       api<Stats>("/stats"),
     ]);
-    picks = await api<TopPick[]>("/jobs/top-picks").catch(() => []);
-    onboarded = (await api<PrefsOut>("/preferences").catch(() => ({ onboarded: true }) as PrefsOut)).onboarded;
+    // Apply now: within the same filters, shown as highlighted rows at the top of page 1
+    if (offset === 0) picks = await api<TopPick[]>(`/jobs/top-picks?${qs(sp, { include_estimated: sp.est === "0" ? "false" : null, est: null, sort: null, offset: null })}`).catch(() => []);
+    const prefs = await api<PrefsOut>("/preferences").catch(() => null);
+    onboarded = prefs?.onboarded ?? true;
+    prefsCur = prefs?.preferences.search.salary.currency ?? null;
   } catch (e) {
     error = String(e);
   }
   const sel = (k: string) => new Set(list(sp[k]));
+  const pickIds = new Set(picks.map((p) => p.job.fingerprint));
+  const myCur = prefsCur ?? "MYR";
 
   return (
     <section>
@@ -72,28 +78,6 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       {sp.welcome && stats?.last_crawl && !stats.last_crawl.finished_at && (
         <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm">Your first crawl is running. It takes about 3 minutes; refresh to see new jobs.</p>
       )}
-      {!error && offset === 0 && (
-        <section className="mt-4 rounded-lg border border-good/40 bg-good/5 p-4">
-          <h2 className="font-medium">Apply now</h2>
-          {picks.length ? (
-            <ul className="mt-2 grid gap-2 md:grid-cols-2">
-              {picks.map((p) => (
-                <li key={p.job.fingerprint} className="flex gap-3 rounded-md border border-border bg-surface p-3">
-                  <FitBadge score={p.job.fit?.score} />
-                  <div className="min-w-0">
-                    <Link href={`/jobs/${p.job.fingerprint}`} className="font-medium hover:text-accent">{p.job.title}</Link>
-                    <p className="text-sm text-fg-muted">{p.job.company} · <SalaryText job={p.job} /></p>
-                    <p className="text-xs text-fg-muted">{p.why}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-1 text-sm text-fg-muted">Nothing clears the bar this week (fit ≥ 80, your levels, posted in the last 3 weeks, pay at or above your floor). The list below is still worth a look.</p>
-          )}
-        </section>
-      )}
-
       <form className="mt-4 space-y-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap gap-2">
           <input name="q" defaultValue={(sp.q as string) ?? ""} placeholder="Search title or company"
@@ -111,8 +95,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           {LEVELS.map((l) => <Chip key={l} name="level" value={l} checked={sel("level").has(l)} />)}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <input name="min_salary" type="number" step="1000" defaultValue={(sp.min_salary as string) ?? ""} placeholder="Min salary / month"
-            className="w-44 rounded-md border border-border bg-bg px-3 py-2" />
+          <span className="flex">
+            <input name="min_salary" type="number" step="1000" defaultValue={(sp.min_salary as string) ?? ""} placeholder="Min salary / month"
+              aria-label="Minimum salary per month" className="w-40 rounded-l-md border border-border bg-bg px-3 py-2" />
+            <select name="salary_currency" defaultValue={(sp.salary_currency as string) ?? myCur} aria-label="Salary currency"
+              className="rounded-r-md border border-l-0 border-border bg-bg px-2 py-2">
+              {["MYR", "SGD", "USD"].map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </span>
           <label className="flex items-center gap-2"><input type="checkbox" name="est" value="0" defaultChecked={sp.est === "0"} /> listed salaries only</label>
           <select name="min_fit" defaultValue={(sp.min_fit as string) ?? ""} className="rounded-md border border-border bg-bg px-2 py-2">
             <option value="">Any fit</option>
@@ -126,14 +116,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
       {error && <p className="mt-4 text-sm text-red-500">API unreachable: {error}</p>}
       <p className="mt-4 text-sm text-fg-muted">
-        {page.total} jobs
+        {page.total} jobs{picks.length > 0 && <> · <span className="text-good">{picks.length} to apply to now</span> at the top (fit ≥ your bar, pay ≥ your minimum; <Link className="text-accent" href="/tuning">change</Link>)</>}
         {page.hidden > 0 && (sp.show_hidden === "true"
           ? <> · including {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: null, offset: null })}`}>hide them</Link></>
           : <> · {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: "true", offset: null })}`}>show</Link></>)}
       </p>
       <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-        {page.items.map((j) => (
-          <li key={j.fingerprint} className="flex gap-3 p-4">
+        {[...picks.map((p) => ({ j: p.job, why: p.why as string | null })), ...page.items.filter((j) => !pickIds.has(j.fingerprint)).map((j) => ({ j, why: null as string | null }))].map(({ j, why }) => (
+          <li key={j.fingerprint} className={`flex gap-3 p-4 ${why ? "border-l-4 border-l-good bg-good/5" : ""}`}>
             <FitBadge score={j.fit?.score} />
             <div className="min-w-0 flex-1">
               <Link href={`/jobs/${j.fingerprint}`} className="font-medium hover:text-accent">{j.title}</Link>
@@ -141,7 +131,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                 {j.company} · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} /></div>
-              {j.fit && j.fit.reasons.length > 0 && (
+              {why ? (
+                <p className="mt-1 text-xs"><span className="mr-1 rounded bg-good px-1.5 py-0.5 font-medium text-white">Apply now</span><span className="text-fg-muted">{why}</span></p>
+              ) : j.fit && j.fit.reasons.length > 0 && (
                 <p className="mt-1 truncate text-xs text-fg-muted">{j.fit.reasons.slice(0, 2).join(" · ")}</p>
               )}
             </div>

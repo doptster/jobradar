@@ -17,6 +17,9 @@ const VISA: { v: VisaChoice; label: string; hint: string }[] = [
   { v: "hide", label: "Hide", hint: "Leave out of your list and Apply now" },
 ];
 const card = "rounded-lg border border-border bg-surface p-4";
+// same approximate rates as the server (jobradar_core.fx); display only
+const FX: Record<string, number> = { USD: 1, SGD: 1.3, MYR: 4.25 };
+const convert = (v: number, from: string, to: string) => (v / (FX[from] ?? 1)) * (FX[to] ?? 1);
 
 export function TuningEditor({ initial, search }: { initial: TuningOut; search: Prefs["search"] }) {
   const [t, setT] = useState(initial.tuning);
@@ -28,6 +31,7 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
   const [skip, setSkip] = useState(new Set(search.skip_titles.map((x) => x.toLowerCase())));
   const [days, setDays] = useState(search.posted_within_days);
   const [picks, setPicks] = useState(search.top_picks);
+  const [pay, setPay] = useState(search.salary);
   const [pv, setPv] = useState<TuningPreview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -50,7 +54,7 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
   const save = () => start(async () => {
     const r = await saveTuning({
       tuning,
-      search: { exclude_keywords: hideKw, expand_titles: expand, skip_titles: initial.titles.filter((x) => skip.has(x.title.toLowerCase())).map((x) => x.title), posted_within_days: days, top_picks: picks },
+      search: { salary: pay, exclude_keywords: hideKw, expand_titles: expand, skip_titles: initial.titles.filter((x) => skip.has(x.title.toLowerCase())).map((x) => x.title), posted_within_days: days, top_picks: picks },
     });
     setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: "Saved. Rescoring your jobs now; the Jobs page updates in a few seconds." });
   });
@@ -86,6 +90,28 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
             <input type="range" min={0} max={40} step={5} value={t.ok_penalty} onChange={(e) => setT({ ...t, ok_penalty: +e.target.value })} aria-label="OK penalty" />
             <span className="tabular-nums">−{t.ok_penalty} points</span>
           </label>
+        </section>
+
+        <section className={card}>
+          <h2 className="font-medium">Your minimum pay</h2>
+          <p className="mt-1 text-sm text-fg-muted">Used for the salary part of every fit score and for Apply now. Salaries are compared in {pay.currency}.</p>
+          <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
+            <label>Per month
+              <span className="mt-1 flex">
+                <input type="number" min={0} step={500} className={`${input} w-36 rounded-r-none`} value={pay.min_monthly ?? ""}
+                  onChange={(e) => setPay({ ...pay, min_monthly: e.target.value === "" ? null : +e.target.value })} aria-label="Minimum monthly pay" />
+                <select className={`${input} rounded-l-none border-l-0`} value={pay.min_currency ?? pay.currency} aria-label="Currency of your minimum"
+                  onChange={(e) => setPay({ ...pay, min_currency: e.target.value })}>
+                  {["MYR", "SGD", "USD"].map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </span>
+            </label>
+            {pay.min_monthly != null && (pay.min_currency ?? pay.currency) !== pay.currency && (
+              <span className="pb-2 text-fg-muted">≈ {pay.currency} {Math.round(convert(pay.min_monthly, pay.min_currency ?? pay.currency, pay.currency)).toLocaleString()}</span>
+            )}
+          </div>
+          <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={pay.include_estimated} onChange={(e) => setPay({ ...pay, include_estimated: e.target.checked })} /> Use estimated pay when a job doesn&apos;t list it</label>
+          <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" checked={picks.require_salary} onChange={(e) => setPicks({ ...picks, require_salary: e.target.checked })} /> Apply now: only jobs whose pay is known to clear my minimum</label>
         </section>
 
         <section className={card}>
@@ -158,8 +184,8 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
               <input type="number" min={0} max={100} className={`${input} mt-1 w-full`} value={picks.min_fit} onChange={(e) => setPicks({ ...picks, min_fit: +e.target.value })} /></label>
             <label className="text-sm">Apply now: posted within (days)
               <input type="number" min={1} max={90} className={`${input} mt-1 w-full`} value={picks.max_age_days} onChange={(e) => setPicks({ ...picks, max_age_days: +e.target.value })} /></label>
-            <label className="text-sm">Apply now: how many
-              <input type="number" min={1} max={20} className={`${input} mt-1 w-full`} value={picks.limit} onChange={(e) => setPicks({ ...picks, limit: +e.target.value })} /></label>
+            <label className="text-sm">Apply now: how many (max 3)
+              <input type="number" min={1} max={3} className={`${input} mt-1 w-full`} value={picks.limit} onChange={(e) => setPicks({ ...picks, limit: Math.min(3, Math.max(1, +e.target.value || 3)) })} /></label>
           </div>
           <p className="mt-3 text-xs text-fg-muted">Fit-score weights are in <Link className="text-accent" href="/settings">Settings → Advanced</Link>.</p>
         </section>

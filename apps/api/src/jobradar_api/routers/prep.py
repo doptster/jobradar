@@ -18,13 +18,19 @@ from jobradar_prep import (
     Band,
     BankItem,
     Dossier,
+    PrepBrief,
     PrepPlan,
+    ReviewLink,
+    Reviews,
     RoutineSlot,
     band_for,
     build_dossier,
     build_plan,
     generate_questions,
     load_bank,
+    prep_brief,
+    review_links,
+    summarise_reviews,
     to_ics,
     weekly_routine,
 )
@@ -293,3 +299,79 @@ def get_dossier(app_id: str, s: SessionDep) -> Dossier:
     if data is None:
         raise HTTPException(404, "no dossier yet")
     return Dossier.model_validate(data)
+
+
+# ---- per job: what to prepare, and what employees say about the company ----
+
+
+@router.get("/brief/{fingerprint}", response_model=PrepBrief)
+def brief(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> PrepBrief:
+    """What to prepare for this job: the loop at its level, the JD's themes, the stories
+    your resume doesn't show yet, skills to brush up, and practice items."""
+    from jobradar_storage import FitScoreRepo
+
+    from ..deps import fit_impl
+
+    job = JobRepo(s).get(fingerprint)
+    if job is None:
+        raise HTTPException(404, "job not found")
+    impl = fit_impl(cfg)
+    return prep_brief(job, FitScoreRepo(s).get(fingerprint, impl) if impl else None)
+
+
+class ReviewsOut(BaseModel):
+    company: str
+    links: list[ReviewLink]
+    reviews: Reviews | None  # last summary, if you asked for one
+    at: str | None = None
+    can_search: bool  # a Claude key is set (web search)
+
+
+def _company_key(company: str) -> str:
+    import hashlib
+
+    return "co" + hashlib.sha1(company.strip().lower().encode()).hexdigest()[:30]
+
+
+def _search_client(cfg: Any) -> Any:
+    if cfg.llm.provider == "claude" and os.environ.get(cfg.llm.api_key_env):
+        import anthropic
+
+        return anthropic.Anthropic()
+    return None
+
+
+@router.get("/reviews", response_model=ReviewsOut)
+def get_reviews(company: str, s: SessionDep, cfg: ConfigDep) -> ReviewsOut:
+    data = DocumentRepo(s).latest("company_reviews", _company_key(company))
+    return ReviewsOut(
+        company=company,
+        links=review_links(company),
+        reviews=Reviews.model_validate(data["reviews"]) if data else None,
+        at=data.get("at") if data else None,
+        can_search=_search_client(cfg) is not None,
+    )
+
+
+@router.post("/reviews", response_model=ReviewsOut)
+def search_reviews(
+    company: str, s: SessionDep, cfg: ConfigDep, country: str | None = None
+) -> ReviewsOut:
+    """Summarise employee reviews with Claude web search (on demand; costs one search run)."""
+    client = _search_client(cfg)
+    if client is None:
+        raise HTTPException(503, "add a Claude API key to summarise reviews")
+    try:
+        r = summarise_reviews(company, client, cfg.llm.model or "claude-opus-5-5", country)
+    except Exception as e:
+        raise HTTPException(502, f"review search failed: {e}") from e
+    at = utcnow().isoformat()
+    DocumentRepo(s).save(
+        "company_reviews",
+        {"reviews": r.model_dump(), "at": at},
+        job_fingerprint=_company_key(company),
+    )
+    s.commit()
+    return ReviewsOut(
+        company=company, links=review_links(company), reviews=r, at=at, can_search=True
+    )

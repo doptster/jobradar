@@ -99,3 +99,15 @@ def test_routine_bank_questions_dossier(client: tuple[TestClient, str]) -> None:
     assert (
         d["grounded"] is False and c.get(f"/prep/dossier/{a['id']}").json()["company"] == "Acme Pay"
     )
+
+
+def test_job_prep_brief_and_reviews_without_key(client) -> None:  # type: ignore[no-untyped-def]
+    c = client[0] if isinstance(client, tuple) else client
+    fp = c.get("/jobs").json()["items"][0]["fingerprint"]
+    b = c.get(f"/prep/brief/{fp}").json()
+    assert b["loop"] and set(b["mix"]) == {"dsa", "system_design", "behavioural", "leadership"}
+    assert c.get("/prep/brief/nope").status_code == 404
+    r = c.get("/prep/reviews", params={"company": "Acme"}).json()
+    assert r["reviews"] is None and r["links"][0]["site"] == "Glassdoor"
+    assert r["can_search"] is False
+    assert c.post("/prep/reviews", params={"company": "Acme"}).status_code == 503

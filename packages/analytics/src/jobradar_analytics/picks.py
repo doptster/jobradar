@@ -29,7 +29,7 @@ def top_picks(
     """Jobs that clear every bar, best first. Never relaxes the bar to fill the list."""
     now = now or datetime.now(UTC)
     rules = prefs.top_picks
-    floor = prefs.salary.min_monthly
+    floor = prefs.salary.floor()
     out: list[tuple[float, Pick]] = []
     for job, fit in scored:
         if fit is None or fit.hidden or fit.score < rules.min_fit or job.fingerprint in tracked:
@@ -43,6 +43,8 @@ def top_picks(
         top = (sal.max or sal.min) if sal else None
         if floor and top is not None and top < floor:
             continue
+        if floor and top is None and rules.require_salary:
+            continue  # pay unknown: can't tell if it clears your minimum
         bits = [f"fit {round(fit.score)}", f"{job.level.value} level"]
         if fit.chance is not None:
             bits.append(f"~{round(fit.chance * 100)}% interview chance")
@@ -54,4 +56,4 @@ def top_picks(
         rank = fit.score + (fit.chance or 0) * 20 - age * 0.3
         out.append((rank, Pick(fingerprint=job.fingerprint, why=" · ".join(bits))))
     out.sort(key=lambda x: -x[0])
-    return [p for _, p in out[: rules.limit]]
+    return [p for _, p in out[: min(rules.limit, 3)]]  # never more than 3: a short list gets acted on

@@ -121,6 +121,16 @@ export type ApplyPack = {
   answers: { question: string; answer: string; source: string; needs_review: boolean }[];
   checklist: string[];
 };
+export type PrepBrief = {
+  band: string; loop: string; rounds: string; mix: Record<string, number>;
+  focus: { label: string; why: string | null; prepare: string[] }[];
+  stories: string[]; brush_up: string[];
+  practice: { id: string; category: string; title: string; minutes: number; url: string }[];
+};
+export type CompanyReviews = {
+  company: string; links: { site: string; url: string }[]; at: string | null; can_search: boolean;
+  reviews: { company: string; found: boolean; overall: string; ratings: string[]; pros: string[]; cons: string[]; engineering: string; sources: { title: string; url: string }[] } | null;
+};
 export type LLMStatus = { configured: boolean; provider: string; model: string | null };
 
 /** GET that resolves to null on 404 instead of throwing. */
@@ -157,10 +167,10 @@ export type Prefs = {
   profile: { name: string | null; current_title: string | null; current_level: string; years_experience: number | null; skills: string[]; resume_pdf?: string | null };
   search: {
     titles: string[]; expand_titles: boolean; levels: string[]; regions: Region[];
-    salary: { currency: string; min_monthly: number | null; max_monthly: number | null; include_estimated: boolean; include_unknown: boolean };
+    salary: { currency: string; min_monthly: number | null; min_currency: string | null; max_monthly: number | null; include_estimated: boolean; include_unknown: boolean };
     posted_within_days: number; must_have: string[]; nice_to_have: string[];
     exclude_companies: string[]; exclude_keywords: string[];
-    top_picks: { min_fit: number; max_age_days: number; limit: number };
+    top_picks: { min_fit: number; max_age_days: number; limit: number; require_salary: boolean };
     skip_titles: string[];
   };
   sources: Record<string, { enabled: boolean; boards?: string[]; names?: Record<string, string>; [k: string]: unknown }>;
