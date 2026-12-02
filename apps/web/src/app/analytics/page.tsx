@@ -1,6 +1,12 @@
 import { HBars, Legend, RangeBars, SERIES, StackedColumns } from "@/components/charts";
 import { api, STATUS_LABEL, type MarketReport, type PersonalReport, type Status } from "@/lib/api";
 
+type CoverageReport = {
+  total: number; multi_source: number; by_country: Record<string, number>; companies_by_country: Record<string, number>;
+  alerts_missed_by_crawl: number | null; enabled: string[]; suggestions: string[];
+  sources: { source: string; label: string; jobs: number; only_here: number; by_country: Record<string, number>; companies: number }[];
+};
+
 function Card({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-lg border border-border bg-surface p-4">
@@ -25,8 +31,12 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 export default async function AnalyticsPage() {
   let market: MarketReport | null = null;
   let me: PersonalReport | null = null;
+  let cov: CoverageReport | null = null;
   try {
-    [market, me] = await Promise.all([api<MarketReport>("/analytics/market"), api<PersonalReport>("/analytics/personal")]);
+    [market, me, cov] = await Promise.all([
+      api<MarketReport>("/analytics/market"), api<PersonalReport>("/analytics/personal"),
+      api<CoverageReport>("/analytics/coverage").catch(() => null),
+    ]);
   } catch (e) {
     return <p className="text-sm text-red-500">API unreachable: {String(e)}</p>;
   }
@@ -72,6 +82,31 @@ export default async function AnalyticsPage() {
           <HBars rows={market.companies.slice(0, 10).map((c) => ({ label: c.company, value: c.new_postings, note: `${c.active} active` }))} />
         </Card>
       </div>
+
+      {cov && (
+        <>
+          <h2 className="pt-2 text-lg font-semibold">Coverage</h2>
+          <Card title="Where your jobs come from"
+            sub={`${cov.total} active jobs from ${Object.entries(cov.companies_by_country).map(([c, n]) => `${n} companies in ${c}`).join(", ")}. "Only here" = no other source found it: the jobs you'd miss without that source.`}>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm tabular-nums">
+                <thead className="text-xs text-fg-muted"><tr><th className="py-1 pr-3 font-normal">Source</th><th className="pr-3 font-normal">Jobs</th><th className="pr-3 font-normal">Only here</th><th className="pr-3 font-normal">MY</th><th className="pr-3 font-normal">SG</th><th className="font-normal">Companies</th></tr></thead>
+                <tbody className="divide-y divide-border">
+                  {cov.sources.map((r) => (
+                    <tr key={r.source}><td className="py-1.5 pr-3">{r.label}</td><td className="pr-3">{r.jobs}</td><td className="pr-3">{r.only_here}</td><td className="pr-3">{r.by_country.MY ?? 0}</td><td className="pr-3">{r.by_country.SG ?? 0}</td><td>{r.companies}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {cov.alerts_missed_by_crawl != null && (
+              <p className="mt-3 text-sm"><b>{pct(cov.alerts_missed_by_crawl)}</b> of the jobs in your LinkedIn / JobStreet alerts weren&apos;t found by the crawl. That&apos;s roughly what you&apos;d miss without alerts.</p>
+            )}
+            {cov.suggestions.length > 0 && (
+              <ul className="mt-3 list-disc pl-5 text-sm text-fg-muted">{cov.suggestions.map((s) => <li key={s}>{s}</li>)}</ul>
+            )}
+          </Card>
+        </>
+      )}
 
       <h2 className="pt-2 text-lg font-semibold">Your search</h2>
       <div className="grid gap-4 lg:grid-cols-2">

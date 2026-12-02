@@ -6,7 +6,12 @@ import pytest
 import respx
 from jobradar_core.models import Country, SalaryPeriod
 from jobradar_core.testing import check_job_source
-from jobradar_sources_ats import AshbySource, GreenhouseSource, LeverSource
+from jobradar_sources_ats import (
+    AshbySource,
+    GreenhouseSource,
+    LeverSource,
+    SmartRecruitersSource,
+)
 from jobradar_sources_ats._http import PoliteClient
 
 FX = Path(__file__).parent / "fixtures"
@@ -90,3 +95,22 @@ def test_retries_on_429() -> None:
     )
     assert list(LeverSource(boards=["x"], client=fast()).fetch_board("x")) == []
     assert route.call_count == 2
+
+
+@respx.mock
+def test_smartrecruiters_country_paging_and_functions() -> None:
+    base = "https://api.smartrecruiters.com/v1/companies/Grab/postings"
+    listing = load("smartrecruiters_grab_list.json")
+    respx.get(base, params={"country": "my"}).respond(json=listing)
+    respx.get(base, params={"country": "sg"}).respond(json={"totalFound": 0, "content": []})
+    for p in listing["content"]:  # type: ignore[index]
+        respx.get(f"{base}/{p['id']}").respond(json=load(f"smartrecruiters_grab_{p['id']}.json"))
+    jobs = check_job_source(SmartRecruitersSource(boards=["Grab"], client=fast()))
+    # only engineering / IT ads are fetched by default (the other two are sales and marketing)
+    assert [j.title for j in jobs] == ["Senior Data Engineer"]
+    j = jobs[0]
+    assert j.company == "Grab" and j.location == "Petaling Jaya, Malaysia"
+    assert j.url.startswith("https://jobs.smartrecruiters.com/Grab/") and len(j.description) > 500
+    assert j.posted_at is not None and j.external_id.startswith("Grab:")
+    every = SmartRecruitersSource(boards=["Grab"], functions=[], client=fast())
+    assert len(list(every.search(None))) == 3  # type: ignore[arg-type]

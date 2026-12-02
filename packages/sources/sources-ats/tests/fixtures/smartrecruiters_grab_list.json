@@ -1,0 +1,256 @@
+{
+ "offset": 0,
+ "limit": 100,
+ "totalFound": 3,
+ "content": [
+  {
+   "id": "744000164478620",
+   "name": "Senior Data Engineer",
+   "uuid": "5861a4ff-a788-4368-99c6-089c2d4b53df",
+   "jobAdId": "e512cbc3-6ddf-4d37-bb3d-a00bb17fd5c4",
+   "defaultJobAd": true,
+   "refNumber": "REF6428D",
+   "company": {
+    "identifier": "Grab",
+    "name": "Grab"
+   },
+   "releasedDate": "2026-12-01T06:24:47.345Z",
+   "location": {
+    "city": "Petaling Jaya",
+    "country": "my",
+    "address": "First Avenue",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Petaling Jaya, , Malaysia"
+   },
+   "industry": {
+    "id": "it_and_services",
+    "label": "Information Technology And Services"
+   },
+   "department": {},
+   "function": {
+    "id": "engineering",
+    "label": "Engineering"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "associate",
+    "label": "Associate"
+   },
+   "customField": [
+    {
+     "fieldId": "6556edfbb1660e2542150180",
+     "fieldLabel": "Department Name",
+     "valueId": "Data Technology",
+     "valueLabel": "Data Technology"
+    },
+    {
+     "fieldId": "6556eece4009a938a8c5d65b",
+     "fieldLabel": "Job Family",
+     "valueId": "Data Engineering",
+     "valueLabel": "Data Engineering"
+    },
+    {
+     "fieldId": "642b4ec24bb9036658bf66bd",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "Grab"
+    },
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "my",
+     "valueLabel": "Malaysia"
+    },
+    {
+     "fieldId": "6556ee9a4009a938a8c5d65a",
+     "fieldLabel": "Division",
+     "valueId": "Tech_Division",
+     "valueLabel": "Tech"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Grab/postings/744000164478620",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  },
+  {
+   "id": "744000164470169",
+   "name": "Specialist, Key Account Management - Payment & Loyalty",
+   "uuid": "747e794e-1f5a-4904-8b78-af7b6254418e",
+   "jobAdId": "155aa6e7-2b85-4d0f-b1b1-e7c998789afd",
+   "defaultJobAd": true,
+   "refNumber": "REF6432K",
+   "company": {
+    "identifier": "Grab",
+    "name": "Grab"
+   },
+   "releasedDate": "2026-12-01T05:54:06.534Z",
+   "location": {
+    "city": "Petaling Jaya",
+    "country": "my",
+    "address": "First Avenue",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Petaling Jaya, , Malaysia"
+   },
+   "industry": {
+    "id": "it_and_services",
+    "label": "Information Technology And Services"
+   },
+   "department": {},
+   "function": {
+    "id": "sales",
+    "label": "Sales"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "associate",
+    "label": "Associate"
+   },
+   "customField": [
+    {
+     "fieldId": "642b4ec24bb9036658bf66bd",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "Grab"
+    },
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "my",
+     "valueLabel": "Malaysia"
+    },
+    {
+     "fieldId": "6556edfbb1660e2542150180",
+     "fieldLabel": "Department Name",
+     "valueId": "Grab Financial Group (Dept)",
+     "valueLabel": "Grab Financial Group"
+    },
+    {
+     "fieldId": "6556eece4009a938a8c5d65b",
+     "fieldLabel": "Job Family",
+     "valueId": "Corporate Sales (Incentive)",
+     "valueLabel": "Corporate Sales (Incentive)"
+    },
+    {
+     "fieldId": "6556ee9a4009a938a8c5d65a",
+     "fieldLabel": "Division",
+     "valueId": "MY_Ctry_Ops_Division",
+     "valueLabel": "MY Ctry Ops"
+    },
+    {
+     "fieldId": "680ef063b7561e7a54bdc32c",
+     "fieldLabel": "Hot Job",
+     "valueId": "9d5361b1-a04e-4c2a-a245-d17692c92597",
+     "valueLabel": "No"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Grab/postings/744000164470169",
+   "creator": {
+    "name": "Liz Khoo"
+   },
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  },
+  {
+   "id": "744000164469740",
+   "name": "Business Development Specialist",
+   "uuid": "db0ab08f-9fa0-48f3-80f3-40e605d29c9b",
+   "jobAdId": "efabf7bb-24db-4498-9d7a-58c17bece9ed",
+   "defaultJobAd": true,
+   "refNumber": "REF6476Q",
+   "company": {
+    "identifier": "Grab",
+    "name": "Grab"
+   },
+   "releasedDate": "2026-12-01T05:53:13.826Z",
+   "location": {
+    "city": "Petaling Jaya",
+    "country": "my",
+    "address": "First Avenue",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Petaling Jaya, , Malaysia"
+   },
+   "industry": {
+    "id": "it_and_services",
+    "label": "Information Technology And Services"
+   },
+   "department": {},
+   "function": {
+    "id": "marketing",
+    "label": "Marketing"
+   },
+   "typeOfEmployment": {
+    "id": "contract",
+    "label": "Contract"
+   },
+   "experienceLevel": {
+    "id": "associate",
+    "label": "Associate"
+   },
+   "customField": [
+    {
+     "fieldId": "642b4ec24bb9036658bf66bd",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "Grab"
+    },
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "my",
+     "valueLabel": "Malaysia"
+    },
+    {
+     "fieldId": "6556edfbb1660e2542150180",
+     "fieldLabel": "Department Name",
+     "valueId": "Lending Services (Dept)",
+     "valueLabel": "Lending Services"
+    },
+    {
+     "fieldId": "6556eece4009a938a8c5d65b",
+     "fieldLabel": "Job Family",
+     "valueId": "Lending",
+     "valueLabel": "Lending"
+    },
+    {
+     "fieldId": "6556ee9a4009a938a8c5d65a",
+     "fieldLabel": "Division",
+     "valueId": "GFG_ex-Indonesia_Division",
+     "valueLabel": "GFG ex-Indonesia"
+    },
+    {
+     "fieldId": "680ef063b7561e7a54bdc32c",
+     "fieldLabel": "Hot Job",
+     "valueId": "9d5361b1-a04e-4c2a-a245-d17692c92597",
+     "valueLabel": "No"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Grab/postings/744000164469740",
+   "creator": {
+    "name": "Liz Khoo"
+   },
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  }
+ ]
+}

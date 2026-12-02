@@ -39,6 +39,11 @@ sources:
     names: { ninjavan: Ninja Van, crypto: Crypto.com, nium: Nium }
   ashby:                               # jobs.ashbyhq.com/<token>
     boards: [airwallex, notion]
+  smartrecruiters:                     # jobs.smartrecruiters.com/<Company> (most MY hiring)
+    boards: [Grab, DeliveryHero, Experian, BoschGroup, WesternDigital, Continental]
+    names: { DeliveryHero: foodpanda (Delivery Hero), BoschGroup: Bosch, WesternDigital: Western Digital }
+    countries: [my, sg]                # only these countries are listed
+    functions: [engineering, information_technology]  # full ads fetched for these only
   web_search: { enabled: false, max_queries: 6 }  # Claude web search; needs ANTHROPIC_API_KEY
   email_alerts: { enabled: false }     # jobs from LinkedIn/JobStreet alert emails (see email:)
   # Opt-in scrapers (LinkedIn/Indeed via python-jobspy). These sites' Terms of Service

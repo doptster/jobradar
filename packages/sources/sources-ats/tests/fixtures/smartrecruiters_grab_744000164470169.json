@@ -1,0 +1,110 @@
+{
+ "id": "744000164470169",
+ "name": "Specialist, Key Account Management - Payment & Loyalty",
+ "uuid": "747e794e-1f5a-4904-8b78-af7b6254418e",
+ "jobId": "6e0163eb-a20e-45ee-8189-330e66678538",
+ "jobAdId": "155aa6e7-2b85-4d0f-b1b1-e7c998789afd",
+ "defaultJobAd": true,
+ "refNumber": "REF6432K",
+ "company": {
+  "name": "Grab",
+  "identifier": "Grab"
+ },
+ "location": {
+  "city": "Petaling Jaya",
+  "country": "my",
+  "address": "First Avenue",
+  "remote": false,
+  "hybrid": false,
+  "fullLocation": "Petaling Jaya, , Malaysia"
+ },
+ "customField": [
+  {
+   "fieldId": "642b4ec24bb9036658bf66bd",
+   "fieldLabel": "Brands",
+   "valueId": "default",
+   "valueLabel": "Grab"
+  },
+  {
+   "fieldId": "6556edfbb1660e2542150180",
+   "fieldLabel": "Department Name",
+   "valueId": "Grab Financial Group (Dept)",
+   "valueLabel": "Grab Financial Group"
+  },
+  {
+   "fieldId": "COUNTRY",
+   "fieldLabel": "Country/Region",
+   "valueId": "my",
+   "valueLabel": "Malaysia"
+  },
+  {
+   "fieldId": "6556ee9a4009a938a8c5d65a",
+   "fieldLabel": "Division",
+   "valueId": "MY_Ctry_Ops_Division",
+   "valueLabel": "MY Ctry Ops"
+  },
+  {
+   "fieldId": "6556eece4009a938a8c5d65b",
+   "fieldLabel": "Job Family",
+   "valueId": "Corporate Sales (Incentive)",
+   "valueLabel": "Corporate Sales (Incentive)"
+  },
+  {
+   "fieldId": "680ef063b7561e7a54bdc32c",
+   "fieldLabel": "Hot Job",
+   "valueId": "9d5361b1-a04e-4c2a-a245-d17692c92597",
+   "valueLabel": "No"
+  }
+ ],
+ "releasedDate": "2026-12-01T05:54:06.534Z",
+ "creator": {
+  "name": "Liz Khoo",
+  "avatarUrl": "https://c.smartrecruiters.com/sr-employee-image-prod-aws-dc5/6567294cb5693530122217f3?r=s3-eu-central-1&_1741918161100"
+ },
+ "postingUrl": "https://jobs.smartrecruiters.com/Grab/744000164470169-specialist-key-account-management-payment-loyalty",
+ "applyUrl": "https://jobs.smartrecruiters.com/Grab/744000164470169-specialist-key-account-management-payment-loyalty?oga=true",
+ "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Grab/publication/747e794e-1f5a-4904-8b78-af7b6254418e?dcr_ci=Grab",
+ "jobAd": {
+  "sections": {
+   "companyDescription": {
+    "title": "Company Description",
+    "text": "<p><strong>About Grab and Our Workplace</strong></p><p>Grab is Southeast Asia's leading superapp. From getting your favourite meals delivered to helping you manage your finances and getting around town hassle-free, we've got your back with everything. In Grab, purpose gives us joy and habits build excellence, while harnessing the power of Technology and AI to deliver the mission of driving Southeast Asia forward by economically empowering everyone, with heart, hunger, honour, and humility.</p>"
+   },
+   "jobDescription": {
+    "title": "Job Description",
+    "text": "<p><strong>Get to Know the Team</strong></p><p>You'll be part of a fast-growing team driving the success of Grab's Payments and Loyalty business in Malaysia. We build merchant partnerships, unlock sustainable growth opportunities, and provide ecosystem solutions that create measurable value for both our partners and Grab.</p><p><strong>Get to Know the Role</strong></p><p>You will manage a portfolio of key merchant accounts, balancing strategic account planning with hands-on execution. Your goal is to maximize portfolio value by building merchant relationships, identifying commercial growth levers, and driving the use of GrabPay, PayLater, and Loyalty solutions.</p><p>You will work closely with internal cross-functional teams to turn data insights into actionable merchant campaigns.</p><p>This role reports to the <strong>Manager, Key Account Management and be based in Petaling Jaya Office.</strong></p><p>&#xa0;</p><p><strong>Contract Duration:</strong> This is a <strong>two(2)-year fixed-term contract position</strong>.</p><p>&#xa0;</p><p><strong>The Critical Tasks You Will Perform</strong></p><ul><li><strong>Strategic Account Planning:</strong> Develop Joint Business Plans (JBPs) for accounts\u2014identifying white-space opportunities, merchant pain points, and growth levers to hit quarterly TPV and revenue targets.</li><li><strong>Ecosystem Adoption and Upselling:</strong> Improve merchant adoption and cross-selling of Grab's ecosystem products\u2014including GrabPay, PayLater, and GrabRewards/Loyalty programs\u2014to increase merchant stickiness and customer repeat rates.</li><li><strong>Data-Driven Growth Plans:</strong> Analyze merchant performance metrics to uncover trends, design targeted promotional mechanics, and propose commercial plans that improve profitability.</li><li><strong>Quarterly &amp; Monthly Business Reviews (QBRs/MBRs):</strong> Lead structured business reviews with merchant decision-makers to track performance, pitch new strategic initiatives, and align on upcoming campaign roadmaps.</li><li><strong>End-to-End Campaign Execution:</strong> Partner with Marketing, Strategy, and Campaign Ops teams to launch co-funded campaigns, seasonal promos, and merchant engagement events on time and within budget.</li><li><strong>End-to-End Issue Resolution:</strong> Own merchant operational, settlement, and technical escalations\u2014troubleshooting root causes and driving cross-functional fixes to minimize disruption.</li><li><strong>Market &amp; Competitor Intelligence:</strong> Monitor FinTech, retail, and e-wallet competitor movements to anticipate market shifts and proactively pitch counter-strategies for your category.</li></ul>"
+   },
+   "qualifications": {
+    "title": "Qualifications",
+    "text": "<p><strong>What Essential Skills You Will Need</strong></p><ul><li><strong>Relevant Experience:</strong> 2 years in Key Account Management, Business Development, or Partnerships (FinTech, e-commerce, FMCG, or retail preferred).</li><li><strong>Strategic &amp; Commercial Experience:</strong> Ability to look beyond daily tasks\u2014you can analyze an account's performance, spot growth gaps, and structure win-win commercial proposals or campaign mechanics.</li><li><strong>Experience researching and generating leads and Excel Skills:</strong> Comfortable working with data (Excel pivot tables, VLOOKUP, cohort/trend tracking) to translate numbers into clear, relevant business recommendations.</li><li><strong>Communication and Negotiation:</strong> Confidence in pitching ideas, leading business reviews, and negotiating commercial terms or co-funding with merchant.</li><li><strong>Team Collaboration:</strong> Drive with others teams (Marketing, Product, Tech, and Ops) to solve merchant bottlenecks and deliver smooth integrations.</li></ul>"
+   },
+   "additionalInformation": {
+    "title": "Additional Information",
+    "text": "<p><strong>Life at Grab</strong></p><p>We care about your well-being at Grab, here are some of the global benefits we offer:</p><ul><li>We have your back with <strong>Term Life Insurance </strong>and comprehensive <strong>Medical Insurance.</strong></li><li>With <strong>GrabFlex, </strong>create a benefits package that suits your needs and aspirations.</li><li>Celebrate moments that matter in life with loved ones through <strong>Parental</strong> and <strong>Birthday leave</strong>, and give back to your communities through <strong>Love-all-Serve-all (LASA)</strong> volunteering leave</li><li>We have a confidential <strong>Grabber Assistance Programme</strong> to guide and uplift you and your loved ones through life's challenges.</li><li>Balancing personal commitments and life's demands are made easier with our FlexWork arrangements such as differentiated hours</li></ul><p><strong>What We Stand For At Grab</strong></p><p>We are committed to building an inclusive and equitable workplace that provides equal opportunity for Grabbers to grow and perform at their best. We consider all candidates fairly and equally regardless of nationality, ethnicity, race, religion, age, gender, family commitments, physical and mental impairments or disabilities, and other attributes that make them unique.</p>"
+   }
+  }
+ },
+ "active": true,
+ "visibility": "PUBLIC",
+ "industry": {
+  "id": "it_and_services",
+  "label": "Information Technology And Services"
+ },
+ "function": {
+  "id": "sales",
+  "label": "Sales"
+ },
+ "experienceLevel": {
+  "id": "associate",
+  "label": "Associate"
+ },
+ "typeOfEmployment": {
+  "id": "permanent",
+  "label": "Full-time"
+ },
+ "language": {
+  "code": "en",
+  "label": "English",
+  "labelNative": "English (US)"
+ }
+}

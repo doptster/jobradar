@@ -295,7 +295,7 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
               })}>Check &amp; add</button>
             {custom.status && <span className="text-sm text-fg-muted">{custom.status}</span>}
           </div>
-          <p className="text-xs text-fg-muted">The board name is the last part of the company&apos;s careers URL, e.g. boards.greenhouse.io/<b>stripe</b>.</p>
+          <p className="text-xs text-fg-muted">The board name is the last part of the company&apos;s careers URL, e.g. boards.greenhouse.io/<b>stripe</b> or jobs.smartrecruiters.com/<b>Grab</b>.</p>
         </Section>
       ),
     },

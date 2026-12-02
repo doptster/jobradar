@@ -40,6 +40,15 @@ KNOWN_BOARDS: dict[str, dict[str, str]] = {
     },
     "lever": {"ninjavan": "Ninja Van", "crypto": "Crypto.com", "nium": "Nium"},
     "ashby": {"airwallex": "Airwallex", "notion": "Notion"},
+    # Malaysian hiring is largely on SmartRecruiters (verified 2 Dec 2026: MY openings)
+    "smartrecruiters": {
+        "Grab": "Grab",
+        "DeliveryHero": "foodpanda (Delivery Hero)",
+        "Experian": "Experian",
+        "BoschGroup": "Bosch",
+        "WesternDigital": "Western Digital",
+        "Continental": "Continental",
+    },
 }
 
 
@@ -156,13 +165,18 @@ class BoardCheck(BaseModel):
 
 
 @router.get("/boards/verify", response_model=BoardCheck)
-def verify_board(ats: Literal["greenhouse", "lever", "ashby"], board: str) -> BoardCheck:
+def verify_board(
+    ats: Literal["greenhouse", "lever", "ashby", "smartrecruiters"], board: str
+) -> BoardCheck:
     """Check a company board token exists before adding it to the watchlist."""
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", board):
         return BoardCheck(ok=False, error="invalid board name")
     try:
         src = registry.create("sources", ats, boards=[board])
-        n = sum(1 for _ in src.fetch_board(board))
+        if ats == "smartrecruiters":  # count listings only: full ads cost a request each
+            n = sum(1 for c in src.countries for _ in src._list(board, c))
+        else:
+            n = sum(1 for _ in src.fetch_board(board))
     except Exception as e:  # network or 404
         return BoardCheck(ok=False, error=f"not found on {ats} ({type(e).__name__})")
     return BoardCheck(ok=True, jobs=n)

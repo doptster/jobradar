@@ -157,3 +157,17 @@ def test_top_picks_strict_rules() -> None:
     assert top_picks(rows, sgd, tracked=set()) == []
     assert "30% interview chance" in picks[0].why
     assert top_picks(rows[1:5], prefs, tracked=set()) == []  # never relaxes the bar
+
+
+def test_coverage_counts_unique_sources_and_alert_misses() -> None:
+    from jobradar_analytics import coverage
+
+    a = job(1, 1).model_copy(update={"sources": ["greenhouse:x:1", "mycareersfuture:9"]})
+    b = job(2, 1).model_copy(update={"sources": ["email_alerts:li:2"]})
+    c = job(3, 1).model_copy(update={"sources": ["email_alerts:li:3", "greenhouse:x:3"]})
+    d = job(4, 1).model_copy(update={"sources": ["greenhouse:x:4"], "active": False})
+    cov = coverage([a, b, c, d])
+    rows = {r.source: r for r in cov.sources}
+    assert cov.total == 3 and cov.multi_source == 2
+    assert rows["greenhouse"].jobs == 2 and rows["greenhouse"].only_here == 0
+    assert rows["email_alerts"].only_here == 1 and cov.alerts_missed_by_crawl == 0.5

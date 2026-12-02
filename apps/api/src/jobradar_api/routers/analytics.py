@@ -1,7 +1,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from jobradar_analytics import MarketReport, PersonalReport, market_report, personal_report
+from jobradar_analytics import (
+    Coverage,
+    MarketReport,
+    PersonalReport,
+    coverage,
+    market_report,
+    personal_report,
+)
 from jobradar_core import registry
 from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
 from pydantic import BaseModel
@@ -14,6 +21,32 @@ router = APIRouter(prefix="/analytics", tags=["analytics"])
 @router.get("/market", response_model=MarketReport)
 def market(s: SessionDep) -> MarketReport:
     return market_report(JobRepo(s).all())
+
+
+class CoverageOut(Coverage):
+    enabled: list[str]  # sources switched on in your config
+    suggestions: list[str]  # what to switch on to see more of the market
+
+
+@router.get("/coverage", response_model=CoverageOut)
+def coverage_route(s: SessionDep, cfg: ConfigDep) -> CoverageOut:
+    """Where your jobs come from, and what each source alone would have missed."""
+    cov = coverage(JobRepo(s).all())
+    on = sorted(cfg.enabled_sources())
+    tips: list[str] = []
+    if "email_alerts" not in on:
+        tips.append(
+            "Turn on job-alert email import (Settings → Email) to bring in LinkedIn and "
+            "JobStreet alerts; it's the main way to cover what those sites show."
+        )
+    if "web_search" not in on:
+        tips.append("Add a Claude API key and turn on web search to find career-page postings.")
+    if cov.by_country.get("MY", 0) < cov.by_country.get("SG", 0) / 3:
+        tips.append(
+            "Malaysia is thin: add Malaysian company boards in Settings → Companies "
+            "(most Malaysian hiring is on SmartRecruiters, e.g. jobs.smartrecruiters.com/Grab)."
+        )
+    return CoverageOut(**cov.model_dump(), enabled=on, suggestions=tips)
 
 
 @router.get("/personal", response_model=PersonalReport)
