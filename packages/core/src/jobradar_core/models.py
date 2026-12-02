@@ -135,10 +135,22 @@ def _norm(s: str) -> str:
     return _norm_re.sub(" ", s.lower()).strip()
 
 
+#: Legal-entity names that differ from the brand (after suffixes are stripped). Government
+#: boards (MyCareersFuture) list the entity; company boards list the brand. A wrong entry
+#: can only merge jobs whose titles are near-identical (see jobradar_dedupe).
+COMPANY_ALIASES: dict[str, str] = {
+    "grabtaxi": "grab",
+    "okbl": "okx",
+    "foodpanda delivery hero": "foodpanda",
+    "delivery hero": "foodpanda",
+}
+
+
 def company_key(name: str) -> str:
-    """'XENDIT PTE. LTD.' and 'Xendit' -> 'xendit'. Used for dedupe across sources."""
-    key = " ".join(_legal_re.sub(" ", _norm(name)).split())
-    return key or _norm(name)
+    """'XENDIT PTE. LTD.' and 'Xendit' -> 'xendit'; 'Grabtaxi Holdings' -> 'grab'.
+    Used for dedupe across sources."""
+    key = " ".join(_legal_re.sub(" ", _norm(name)).split()) or _norm(name)
+    return COMPANY_ALIASES.get(key, key)
 
 
 class Job(BaseModel):

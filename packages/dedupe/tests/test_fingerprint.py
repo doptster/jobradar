@@ -42,3 +42,28 @@ def test_existing_sources_are_kept() -> None:
     prev = j("Lead Engineer", src="old:1")
     out = D.dedupe([j("Lead Engineer", src="new:2")], {prev.fingerprint: prev})
     assert out[0].sources == ["new:2", "old:1"]
+
+
+def test_legal_entity_alias_merges_board_and_government_listing() -> None:
+    out = D.dedupe(
+        [
+            j(
+                "Lead Software Engineer, Backend",
+                company="Grab",
+                src="smartrecruiters:1",
+                city="Singapore",
+            ),
+            j(
+                "Lead Software Engineer (Backend)",
+                company="Grabtaxi Holdings Pte. Ltd.",
+                src="mycareersfuture:9",
+            ),
+        ],
+        {},
+    )
+    assert len(out) == 1 and out[0].sources == ["smartrecruiters:1", "mycareersfuture:9"]
+    # an alias never merges different roles at the same company
+    two = D.dedupe(
+        [j("Data Engineer", company="Grab"), j("Product Designer", company="Grabtaxi")], {}
+    )
+    assert len(two) == 2
