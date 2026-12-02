@@ -1,3 +1,28 @@
+# Run #6: 2 Dec 2026 (work-visa limits for Singapore jobs)
+
+Your request: filter out SG jobs that don't sponsor a visa or that say Singaporean / PR only.
+
+- JobRadar now reads three kinds of limit from Singapore job descriptions and quotes the sentence:
+  - **Citizens / PR only** (2 jobs in the snapshot): e.g. "this position is open to Singapore
+    Citizens only", "Singaporeans only", "SC/PR only".
+  - **No visa sponsorship** (1): e.g. "This role does not offer visa sponsorship".
+  - **Prefers local candidates** (36, mostly OKX, TikTok and ByteDance): "will be prioritising
+    applicants who have a current right to work in Singapore, and do not require sponsorship".
+    This is softer than a flat no, so it's its own setting.
+- **Tuning → Work visa:** tick "I'd need a work visa for Singapore jobs", then choose Ignore, Score
+  lower or Hide for each limit. Defaults: hide citizens/PR-only and no-sponsorship, score
+  prefers-local 15 points lower. With the box unticked nothing changes, but job pages still show
+  the label.
+- A badge shows on the job list ("Citizens / PR only"), and the job page quotes the exact
+  sentence. Hidden jobs say why and link back to Tuning.
+- Not counted as a limit: "Singapore citizens, PRs **or otherwise authorised to work**", and
+  mentions of the company Visa.
+- `config.example.yaml` gains a `tuning:` block (`needs_visa_for: [SG]` plus the three choices).
+  Malaysia isn't covered yet. The rules are in `rules.yaml` → `work_auth`, so adding "Malaysians
+  only" is a data change.
+
+---
+
 # Run #5: 2 Dec 2026 (Tuning tab)
 
 Your feedback: "Senior / Lead Software Development Engineer in Test" ranked high, but you don't do
