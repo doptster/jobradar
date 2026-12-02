@@ -1,3 +1,51 @@
+# Run #7: 2 Dec 2026 (pay currency, Apply now in the list, interview prep, reviews)
+
+1. **Minimum pay in any currency:**
+   - Set it on **Tuning → Your minimum pay** (amount + MYR/SGD/USD; Settings edits the same
+     field). It drives the salary part of every fit score and Apply now.
+   - The Jobs page min-salary filter has its own currency picker, for a quick per-view filter.
+   - Apply now only includes jobs whose pay (listed, or estimated if you use estimates) clears your
+     minimum. A toggle lets unknown-pay jobs in.
+2. **Apply now** is now up to **3 highlighted rows at the top of the list**, and it follows the
+   current filters. The default fit bar went from 80 to **75**: since the role-match blend
+   (Run #4), scores rarely pass about 85, and on the snapshot nothing cleared 80 except two Bybit
+   roles with no listed pay. When nothing qualifies, the page says so and links to Tuning.
+3. **Sources vs LinkedIn / Indeed / Glassdoor:** see "Coverage" below.
+4. **"How to prepare for this interview"** on every job page. It's built from rules
+   (`packages/prep/src/jobradar_prep/focus.yaml`); no LLM is needed. It covers:
+   - the interview loop at that level, and how to split your prep time
+   - the job's themes, each quoting the JD sentence it came from (e.g. "Growth and
+     experimentation": design an experiment platform, metrics, an experiment story)
+   - **stories to have ready** for what the job asks that your resume doesn't show
+   - skills to brush up on, and practice links from the curated bank
+5. **"What employees say"** on every job page:
+   - links to Glassdoor, Indeed, JobStreet, Blind and Reddit for that company
+   - with a Claude key, a **Summarise reviews** button: Claude searches, then summarises (rating
+     as shown, good / not so good, what engineers say) with sources. A claim with no link from
+     the actual search is dropped. JobRadar doesn't scrape review sites.
+
+### Coverage: how our sources compare (283-job snapshot)
+- **Singapore (good):**
+  - MyCareersFuture: 157 jobs. Most employers hiring on an EP must advertise there, so it covers
+    most of the SG market LinkedIn shows, often with salaries.
+  - Company boards (Greenhouse/Ashby): 101 jobs, straight from the source, fresher than
+    reposts.
+  - 110 companies in all.
+- **Malaysia (weak):** 24 jobs, all from one company (Bybit). JobStreet and Hiredly block automated
+  access, and LinkedIn, Indeed and Glassdoor are off by default because of their terms.
+- **To not miss jobs:**
+  1. Turn on **job-alert email import** (LinkedIn + JobStreet alerts; needs a Gmail app password).
+     It's the main way to cover what those sites show.
+  2. Add a Claude key and turn on **web search** for career pages.
+  3. Add more company boards to the watchlist.
+  4. LinkedIn / Indeed scraping via JobSpy exists but is opt-in, at your own risk under their
+     terms.
+
+**Housekeeping:** branch `wip/run7` is merged into `main`. This session can't delete remote
+branches (the proxy refuses), so delete it on GitHub when convenient.
+
+---
+
 # Run #6: 2 Dec 2026 (work-visa limits for Singapore jobs)
 
 Your request: filter out SG jobs that don't sponsor a visa or that say Singaporean / PR only.
