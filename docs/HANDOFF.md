@@ -1,3 +1,58 @@
+# Run #8: 2 Dec 2026, unattended (Malaysia coverage, Coverage card, duplicates)
+
+You asked me to get the permissions I needed and keep going while you were away.
+
+- **Permission granted:** the environment can now reach `apply.workable.com` and
+  `api.smartrecruiters.com` (approved before you left).
+- **New source: SmartRecruiters** (public API, no login). Most Malaysian tech hiring I could
+  verify is on it. It lists only your countries (MY, SG) and fetches full ads only for
+  engineering / IT roles, so big employers' factory and sales jobs don't slow the crawl.
+- **Watchlist:** each of these was checked live for Malaysian openings on 2 Dec:
+  - Grab
+  - foodpanda (Delivery Hero)
+  - Experian
+  - Bosch
+  - Western Digital
+  - Continental
+
+  Settings → Companies can verify any SmartRecruiters company, e.g.
+  jobs.smartrecruiters.com/**Grab**.
+- **Result on a live crawl:** Malaysia went from **24 jobs at 1 company (Bybit) to 55 at 4**
+  (Grab 26, Bybit 24, Experian 4, Bosch 1). These include Grab's Lead Software Engineer,
+  Backend / Fullstack / Customer Data Platform and Lead Data Engineer roles in Petaling Jaya.
+  320 active jobs in total.
+- **Coverage card** (Analytics). For each source it shows:
+  - jobs found
+  - **only here**: jobs no other source found, i.e. what you'd miss without it
+  - the MY / SG split and number of companies
+
+  With alert emails on, it also shows what share of LinkedIn / JobStreet alert jobs the crawl
+  missed. It lists what to switch on next.
+- **Duplicates fixed:** MyCareersFuture lists employers by legal entity ("Grabtaxi Holdings Pte.
+  Ltd.", "Okbl Pte. Ltd.") while company boards use the brand, so the same Grab and OKX roles
+  appeared twice. Dedupe now maps those names to the brand; jobs found on both sides went from
+  2 to 6. Merged jobs show the brand name. The aliases are in
+  `packages/core/src/jobradar_core/models.py` → `COMPANY_ALIASES`.
+
+**Not done:**
+- **Workable:** Workable temporarily blocks clients that ask for boards that don't exist, and my
+  very first test was one. I couldn't verify any Malaysian board on it, so there's no Workable
+  source yet. The host is allowed, so it can be added once a real board name is known.
+- **Hosts I can't use:** other job-board systems Malaysian firms use (Workday, Teamtailor,
+  Recruitee) need per-company hosts, so I didn't add them.
+- **One cosmetic leftover:** one merged Agoda job still shows "Agoda Company Pte. Ltd.".
+
+**Still needs you:**
+- **The biggest remaining gap** is LinkedIn and JobStreet. Turning on **job-alert email import**
+  (a Gmail app password in `.env`, see README) covers them without scraping, and the Coverage
+  card will then show how much the crawl misses.
+- **An Anthropic API key** for review summaries, web search and tailoring. This cloud session
+  can't store one for that host; put it in `.env` when you self-host.
+- **Delete** the merged `wip/run7` branch on GitHub; this session isn't allowed to delete
+  branches.
+
+---
+
 # Run #7: 2 Dec 2026 (pay currency, Apply now in the list, interview prep, reviews)
 
 1. **Minimum pay in any currency:**
