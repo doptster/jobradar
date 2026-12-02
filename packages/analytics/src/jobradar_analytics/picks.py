@@ -56,4 +56,5 @@ def top_picks(
         rank = fit.score + (fit.chance or 0) * 20 - age * 0.3
         out.append((rank, Pick(fingerprint=job.fingerprint, why=" · ".join(bits))))
     out.sort(key=lambda x: -x[0])
-    return [p for _, p in out[: min(rules.limit, 3)]]  # never more than 3: a short list gets acted on
+    # never more than 3: a short list gets acted on
+    return [p for _, p in out[: min(rules.limit, 3)]]

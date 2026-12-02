@@ -116,7 +116,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
       {error && <p className="mt-4 text-sm text-red-500">API unreachable: {error}</p>}
       <p className="mt-4 text-sm text-fg-muted">
-        {page.total} jobs{picks.length > 0 && <> · <span className="text-good">{picks.length} to apply to now</span> at the top (fit ≥ your bar, pay ≥ your minimum; <Link className="text-accent" href="/tuning">change</Link>)</>}
+        {page.total} jobs
+        {offset === 0 && !error && (picks.length > 0
+          ? <> · <span className="text-good">{picks.length} to apply to now</span> at the top (fit ≥ your bar, pay ≥ your minimum; <Link className="text-accent" href="/tuning">change</Link>)</>
+          : <> · nothing clears your Apply-now bar right now (fit, recency, pay ≥ your minimum; <Link className="text-accent" href="/tuning">adjust in Tuning</Link>)</>)}
         {page.hidden > 0 && (sp.show_hidden === "true"
           ? <> · including {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: null, offset: null })}`}>hide them</Link></>
           : <> · {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: "true", offset: null })}`}>show</Link></>)}

@@ -6,8 +6,10 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { trackJob } from "@/lib/actions";
-import { api, maybe, since, type DeepCompare, type Job, type LLMStatus } from "@/lib/api";
+import { api, maybe, since, type CompanyReviews, type DeepCompare, type Job, type LLMStatus, type PrepBrief } from "@/lib/api";
 import { RoleMatchPanel } from "@/components/RoleMatchPanel";
+import { PrepBriefPanel } from "@/components/PrepBriefPanel";
+import { ReviewsPanel } from "@/components/ReviewsPanel";
 
 type ChanceInfo = { probability: number; model: string; trained_on: number };
 
@@ -25,6 +27,10 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
     maybe<ChanceInfo>(`/analytics/response/${fp}`).catch(() => null),
     maybe<DeepCompare>(`/jobs/${fp}/deep-compare`).catch(() => null),
     maybe<LLMStatus>("/llm/status").catch(() => null),
+  ]);
+  const [brief, reviews] = await Promise.all([
+    maybe<PrepBrief>(`/prep/brief/${fp}`).catch(() => null),
+    maybe<CompanyReviews>(`/prep/reviews?company=${encodeURIComponent(job.company)}`).catch(() => null),
   ]);
   return (
     <article className="max-w-3xl">
@@ -103,6 +109,9 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
           {job.skills.map((s) => <span key={s} className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs">{s}</span>)}
         </div>
       )}
+
+      {brief && <PrepBriefPanel brief={brief} tracked={!!job.application_status} />}
+      {reviews && <ReviewsPanel data={reviews} fp={job.fingerprint} country={job.country} />}
 
       <section className="mt-6">
         <h2 className="font-medium">Description</h2>

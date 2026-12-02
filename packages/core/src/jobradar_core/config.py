@@ -42,7 +42,7 @@ class SalaryPref(BaseModel):
 class TopPicksPrefs(BaseModel):
     """Rules for the "apply now" strip. Strict on purpose: an empty strip beats a weak pick."""
 
-    min_fit: float = 80
+    min_fit: float = 75  # the blended fit (rule + role match) rarely exceeds ~85
     max_age_days: int = 21
     limit: int = 3
     # only jobs whose pay (listed, or estimated if you use estimates) clears your minimum;

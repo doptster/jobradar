@@ -135,7 +135,7 @@ def test_top_picks_strict_rules() -> None:
             j(1, salary=SalaryRange(currency="MYR", min=20000, max=26000)),
             FitScore(score=92, impl="x", chance=0.3),
         ),  # pick
-        (j(2), FitScore(score=79, impl="x")),  # fit too low
+        (j(2), FitScore(score=74, impl="x")),  # fit too low (default bar 75)
         (j(3, level=Level.JUNIOR), FitScore(score=95, impl="x")),  # wrong level
         (j(4, age=40), FitScore(score=95, impl="x")),  # stale
         (
