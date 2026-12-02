@@ -1,3 +1,40 @@
+# Run #5: 2 Dec 2026 (Tuning tab)
+
+Your feedback: "Senior / Lead Software Development Engineer in Test" ranked high, but you don't do
+test work, and you asked for a way to tune the finder and the fit. The cause: JobRadar didn't know
+a job's **specialty**. It saw "Lead … Engineer", a matching level, Python and CI/CD, and counted
+it as a good match.
+
+- **Specialties:** every job is now tagged Backend, Frontend, Full-stack, Mobile, QA / test,
+  DevOps / SRE / platform, Data engineering, ML / AI, Security, Embedded / firmware or Hardware /
+  non-software. The tag comes from the title first, then the job description. Jobs that don't say
+  clearly (about 1 in 5) are scored as usual.
+- **New Tuning page** (`/tuning`, also in the preview):
+  - **Want / OK / Hide** per specialty. Defaults come from your resume: your specialty and its
+    neighbours are Want (for a backend resume: Backend, Full-stack, DevOps/SRE, Data engineering),
+    and everything else is OK. "OK" jobs lose 15 points (adjustable). Hidden jobs leave the list
+    and Apply now, but aren't deleted: the Jobs page shows "7 hidden by your tuning · show".
+  - **Keywords:** hide jobs whose title contains a word (e.g. "test", "sales"), and boost jobs that
+    mention one (e.g. "payments", +5 points).
+  - **Finder:** related titles on or off, one by one; how recent postings must be; the Apply-now
+    thresholds.
+  - **Live preview:** your top 20 re-ranked before you save, with before → after scores and ↑/↓
+    moves, plus counts of hidden, scored-lower and boosted jobs.
+- **On the snapshot:** setting QA / test and Hardware to Hide removes exactly 7 jobs: the SDET
+  role, 2 test-development roles, a QA engineer, mechatronics, and 2 chip validation roles.
+- **Settings → Advanced** now has the "years of experience" weight, which was missing, and uses
+  the real default weights.
+
+Code: specialty rules in `packages/career-match/src/jobradar_career_match/rules.yaml` →
+`specialties`, `specialty_rules`; detection in `specialty.py`; the `_Tuning` step in
+`orchestrator/pipeline.py`; `apps/api/src/jobradar_api/routers/tuning.py`;
+`apps/web/src/components/TuningEditor.tsx`.
+
+**Worth your review:** the specialty patterns. In particular, check that the jobs under "Security"
+and "ML / AI" are the ones you'd expect: a job can mention AI without being an ML role.
+
+---
+
 # Run #4: 1 Dec 2026 (fit compares your resume with the job description)
 
 Your question: "can the fit score also compare my resume vs the job description and nature?" Yes.
