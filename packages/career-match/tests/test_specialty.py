@@ -40,3 +40,24 @@ def test_adjacent_specialties_default_to_want_and_hardware_is_its_own() -> None:
     assert job_specialty("Lead Mechatronics Design Engineer", "").primary == "hardware"
     chip_co = "We design semiconductor wafers.\nOur ASIC teams ship DRAM.\nFPGA and RTL work.\nPCB schematics."
     assert job_specialty("Senior Software Engineer", chip_co).primary != "hardware"
+
+
+def test_work_auth_flags() -> None:
+    from jobradar_career_match.work_auth import work_auth
+
+    assert (
+        work_auth("This position is open to Singapore Citizens only.", "SG").flag
+        == "citizen_pr_only"
+    )  # type: ignore[union-attr]
+    assert work_auth("Requirements:\nSingaporeans only", "SG").flag == "citizen_pr_only"  # type: ignore[union-attr]
+    assert work_auth("Open to SC/PR only.", "SG").flag == "citizen_pr_only"  # type: ignore[union-attr]
+    no = work_auth("This role does not offer visa sponsorship or relocation assistance.", "SG")
+    assert no and no.flag == "no_sponsorship"
+    # prioritising + "do not require sponsorship", wrapped across lines: soft, not a "no"
+    okx = "We will be prioritising applicants who have a current right to work in Singapore, and do\nnot require our sponsorship of a visa."
+    assert work_auth(okx, "SG").flag == "prefers_local"  # type: ignore[union-attr]
+    # citizens, PR or anyone authorised: not a citizens-only limit
+    anyone = "Applicants must be Singapore citizens, Permanent Residents, or otherwise authorized to work."
+    assert work_auth(anyone, "SG") is None
+    assert work_auth("Visa is a world leader in payments.", "SG") is None
+    assert work_auth("Singaporeans only", "MY") is None  # rules only cover SG

@@ -4,6 +4,7 @@ import { FitBadge } from "@/components/FitBadge";
 import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
+import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { crawlNow, trackJob } from "@/lib/actions";
 import { api, since, type JobPage, type PrefsOut, type Stats, type TopPick } from "@/lib/api";
 
@@ -139,7 +140,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               <div className="text-sm text-fg-muted">
                 {j.company} · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
-              <div className="mt-1 flex flex-wrap gap-x-3 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span></div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} /></div>
               {j.fit && j.fit.reasons.length > 0 && (
                 <p className="mt-1 truncate text-xs text-fg-muted">{j.fit.reasons.slice(0, 2).join(" · ")}</p>
               )}

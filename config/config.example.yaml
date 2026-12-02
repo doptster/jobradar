@@ -67,6 +67,14 @@ email:                                 # read-only IMAP; also editable in Settin
   username: ""                         # you@gmail.com
   password_env: JOBRADAR_IMAP_PASSWORD # app password, set in .env (never in this file)
 
+tuning:                                # also editable on the Tuning page
+  ok_penalty: 15                       # points off jobs marked "OK" (specialty or visa)
+  needs_visa_for: [SG]                 # countries where you'd need a work visa
+  work_auth:                           # what to do with jobs that limit who can apply there
+    citizen_pr_only: hide              # "Singapore Citizens / PR only"
+    no_sponsorship: hide               # "this role does not offer visa sponsorship"
+    prefers_local: ok                  # "prioritising applicants with a right to work in SG"
+
 schedule:
   crawl_cron: "0 2 * * 1"
   timezone: Asia/Kuala_Lumpur

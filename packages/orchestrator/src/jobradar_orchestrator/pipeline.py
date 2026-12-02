@@ -108,6 +108,7 @@ class _Tuning:
         self.t = cfg.tuning
         self.choice = specialty_choices(cfg, self.mine)
         self.hide_kw = [k.strip().lower() for k in cfg.search.exclude_keywords if k.strip()]
+        self.visa_for = {c.value for c in self.t.needs_visa_for}
         self.boost = [
             (k.strip(), re.compile(rf"\b{re.escape(k.strip())}\b", re.I))
             for k in self.t.boost_keywords
@@ -116,8 +117,10 @@ class _Tuning:
 
     def apply(self, fs: FitScore, job: Job) -> FitScore:
         from jobradar_career_match.specialty import job_specialty
+        from jobradar_career_match.work_auth import work_auth
 
         sp = job_specialty(job.title, job.description).primary
+        wa = work_auth(job.description, job.country.value)
         choice = self.choice.get(sp) if sp else None
         label = self.labels.get(sp or "", "")
         score, reasons, comp = fs.score, list(fs.reasons), dict(fs.components)
@@ -126,6 +129,16 @@ class _Tuning:
         hidden = f'Title has "{kw}" (hidden in Tuning)' if kw else None
         if choice == "hide":
             hidden = hidden or f"{label} (hidden in Tuning)"
+        visa = (
+            self.t.work_auth.get(wa.flag, "ignore")
+            if wa and job.country.value in self.visa_for
+            else "ignore"
+        )
+        if wa and visa == "hide":
+            hidden = hidden or f"{job.country.value}: {wa.label} (hidden in Tuning)"
+        elif wa and visa == "ok" and self.t.ok_penalty:
+            score -= self.t.ok_penalty
+            reasons.insert(0, f"{job.country.value}: {wa.label} (-{self.t.ok_penalty:g})")
         if choice == "ok":
             comp["specialty"] = 0.5
             if self.t.ok_penalty:
@@ -146,6 +159,7 @@ class _Tuning:
                 "reasons": reasons,
                 "specialty": sp,
                 "hidden": hidden,
+                "work_auth": wa.model_dump() if wa else None,
             }
         )
 

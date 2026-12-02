@@ -26,6 +26,14 @@ class SpecialtyOut(BaseModel):
     evidence: str | None = None  # the resume line that showed it
 
 
+class WorkAuthOut(BaseModel):
+    flag: str
+    label: str
+    choice: Literal["ignore", "ok", "hide"]
+    jobs: int  # active jobs whose description says so
+    example: str | None = None  # one JD sentence that says so
+
+
 class TitleToggle(BaseModel):
     title: str
     skipped: bool
@@ -39,6 +47,9 @@ class TuningOut(BaseModel):
     expand_titles: bool
     titles: list[TitleToggle]  # what the finder searches for
     hidden: int
+    work_auth: list[WorkAuthOut]
+    needs_visa_for: list[str]
+    work_auth_countries: list[str]  # where the rules can read these limits
 
 
 def _resume_text(s: SessionDep) -> str:
@@ -66,6 +77,20 @@ def get_tuning(s: SessionDep, cfg: ConfigDep) -> TuningOut:
     )
     defaults = specialty_choices(cfg.model_copy(update={"tuning": TuningPrefs()}), mine)
     choices = specialty_choices(cfg, mine)
+    from jobradar_career_match import load_rules
+    from jobradar_career_match.work_auth import work_auth_labels
+
+    wa_rows = s.scalars(
+        select(FitScoreRow.work_auth)
+        .join(JobRow, JobRow.fingerprint == FitScoreRow.job_fingerprint)
+        .where(FitScoreRow.impl == impl, JobRow.active, FitScoreRow.work_auth.is_not(None))
+    ).all()
+    wa_count: dict[str, int] = {}
+    wa_example: dict[str, str] = {}
+    for w in wa_rows:
+        if w:
+            wa_count[w["flag"]] = wa_count.get(w["flag"], 0) + 1
+            wa_example.setdefault(w["flag"], w["quote"])
     pipe = CrawlPipeline(
         cfg.model_copy(update={"search": cfg.search.model_copy(update={"skip_titles": []})}), s
     )
@@ -89,6 +114,18 @@ def get_tuning(s: SessionDep, cfg: ConfigDep) -> TuningOut:
         expand_titles=cfg.search.expand_titles,
         titles=[TitleToggle(title=t, skipped=t.lower() in skip) for t in pipe.titles()],
         hidden=FitScoreRepo(s).hidden_count(impl) if impl else 0,
+        work_auth=[
+            WorkAuthOut(
+                flag=k,
+                label=label,
+                choice=cfg.tuning.work_auth.get(k, "ignore"),
+                jobs=wa_count.get(k, 0),
+                example=wa_example.get(k),
+            )
+            for k, label in work_auth_labels().items()
+        ],
+        needs_visa_for=[c.value for c in cfg.tuning.needs_visa_for],
+        work_auth_countries=list(load_rules()["work_auth"]["countries"]),
     )
 
 
@@ -154,7 +191,9 @@ def preview(body: PreviewIn, s: SessionDep, cfg: ConfigDep) -> PreviewOut:
             after=f.score,
             before_rank=before_rank.get(j.fingerprint),
             rank=i + 1,
-            why=next((r for r in f.reasons if r.startswith(_TUNING_PREFIXES[:2])), None),
+            why=next(
+                (r for r in f.reasons if r.startswith(_TUNING_PREFIXES[:2]) or _visa(r)), None
+            ),
         )
         for i, (j, f) in enumerate(shown[:20])
     ]
@@ -166,7 +205,8 @@ def preview(body: PreviewIn, s: SessionDep, cfg: ConfigDep) -> PreviewOut:
         lowered=sum(
             1
             for _, f in scored
-            if any(r.startswith(_TUNING_PREFIXES[0]) for r in f.reasons) and not f.hidden
+            if not f.hidden
+            and any(r.startswith(_TUNING_PREFIXES[0]) or _visa(r) for r in f.reasons)
         ),
         boosted=sum(
             1
@@ -175,3 +215,10 @@ def preview(body: PreviewIn, s: SessionDep, cfg: ConfigDep) -> PreviewOut:
         ),
         total=len(scored),
     )
+
+
+_VISA_REASON = (": Citizens / PR only", ": No visa sponsorship", ": Prefers local candidates")
+
+
+def _visa(reason: str) -> bool:
+    return any(v in reason for v in _VISA_REASON)

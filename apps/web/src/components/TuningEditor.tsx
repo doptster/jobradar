@@ -3,12 +3,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { previewTuning, saveTuning } from "@/lib/actions";
-import type { Choice, Prefs, TuningOut, TuningPreview } from "@/lib/api";
+import type { Choice, Prefs, TuningOut, TuningPreview, VisaChoice } from "@/lib/api";
 import { Tags, input } from "./PrefsEditor";
 
 const CHOICES: { v: Choice; label: string; hint: string }[] = [
   { v: "want", label: "Want", hint: "Score as usual" },
   { v: "ok", label: "OK", hint: "Keep, but score lower" },
+  { v: "hide", label: "Hide", hint: "Leave out of your list and Apply now" },
+];
+const VISA: { v: VisaChoice; label: string; hint: string }[] = [
+  { v: "ignore", label: "Ignore", hint: "Treat like any other job" },
+  { v: "ok", label: "Score lower", hint: "Keep, minus the OK points" },
   { v: "hide", label: "Hide", hint: "Leave out of your list and Apply now" },
 ];
 const card = "rounded-lg border border-border bg-surface p-4";
@@ -17,6 +22,8 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
   const [t, setT] = useState(initial.tuning);
   const [choice, setChoice] = useState<Record<string, Choice>>(Object.fromEntries(initial.specialties.map((s) => [s.key, s.choice])));
   const [hideKw, setHideKw] = useState(initial.exclude_keywords);
+  const [visaFor, setVisaFor] = useState(new Set(initial.needs_visa_for));
+  const [visa, setVisa] = useState<Record<string, VisaChoice>>(Object.fromEntries(initial.work_auth.map((w) => [w.flag, w.choice])));
   const [expand, setExpand] = useState(search.expand_titles);
   const [skip, setSkip] = useState(new Set(search.skip_titles.map((x) => x.toLowerCase())));
   const [days, setDays] = useState(search.posted_within_days);
@@ -27,7 +34,7 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
   const [saving, start] = useTransition();
   const seq = useRef(0);
 
-  const tuning = { ...t, specialties: choice };
+  const tuning = { ...t, specialties: choice, needs_visa_for: [...visaFor], work_auth: visa };
   const key = JSON.stringify([tuning, hideKw]);
   useEffect(() => {
     const n = ++seq.current;
@@ -75,10 +82,42 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
           </ul>
           <p className="mt-2 text-xs text-fg-muted">{initial.unclear_jobs} jobs don&apos;t say clearly; they&apos;re scored as usual.</p>
           <label className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-            <span>&ldquo;OK&rdquo; jobs score</span>
+            <span>&ldquo;OK&rdquo; and &ldquo;Score lower&rdquo; jobs lose</span>
             <input type="range" min={0} max={40} step={5} value={t.ok_penalty} onChange={(e) => setT({ ...t, ok_penalty: +e.target.value })} aria-label="OK penalty" />
             <span className="tabular-nums">−{t.ok_penalty} points</span>
           </label>
+        </section>
+
+        <section className={card}>
+          <h2 className="font-medium">Work visa</h2>
+          <p className="mt-1 text-sm text-fg-muted">Some job ads limit who can apply. JobRadar reads that from the description and quotes it on the job page.</p>
+          <div className="mt-3 flex flex-wrap gap-4 text-sm">
+            {initial.work_auth_countries.map((c) => (
+              <label key={c} className="flex items-center gap-2">
+                <input type="checkbox" checked={visaFor.has(c)} onChange={(e) => { const s = new Set(visaFor); if (e.target.checked) s.add(c); else s.delete(c); setVisaFor(s); }} />
+                I&apos;d need a work visa for {c === "SG" ? "Singapore" : c} jobs
+              </label>
+            ))}
+          </div>
+          <ul className={`mt-2 divide-y divide-border ${visaFor.size ? "" : "opacity-50"}`}>
+            {initial.work_auth.map((w) => (
+              <li key={w.flag} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <div className="min-w-0 flex-1 basis-48">
+                  <span className="font-medium">{w.label}</span>
+                  <span className="ml-2 text-xs text-fg-muted">{w.jobs} {w.jobs === 1 ? "job" : "jobs"}</span>
+                  {w.example && <p className="truncate text-xs text-fg-muted" title={w.example}>e.g. “{w.example}”</p>}
+                </div>
+                <div role="radiogroup" aria-label={w.label} className="flex overflow-hidden rounded-md border border-border text-sm">
+                  {VISA.map((c) => (
+                    <button key={c.v} type="button" role="radio" aria-checked={visa[w.flag] === c.v} title={c.hint} disabled={!visaFor.size}
+                      onClick={() => setVisa({ ...visa, [w.flag]: c.v })}
+                      className={`px-3 py-1 ${visa[w.flag] === c.v ? (c.v === "hide" ? "bg-red-500 text-white" : c.v === "ok" ? "bg-ok text-white" : "bg-accent text-white") : "hover:bg-surface-2"}`}>{c.label}</button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {!visaFor.size && <p className="mt-1 text-xs text-fg-muted">Tick a country above to act on these. The job pages still show the label.</p>}
         </section>
 
         <section className={card}>

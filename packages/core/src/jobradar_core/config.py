@@ -51,6 +51,11 @@ class SearchPrefs(BaseModel):
 
 
 SpecialtyChoice = Literal["want", "ok", "hide"]
+WorkAuthChoice = Literal["ignore", "ok", "hide"]
+
+
+def _default_work_auth() -> dict[str, WorkAuthChoice]:
+    return {"citizen_pr_only": "hide", "no_sponsorship": "hide", "prefers_local": "ok"}
 
 
 class TuningPrefs(BaseModel):
@@ -66,6 +71,11 @@ class TuningPrefs(BaseModel):
     ok_penalty: float = Field(default=15, ge=0, le=50)
     boost_keywords: list[str] = Field(default_factory=list)
     boost_points: float = Field(default=5, ge=0, le=30)
+    # Work visa: for jobs in these countries you'd need sponsorship, so jobs that say
+    # "citizens / PR only", "no visa sponsorship" or "prefers local candidates" are
+    # handled per `work_auth` (ignore / ok = score lower / hide).
+    needs_visa_for: list[Country] = Field(default_factory=list)
+    work_auth: dict[str, WorkAuthChoice] = Field(default_factory=_default_work_auth)
 
 
 class ProfilePrefs(BaseModel):

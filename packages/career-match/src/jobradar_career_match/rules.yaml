@@ -140,3 +140,23 @@ specialties:
 # A job without a title hit gets a specialty only when its top specialty has at least
 # `min_points` JD sentences and `min_share` of all specialty sentences.
 specialty_rules: {min_points: 3, min_share: 0.4, resume_share: 0.2, resume_min_points: 2}
+
+# Work authorisation: JD sentences that limit who can apply. Checked per sentence in this
+# order; the first flag that matches a sentence wins (a sentence matching `unless` is skipped
+# for that flag). A job's flag is the strictest one found. Only for jobs in `countries`.
+work_auth:
+  countries: [SG]
+  flags:
+    citizen_pr_only:
+      label: Citizens / PR only
+      pattern: '\b(open|restricted|limited|exclusive(ly)?)\s+(only\s+)?(to|for)\s+(singapore(an)?\s+)?(citizens?|singaporeans?|sc\s*/\s*prs?)\b|\b(singapore(an)?\s+citizens?|singaporeans?|sc\s*/\s*prs?|citizens?\s+(and|or|/|&)\s+(permanent\s+residents?|prs?))(\s*(and|or|/|&)\s*(singapore\s+)?(permanent\s+residents?|prs?))?\s*(only|are eligible|can apply)\b|\bonly\s+(singapore(an)?\s+citizens?|singaporeans?|sc\s*/\s*prs?)\b|\bmust\s+be\s+(an?\s+)?(singapore(an)?\s+citizens?|singaporeans?)\b|\blocals?\s+only\b'
+      unless: '\botherwise\s+authori[sz]ed\b|\b(valid|existing)\s+(work|employment)\s+pass\b|\bemployment\s+pass\s+holders?\b'
+    prefers_local:
+      label: Prefers local candidates
+      pattern: '\bprioriti[sz]\w*\s+(applicants|candidates)\b[^.]{0,120}\bright\s+to\s+work\b|\b(preference|priority)\s+(will\s+be\s+)?given\s+to\s+(singapore(an)?s?|locals?|local\s+candidates|singapore\s+citizens?|sc\s*/\s*prs?)\b|\blocal\s+candidates\s+(are\s+)?preferred\b'
+      unless: '$^'
+    no_sponsorship:
+      label: No visa sponsorship
+      pattern: '\b(not|unable\s+to|cannot|can''t|won''t|will\s+not|does\s+not|do\s+not|doesn''t|don''t|no)\b[^.]{0,40}\b(sponsor\w*|employment\s+pass(es)?|work\s+pass(es)?)\b|\bsponsorship\s+(is\s+)?(not|un)available\b|\bwithout\s+(employer\s+)?sponsorship\b'
+      unless: '$^'
+  strictness: [citizen_pr_only, no_sponsorship, prefers_local]

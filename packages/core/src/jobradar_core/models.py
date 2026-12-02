@@ -203,6 +203,8 @@ class FitScore(BaseModel):
     role: dict[str, Any] | None = None  # resume vs JD role match (career-match RoleMatch)
     specialty: str | None = None  # the job's specialty (backend, qa_test, …), None = unclear
     hidden: str | None = None  # why your tuning hides this job; None = shown
+    # who may apply, from the JD: {flag, label, quote} (career-match work_auth), None = no limit
+    work_auth: dict[str, str] | None = None
 
 
 class TitleFit(BaseModel):
