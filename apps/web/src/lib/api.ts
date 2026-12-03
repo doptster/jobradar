@@ -39,6 +39,9 @@ export type Job = {
   posted_at: string | null;
   first_seen: string;
   active: boolean;
+  closed_at?: string | null;
+  prev_salary?: SalaryRange | null;
+  salary_changed_at?: string | null;
   fit: Fit | null;
   application_id: string | null;
   application_status: Status | null;
@@ -101,6 +104,11 @@ export function salaryOf(job: Pick<Job, "salary" | "salary_estimate">) {
 export const chancePct = (f: Fit | null | undefined) => (f?.chance == null ? null : Math.round(f.chance * 100));
 
 export type TopPick = { job: Job; why: string };
+export type JobRef = { fingerprint: string; title: string; company: string };
+export type WhatsNew = {
+  since: string; new_matches: number; new_strong: number; new_picks: TopPick[];
+  closed: JobRef[]; salaries: (JobRef & { before: SalaryRange | null; after: SalaryRange | null })[];
+};
 
 export function since(iso: string | null): string {
   if (!iso) return "";

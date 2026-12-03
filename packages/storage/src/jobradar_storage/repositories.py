@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from jobradar_core.models import (
@@ -15,6 +15,7 @@ from jobradar_core.models import (
     Job,
     Level,
     LogEntry,
+    SalaryRange,
     StatusTransition,
     utcnow,
 )
@@ -48,12 +49,25 @@ class JobFilter:
     limit: int = 50
     offset: int = 0
     show_hidden: bool = False  # include jobs your tuning hides
+    seen_after: datetime | None = None  # only jobs first found after this
 
 
 @dataclass
 class ScoredJob:
     job: Job
     fit: FitScore | None
+
+
+def _pay_key(s: SalaryRange | None) -> tuple[str, int | None, int | None] | None:
+    """A listed salary as you'd read it (in the job's own currency), to spot real changes."""
+    if s is None:
+        return None
+    m = s.monthly()
+    if m.local_currency:
+        lo, hi, cur = m.local_min, m.local_max, m.local_currency
+    else:
+        lo, hi, cur = m.min, m.max, m.currency
+    return cur, None if lo is None else round(lo), None if hi is None else round(hi)
 
 
 def _job_to_row(job: Job, row: JobRow | None = None) -> JobRow:
@@ -87,8 +101,26 @@ class JobRepo:
         return {r.fingerprint: Job.model_validate(r.data) for r in rows}
 
     def upsert(self, job: Job) -> bool:
-        """Insert or update. Returns True if the job is new."""
+        """Insert or update. Returns True if the job is new. Remembers the previous listed
+        salary when it changes, and clears `closed_at` when a closed job reappears."""
         row = self.s.get(JobRow, job.fingerprint)
+        if row is not None:
+            old = Job.model_validate(row.data)
+            if _pay_key(old.salary) != _pay_key(job.salary):
+                job = job.model_copy(
+                    update={"prev_salary": old.salary, "salary_changed_at": utcnow()}
+                )
+            elif job.salary_changed_at is None:
+                job = job.model_copy(
+                    update={
+                        "prev_salary": old.prev_salary,
+                        "salary_changed_at": old.salary_changed_at,
+                    }
+                )
+            if job.active:
+                job = job.model_copy(update={"closed_at": None})
+            elif job.closed_at is None:
+                job = job.model_copy(update={"closed_at": old.closed_at})
         self.s.add(_job_to_row(job, row))
         return row is None
 
@@ -125,7 +157,7 @@ class JobRepo:
                 continue
             if row.fingerprint not in seen:
                 row.active = False
-                row.data = {**row.data, "active": False}
+                row.data = {**row.data, "active": False, "closed_at": utcnow().isoformat()}
                 n += 1
         return n
 
@@ -144,6 +176,8 @@ class JobRepo:
             stmt = stmt.where(FitScoreRow.hidden.is_(None))
         if f.active_only:
             stmt = stmt.where(JobRow.active.is_(True))
+        if f.seen_after is not None:
+            stmt = stmt.where(JobRow.first_seen > f.seen_after)
         if f.q:
             like = f"%{f.q.lower()}%"
             stmt = stmt.where(

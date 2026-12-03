@@ -176,6 +176,10 @@ class Job(BaseModel):
     first_seen: datetime = Field(default_factory=utcnow)
     last_seen: datetime = Field(default_factory=utcnow)
     active: bool = True
+    closed_at: datetime | None = None  # when a crawl stopped finding it
+    # the listed salary before its last change (None = it had none), and when it changed
+    prev_salary: SalaryRange | None = None
+    salary_changed_at: datetime | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property

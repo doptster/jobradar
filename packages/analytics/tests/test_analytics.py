@@ -213,3 +213,36 @@ def test_resume_gaps_counts_what_top_jobs_ask_for() -> None:
     assert ("skill", "go") not in rows and not any("years" in r.label for r in g.rows)
     hire_row = rows[("responsibility", "hiring and growing teams")]
     assert hire_row.resume_line and "squad" in hire_row.resume_line
+
+
+def test_whats_new_closed_and_salaries() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from jobradar_analytics import closed_saved, salary_changes
+    from jobradar_core.models import Application, ApplicationStatus, Job, SalaryRange
+
+    since = datetime(2026, 12, 1, tzinfo=UTC)
+    after, before = since + timedelta(days=1), since - timedelta(days=1)
+    closed = Job(title="A", company="Acme", url="u", active=False, closed_at=after)
+    old_closed = Job(title="B", company="Acme", url="u", active=False, closed_at=before)
+    open_ = Job(
+        title="C",
+        company="Beta",
+        url="u",
+        salary=SalaryRange(currency="SGD", min=15000, max=18000),
+        salary_changed_at=after,
+    )
+    jobs = {j.fingerprint: j for j in (closed, old_closed, open_)}
+    apps = [
+        Application(id="1", job_fingerprint=closed.fingerprint, status=ApplicationStatus.APPLIED),
+        Application(id="2", job_fingerprint=old_closed.fingerprint),
+        Application(id="3", job_fingerprint=open_.fingerprint),
+    ]
+    assert [r.title for r in closed_saved(apps, jobs, since)] == ["A"]
+    rejected = [apps[0].model_copy(update={"status": ApplicationStatus.REJECTED})]
+    assert closed_saved(rejected, jobs, since) == []
+    ch = salary_changes(list(jobs.values()), since)
+    assert [(c.title, c.before, c.after and c.after.min) for c in ch] == [("C", None, 15000)]
+    # naive timestamps (SQLite) count as UTC
+    naive = since.replace(tzinfo=None)
+    assert len(salary_changes(list(jobs.values()), naive)) == 1

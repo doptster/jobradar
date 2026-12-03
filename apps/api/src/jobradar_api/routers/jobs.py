@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from jobradar_analytics import JobRef, SalaryChange
 from jobradar_core.fx import convert
 from jobradar_core.models import Country, Level
 from jobradar_orchestrator.manual import (
@@ -35,6 +37,7 @@ class Filters(BaseModel):
     include_unknown: bool | None = None
     min_fit: float | None = None
     show_hidden: bool = False
+    new_since: datetime | None = None  # only jobs first found after this (your last visit)
 
     def to_filter(self, cfg: ConfigDep, **kw: Any) -> JobFilter:
         sp = cfg.search.salary
@@ -60,6 +63,7 @@ class Filters(BaseModel):
             min_fit=self.min_fit,
             fit_impl=fit_impl(cfg),
             show_hidden=self.show_hidden,
+            seen_after=self.new_since,
             **kw,
         )
 
@@ -75,6 +79,7 @@ def _filters(
     include_unknown: bool | None = None,
     min_fit: float | None = None,
     show_hidden: bool = False,
+    new_since: datetime | None = None,
 ) -> Filters:
     return Filters(
         q=q,
@@ -87,6 +92,7 @@ def _filters(
         include_unknown=include_unknown,
         min_fit=min_fit,
         show_hidden=show_hidden,
+        new_since=new_since,
     )
 
 
@@ -147,6 +153,46 @@ def top_picks_route(s: SessionDep, cfg: ConfigDep, f: FiltersDep) -> list[TopPic
         )
         for p in picks
     ]
+
+
+class WhatsNew(BaseModel):
+    since: datetime
+    new_matches: int  # jobs first found since then (not hidden by your tuning)
+    new_strong: int  # …of those, at or above your Apply-now fit bar
+    new_picks: list[TopPick]  # Apply-now picks that are new since then
+    closed: list[JobRef]  # jobs on your board whose posting closed
+    salaries: list[SalaryChange]  # listed salaries added or changed
+
+
+@router.get("/summary", response_model=WhatsNew)
+def whats_new(since: datetime, s: SessionDep, cfg: ConfigDep) -> WhatsNew:
+    """What changed since your last visit."""
+    from jobradar_analytics import closed_saved, salary_changes
+
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=UTC)
+    repo = JobRepo(s)
+    new = Filters(new_since=since)
+    _, n_new = repo.search_scored(new.to_filter(cfg, limit=1))
+    bar = cfg.search.top_picks.min_fit
+    _, n_strong = repo.search_scored(
+        new.model_copy(update={"min_fit": bar}).to_filter(cfg, limit=1)
+    )
+    picks = [
+        p
+        for p in top_picks_route(s, cfg, Filters())
+        if p.job.first_seen.replace(tzinfo=p.job.first_seen.tzinfo or UTC) > since
+    ]
+    apps = ApplicationRepo(s).list()
+    tracked = repo.get_many([a.job_fingerprint for a in apps])
+    return WhatsNew(
+        since=since,
+        new_matches=n_new,
+        new_strong=n_strong,
+        new_picks=picks,
+        closed=closed_saved(apps, tracked, since),
+        salaries=salary_changes(repo.all(), since),
+    )
 
 
 @router.get("/{fingerprint}", response_model=JobOut)

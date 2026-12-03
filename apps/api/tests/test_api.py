@@ -129,3 +129,18 @@ def test_contacts_log_and_reminders(client: TestClient) -> None:
     a = client.patch(f"/applications/{aid}/details", json={"clear_follow_up": True}).json()
     assert a["follow_up_on"] is None and a["contacts"]  # contacts untouched
     assert client.patch("/applications/nope/details", json={}).status_code == 404
+
+
+def test_whats_new_summary(client: TestClient) -> None:
+    first = client.get("/jobs").json()["items"]
+    long_ago = "2020-01-01T00:00:00Z"
+    w = client.get("/jobs/summary", params={"since": long_ago}).json()
+    assert w["new_matches"] == 2 and w["new_strong"] == 1
+    assert [p["job"]["title"] for p in w["new_picks"]] == ["Staff Engineer"]
+    assert w["closed"] == [] and w["salaries"] == []
+    assert client.get("/jobs", params={"new_since": long_ago}).json()["total"] == 2
+    future = "2099-01-01T00:00:00"  # naive = UTC
+    w = client.get("/jobs/summary", params={"since": future}).json()
+    assert w["new_matches"] == 0 and w["new_picks"] == []
+    assert client.get("/jobs", params={"new_since": future}).json()["total"] == 0
+    assert first

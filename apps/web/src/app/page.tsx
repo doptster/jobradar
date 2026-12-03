@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Chip } from "@/components/Chip";
 import { FitBadge } from "@/components/FitBadge";
 import { SalaryText } from "@/components/SalaryText";
@@ -6,7 +7,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { crawlNow, trackJob } from "@/lib/actions";
-import { api, since, type JobPage, type PrefsOut, type Stats, type TopPick } from "@/lib/api";
+import { api, salaryOf, since, type JobPage, type PrefsOut, type SalaryRange, type Stats, type TopPick, type WhatsNew } from "@/lib/api";
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -26,8 +27,43 @@ function qs(sp: SP, patch: Record<string, string | null> = {}): string {
   return q.toString();
 }
 
+const money = (s: SalaryRange | null) => (s ? salaryOf({ salary: s, salary_estimate: null })?.text ?? "" : "none");
+
+/** "What's new since your last visit" (baseline cookie set by the middleware). */
+function NewsLine({ news, sp }: { news: WhatsNew; sp: SP }) {
+  const bits: React.ReactNode[] = [];
+  if (news.new_matches) bits.push(<Link key="n" className="text-accent" href={`/?${qs(sp, { new: "1", offset: null })}`}>{news.new_matches} new {news.new_matches === 1 ? "job" : "jobs"}</Link>);
+  if (news.new_strong) bits.push(<span key="s">{news.new_strong} at your Apply-now fit</span>);
+  if (news.new_picks.length) bits.push(<span key="p" className="text-good">{news.new_picks.length} new to apply to now</span>);
+  if (news.closed.length) bits.push(<span key="c">{news.closed.length} saved {news.closed.length === 1 ? "job" : "jobs"} closed</span>);
+  if (news.salaries.length) bits.push(<span key="m">{news.salaries.length} {news.salaries.length === 1 ? "salary" : "salaries"} added or changed</span>);
+  return (
+    <section className="mt-4 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm">
+      <p>
+        <b>Since your last visit</b> <span className="text-fg-muted">({since(news.since)})</span>:{" "}
+        {bits.length ? bits.map((b, i) => <span key={i}>{i > 0 && " · "}{b}</span>) : <span className="text-fg-muted">nothing new yet.</span>}
+      </p>
+      {(news.closed.length > 0 || news.salaries.length > 0) && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-xs text-fg-muted">Details</summary>
+          <ul className="mt-1 space-y-0.5 text-xs">
+            {news.closed.map((j) => <li key={"c" + j.fingerprint}>Closed: <Link className="text-accent" href={`/jobs/${j.fingerprint}`}>{j.title}</Link> · {j.company}</li>)}
+            {news.salaries.map((j) => (
+              <li key={"s" + j.fingerprint}>Salary: <Link className="text-accent" href={`/jobs/${j.fingerprint}`}>{j.title}</Link> · {j.company}: {money(j.after)} <span className="text-fg-muted">(was {money(j.before)})</span></li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 export default async function JobsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
+  const lastMs = Number((await cookies()).get("jr_last_visit")?.value);
+  const lastVisit = lastMs ? new Date(lastMs).toISOString() : null;
+  const onlyNew = sp.new === "1" && lastVisit;
+  let news: WhatsNew | null = null;
   const offset = Number(sp.offset ?? 0) || 0;
   let page: JobPage = { items: [], total: 0, hidden: 0 };
   let stats: Stats | null = null;
@@ -37,11 +73,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let error: string | null = null;
   try {
     [page, stats] = await Promise.all([
-      api<JobPage>(`/jobs?${qs(sp, { limit: String(PAGE), offset: String(offset), include_estimated: sp.est === "0" ? "false" : null, est: null })}`),
+      api<JobPage>(`/jobs?${qs(sp, { limit: String(PAGE), offset: String(offset), include_estimated: sp.est === "0" ? "false" : null, est: null, new: null, new_since: onlyNew ? lastVisit : null })}`),
       api<Stats>("/stats"),
     ]);
     // Apply now: within the same filters, shown as highlighted rows at the top of page 1
-    if (offset === 0) picks = await api<TopPick[]>(`/jobs/top-picks?${qs(sp, { include_estimated: sp.est === "0" ? "false" : null, est: null, sort: null, offset: null })}`).catch(() => []);
+    if (offset === 0) picks = await api<TopPick[]>(`/jobs/top-picks?${qs(sp, { include_estimated: sp.est === "0" ? "false" : null, est: null, sort: null, offset: null, new: null, new_since: onlyNew ? lastVisit : null })}`).catch(() => []);
+    if (lastVisit) news = await api<WhatsNew>(`/jobs/summary?since=${encodeURIComponent(lastVisit)}`).catch(() => null);
     const prefs = await api<PrefsOut>("/preferences").catch(() => null);
     onboarded = prefs?.onboarded ?? true;
     prefsCur = prefs?.preferences.search.salary.currency ?? null;
@@ -78,10 +115,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           <Link href="/welcome" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white">Set up</Link>
         </div>
       )}
+      {news && <NewsLine news={news} sp={sp} />}
       {sp.welcome && stats?.last_crawl && !stats.last_crawl.finished_at && (
         <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm">Your first crawl is running. It takes about 3 minutes; refresh to see new jobs.</p>
       )}
-      <form className="mt-4 space-y-3 rounded-lg border border-border bg-surface p-4">
+      {/* keyed on the query so the uncontrolled inputs reset when a link changes the filters */}
+      <form key={qs(sp)} className="mt-4 space-y-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap gap-2">
           <input name="q" defaultValue={(sp.q as string) ?? ""} placeholder="Search title or company"
             className="min-w-0 flex-1 rounded-md border border-border bg-bg px-3 py-2 text-sm" />
@@ -96,6 +135,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           {COUNTRIES.map((c) => <Chip key={c} name="country" value={c} checked={sel("country").has(c)} />)}
           <span className="mx-1 h-5 w-px bg-border" />
           {LEVELS.map((l) => <Chip key={l} name="level" value={l} checked={sel("level").has(l)} />)}
+          {lastVisit && (
+            <>
+              <span className="mx-1 h-5 w-px bg-border" />
+              <Chip name="new" value="1" checked={sp.new === "1"} label="New since last visit" />
+            </>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="flex">
@@ -133,6 +178,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             <FitBadge score={j.fit?.score} />
             <div className="min-w-0 flex-1">
               <Link href={`/jobs/${j.fingerprint}`} className="font-medium hover:text-accent">{j.title}</Link>
+              {lastMs && Date.parse(j.first_seen) > lastMs && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-[11px] font-medium text-white">New</span>}
               <div className="text-sm text-fg-muted">
                 {j.company} · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
