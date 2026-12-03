@@ -72,7 +72,7 @@ def test_learns_level_and_country_and_beats_median_baseline() -> None:
     lead = gbm.estimate(target(Level.LEAD, Country.MY), "MYR")
     assert sg and my and lead and sg.p50 and my.p50 and lead.p50
     assert sg.p50 > my.p50 > lead.p50
-    assert sg.source is SalarySource.ESTIMATED and sg.estimator == "gbm@0.1.0"
+    assert sg.source is SalarySource.ESTIMATED and sg.estimator == "gbm@0.2.0"
 
 
 def test_cold_start_uses_medians_with_lower_confidence() -> None:
@@ -104,3 +104,38 @@ def test_no_estimate_for_market_without_data() -> None:
     est.fit(sg_only)
     assert est.estimate(target(Level.STAFF, Country.SG), "MYR") is not None
     assert est.estimate(target(Level.STAFF, Country.MY), "MYR") is None
+
+
+def test_small_market_is_not_pulled_towards_the_big_one() -> None:
+    """300 SG rows and 20 MY rows (MY pays ~1/1.6 of SG): MY estimates must stay near MY pay,
+    not drift towards Singapore's. Real data looks like this: MyCareersFuture vs a few MY
+    salaries from alerts and your own data points."""
+    rows = synth(600, seed=5)
+    data = [j for j in rows if j.country is Country.SG][:300] + [
+        j for j in rows if j.country is Country.MY
+    ][:20]
+    est = GBMSalaryEstimator()
+    est.fit(data)
+    for lvl in (Level.SENIOR, Level.STAFF):
+        r = est.estimate(target(lvl, Country.MY), "MYR")
+        assert r is not None and r.p50 is not None
+        true = BASE[lvl] * 1.05  # half the rows carry the kubernetes premium
+        assert abs(r.p50 / true - 1) < 0.25, (lvl, r.p50, true)
+
+
+def test_small_market_without_descriptions_uses_its_own_salaries() -> None:
+    """The real case: MY rows come from alert emails and data points (no description, so
+    no skills); MY jobs to estimate do have skills. Estimates must come from MY pay."""
+    rows = synth(600, seed=7)
+    sg = [j for j in rows if j.country is Country.SG][:300]
+    my = [j.model_copy(update={"skills": []}) for j in rows if j.country is Country.MY][:25]
+    est = GBMSalaryEstimator()
+    est.fit(sg + my)
+    t = target(Level.STAFF, Country.MY).model_copy(update={"skills": ["python", "kubernetes"]})
+    r = est.estimate(t, "MYR")
+    assert r is not None and r.p50 is not None and r.confidence.value == "low"
+    my_staff = sorted(
+        (j.salary.min + j.salary.max) / 2 for j in my if j.level is Level.STAFF and j.salary
+    )
+    assert r.p50 < BASE[Level.STAFF] * 1.3  # nowhere near SG pay (x1.6)
+    assert my_staff[0] * 0.8 <= r.p50 <= my_staff[-1] * 1.2

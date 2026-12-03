@@ -144,3 +144,51 @@ def test_whats_new_summary(client: TestClient) -> None:
     assert w["new_matches"] == 0 and w["new_picks"] == []
     assert client.get("/jobs", params={"new_since": future}).json()["total"] == 0
     assert first
+
+
+def test_salary_data_points(client: TestClient) -> None:
+    before = client.get("/salary/data").json()
+    assert set(before["countries"]) == {"MY", "SG"} and before["countries"]["MY"]["needed"] > 0
+    bad = client.post("/salary/points", json={"title": "Lead", "country": "MY", "currency": "MYR"})
+    assert bad.status_code == 422  # no amount
+    p = client.post(
+        "/salary/points",
+        json={
+            "title": "Staff Engineer",
+            "country": "MY",
+            "min": 25000,
+            "max": 20000,
+            "currency": "myr",
+            "note": "offer",
+        },
+    ).json()
+    assert (p["min"], p["max"], p["currency"]) == (20000, 25000, "MYR")  # swapped and upper-cased
+    assert [x["id"] for x in client.get("/salary/points").json()] == [p["id"]]
+    assert client.get("/salary/data").json()["countries"]["MY"]["rows"] >= 1
+    assert client.delete(f"/salary/points/{p['id']}").status_code == 204
+    assert client.get("/salary/points").json() == []
+    assert client.delete("/salary/points/nope").status_code == 404
+
+
+def test_reestimate_runs_are_coalesced(monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    import time
+
+    from jobradar_api.routers import salary
+
+    runs: list[int] = []
+    gate = threading.Event()
+
+    def slow() -> None:
+        runs.append(1)
+        gate.wait(2)
+
+    monkeypatch.setattr(salary, "_reestimate_once", slow)
+    first = threading.Thread(target=salary._reestimate)
+    first.start()
+    time.sleep(0.05)
+    for _ in range(5):  # five changes while the first run is busy
+        salary._reestimate()
+    gate.set()
+    first.join(3)
+    assert len(runs) == 2  # the first run, then one pass for everything that came in

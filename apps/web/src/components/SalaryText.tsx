@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { salaryOf, type Job } from "@/lib/api";
 
 const WHY: Record<string, string> = {
@@ -11,7 +12,7 @@ export function SalaryText({ job, detail = false }: { job: Pick<Job, "salary" | 
   if (!s) {
     return (
       <span className="text-fg-muted" title="The posting doesn't list pay, and there isn't enough listed-salary data for this market to estimate honestly.">
-        Salary not listed{detail && ` · no estimate (too little ${job.country} salary data yet)`}
+        Salary not listed{detail && <> · no estimate (too little {job.country} salary data yet; <Link href="/settings#salary-data" className="text-accent">add some</Link>)</>}
       </span>
     );
   }

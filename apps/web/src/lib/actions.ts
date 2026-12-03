@@ -266,3 +266,16 @@ export async function addLogEntry(formData: FormData) {
   await api(`/applications/${id}/log`, json({ kind: text(formData, "kind") || "note", text: body, on: text(formData, "on") || null }));
   revalidatePath("/", "layout");
 }
+
+export async function addSalaryPoint(formData: FormData) {
+  const num = (k: string) => { const v = text(formData, k).replace(/[^\d.]/g, ""); return v ? Number(v) : null; };
+  const min = num("min"), max = num("max");
+  if (min == null && max == null) return;
+  await api("/salary/points", json({ title: text(formData, "title"), country: text(formData, "country"), min, max, currency: text(formData, "currency"), period: text(formData, "period") || "monthly", note: text(formData, "note") }));
+  revalidatePath("/", "layout");
+}
+
+export async function deleteSalaryPoint(formData: FormData) {
+  await api(`/salary/points/${text(formData, "id")}`, { method: "DELETE" });
+  revalidatePath("/", "layout");
+}

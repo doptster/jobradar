@@ -35,6 +35,7 @@ from jobradar_core.models import (
     Profile,
     RawJob,
     SalaryPeriod,
+    SalaryPoint,
     SalaryRange,
     SearchQuery,
     company_key,
@@ -371,7 +372,7 @@ class CrawlPipeline:
         repo = JobRepo(self.s)
         if self.salary and not job.salary:
             try:
-                job = self.estimate_salaries([job], repo.listed_salaries())[0]
+                job = self.estimate_salaries([job], self.training_rows())[0]
             except Exception:
                 log.exception("salary estimate for a manual job failed")
         # the same job may already be in the list under a slightly different title or city
@@ -435,6 +436,78 @@ class CrawlPipeline:
         FitScoreRepo(self.s).upsert(job.fingerprint, fs)
         self.s.commit()
         return job, fs
+
+    #: Document kind holding your salary data points ({"points": [SalaryPoint, ...]}).
+    SALARY_POINTS = "salary_points"
+
+    def salary_points(self) -> list[SalaryPoint]:
+        doc = DocumentRepo(self.s).latest(self.SALARY_POINTS) or {}
+        return [SalaryPoint.model_validate(p) for p in doc.get("points", [])]
+
+    def salary_point_jobs(self) -> list[Job]:
+        """Your data points as labelled rows, through the same normalizer and enrichment as
+        a crawled job (currency, period, level, title family)."""
+        out = []
+        for p in self.salary_points():
+            raw = RawJob(
+                source="salary_point",
+                external_id=p.id,
+                url="",
+                title=p.title,
+                company="(your data point)",
+                country_hint=p.country,
+                salary_min=p.min,
+                salary_max=p.max,
+                salary_currency=p.currency,
+                salary_period=p.period,
+            )
+            try:
+                job = self.enrich(self.normalizer.normalize(raw))
+            except Exception:
+                log.exception("salary data point %s couldn't be read", p.id)
+                continue
+            if job.salary and job.title_family:
+                out.append(job)
+        return out
+
+    def training_rows(self) -> list[Job]:
+        """Every listed salary we know: crawled and alert-email jobs, salaries you entered on
+        jobs you added, and your data points."""
+        return JobRepo(self.s).listed_salaries() + self.salary_point_jobs()
+
+    def salary_data(self) -> dict[str, Any]:
+        """How much salary data each market has, and whether estimates are on there."""
+        rows = self.training_rows()
+        points = {j.fingerprint for j in self.salary_point_jobs()}
+        need = int(getattr(self.salary, "min_country", 20)) if self.salary else 0
+        medium = 60  # the estimator's medium-confidence bar (see jobradar_salary_estimator.gbm)
+        out: dict[str, Any] = {}
+        for c in (Country.MY, Country.SG):
+            mine = [j for j in rows if j.country == c]
+            n = len(mine)
+            out[c.value] = {
+                "rows": n,
+                "from_you": sum(j.fingerprint in points for j in mine)
+                + sum(any(s.startswith("manual:") for s in j.sources) for j in mine),
+                "needed": need,
+                "estimates_on": bool(self.salary) and n >= need,
+                "low_confidence_below": medium,
+            }
+        return {"enabled": bool(self.salary), "countries": out}
+
+    def reestimate(self) -> int:
+        """Retrain and re-estimate every active job without a listed salary (e.g. after you
+        add a data point). Returns how many now have an estimate."""
+        if not self.salary:
+            return 0
+        jobs = [j for j in self.active_jobs() if not j.salary]
+        repo = JobRepo(self.s)
+        n = 0
+        for j in self.estimate_salaries(jobs, self.training_rows()):
+            repo.upsert(j)
+            n += j.salary_estimate is not None
+        self.s.flush()
+        return n
 
     def active_jobs(self) -> list[Job]:
         repo, jobs, offset = JobRepo(self.s), [], 0
@@ -518,7 +591,7 @@ class CrawlPipeline:
         res.kept = len(jobs)
         if self.salary:
             try:
-                history = JobRepo(self.s).listed_salaries()
+                history = self.training_rows()
                 jobs = self.estimate_salaries(jobs, labelled + history)
             except Exception as e:
                 log.exception("salary estimation failed")

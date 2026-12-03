@@ -12,6 +12,7 @@ from .routers import (
     jobs,
     preferences,
     prep,
+    salary,
     system,
     tracker,
     tuning,
@@ -29,3 +30,4 @@ app.include_router(inbox.router)
 app.include_router(prep.router)
 app.include_router(career.router)
 app.include_router(tuning.router)
+app.include_router(salary.router)

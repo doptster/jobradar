@@ -14,7 +14,10 @@ Confidence:
   low     otherwise
 No estimate is made for a country with fewer than `min_country` labelled rows: pay
 differs too much between markets (e.g. SG vs MY) to extrapolate honestly.
-Below `min_train` rows overall it falls back to group medians.
+Below `min_train` rows overall it falls back to group medians. So does a country with fewer
+than `min_model_country` rows (low confidence): its few rows (often alert emails and your own
+data points, with no job description) can't teach the model that market, which then drifts
+towards the big one. Medians use only that country's own salaries.
 """
 
 from __future__ import annotations
@@ -34,17 +37,19 @@ log = logging.getLogger(__name__)
 
 class GBMSalaryEstimator:
     name = "gbm"
-    version = "0.1.0"
+    version = "0.2.0"
 
     def __init__(
         self,
         min_train: int = 60,
         min_country: int = 20,
+        min_model_country: int = 60,
         top_skills: int = 40,
         seed: int = 0,
         **_: object,
     ) -> None:
         self.min_train, self.min_country, self.seed = min_train, min_country, seed
+        self.min_model_country = min_model_country
         self.per_country: dict[str, int] = {}
         self.feat = Featurizer(top_skills)
         self.model: HistGradientBoostingRegressor | None = None
@@ -98,11 +103,14 @@ class GBMSalaryEstimator:
         n_country = self.per_country.get(job.country.value, 0)
         if n_country < self.min_country:
             return None  # no honest basis for this market
-        if self.model is None:
-            est = self.fallback.estimate(job, currency)
-            return (
-                est.model_copy(update={"estimator": f"{self.name}@{self.version}"}) if est else None
-            )
+        if self.model is None or n_country < self.min_model_country:
+            est = self.fallback.estimate(job, currency)  # this market's own salaries only
+            if est is None:
+                return None
+            update: dict[str, object] = {"estimator": f"{self.name}@{self.version}"}
+            if n_country < self.min_model_country:
+                update["confidence"] = Confidence.LOW
+            return est.model_copy(update=update)
         pred = float(self.model.predict(self.feat.transform([job]))[0])
         lo, mid, hi = (float(np.exp(pred + d)) for d in (self.band[0], 0.0, self.band[1]))
         return SalaryRange(

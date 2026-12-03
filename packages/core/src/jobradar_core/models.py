@@ -194,6 +194,21 @@ class Job(BaseModel):
         return self.salary_estimate if include_estimated else None
 
 
+class SalaryPoint(BaseModel):
+    """A salary you know first-hand (an offer, a recruiter's budget, a friend's pay slip).
+    Used only to train the salary estimator; never shown as a job."""
+
+    id: str
+    title: str
+    country: Country
+    min: float | None = None
+    max: float | None = None
+    currency: str = Field(min_length=3, max_length=3)
+    period: SalaryPeriod = SalaryPeriod.MONTHLY
+    note: str = ""  # e.g. "offer from a KL fintech, Nov 2026"
+    added_at: datetime = Field(default_factory=utcnow)
+
+
 class Profile(BaseModel):
     """Candidate profile — derived from resume + config."""
 

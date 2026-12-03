@@ -138,6 +138,9 @@ def test_jobstreet_alert_parsing() -> None:
         ("Principal Engineer (Cloud)", "Delta Systems"),
     ]
     assert all(j.country_hint is Country.MY for j in jobs)
+    # the pay line is kept for the normalizer (it becomes a listed salary: training data)
+    assert jobs[0].salary_text == "RM 15,000 \u2013 RM 20,000 per month"
+    assert jobs[0].location == "Kuala Lumpur" and jobs[1].salary_text is None
 
 
 def _tracked() -> tuple[list[Application], dict[str, Job]]:

@@ -29,6 +29,10 @@ _SKIP_TEXT = re.compile(
     re.I,
 )
 
+#: A pay line on a job card: "RM 15,000 - RM 20,000 per month", "MYR 15K/month - 20K/month",
+#: "S$12,000 - S$15,000 a month". Passed on as `salary_text`; the normalizer parses it.
+_SALARY = re.compile(r"(?:\bRM|\bMYR|S\$|\bSGD|\bUSD|\$)\s?\d[\d,.]*\s?[kK]?\b", re.I)
+
 
 class _Runs(HTMLParser):
     def __init__(self) -> None:
@@ -83,6 +87,8 @@ def parse_alert(m: EmailMessage) -> list[RawJob]:
                 break  # next job card starts
             if not _SKIP_TEXT.match(t) and not h:
                 after.append(t)
+        pay = next((t for t in after if _SALARY.search(t)), None)
+        after = [t for t in after if t is not pay]
         company = after[0] if after else ""
         location = after[1] if len(after) > 1 else ""
         if "·" in company:  # "Acme · Kuala Lumpur" on one line
@@ -106,6 +112,7 @@ def parse_alert(m: EmailMessage) -> list[RawJob]:
             location=location or None,
             country_hint=_country(location),
             remote_hint=("remote" in location.lower()) or None,
+            salary_text=pay,
             posted_at=m.date,
             payload={"alert_from": m.from_addr, "site": site},
         )

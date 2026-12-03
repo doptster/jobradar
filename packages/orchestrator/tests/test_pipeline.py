@@ -296,3 +296,87 @@ def test_find_board_tries_each_ats(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(manual.registry, "create", lambda kind, ats, **kw: Board(ats))
     hit = manual.find_board("Acme Pay Pte. Ltd.")
     assert hit and (hit.ats, hit.board, hit.jobs) == ("lever", "acmepay", 3)
+
+
+# ---- your salary data points train the estimator ----
+
+
+class PayNormalizer(FakeNormalizer):
+    def normalize(self, r: RawJob) -> Job:
+        job = super().normalize(r)
+        if r.salary_min or r.salary_max:
+            sal = SalaryRange(
+                currency=r.salary_currency or "MYR", min=r.salary_min, max=r.salary_max
+            )
+            job = job.model_copy(update={"salary": sal})
+        return job
+
+
+class ThresholdSalary:
+    """Estimates only for markets with at least `min_country` labelled rows (like the GBM)."""
+
+    name, version, min_country = "threshold", "1", 3
+
+    def __init__(self, **_: object) -> None:
+        self.per: dict[str, int] = {}
+
+    def fit(self, labelled: list[Job]) -> None:
+        self.per = {}
+        for j in labelled:
+            self.per[j.country.value] = self.per.get(j.country.value, 0) + 1
+
+    def estimate(self, job: Job, currency: str) -> SalaryRange | None:
+        if self.per.get(job.country.value, 0) < self.min_country:
+            return None
+        return SalaryRange(currency=currency, min=1, max=2, source=SalarySource.ESTIMATED)
+
+
+def test_salary_data_points_turn_on_estimates(session: Session) -> None:
+    from jobradar_core.models import SalaryPoint
+    from jobradar_storage import DocumentRepo
+
+    registry.register("normalizer", "pay", PayNormalizer)
+    registry.register("salary_estimator", "threshold", ThresholdSalary)
+    cfg = _cfg()
+    cfg.modules.normalizer = ModuleChoice(impl="pay")
+    cfg.modules.salary_estimator = ModuleChoice(impl="threshold")
+    pipe = CrawlPipeline(cfg, session)
+    pipe.run()
+    my = next(j for j in pipe.active_jobs() if j.country is Country.MY)
+    assert my.salary_estimate is None  # no Malaysian salary data yet
+    data = pipe.salary_data()["countries"]["MY"]
+    assert data == {
+        "rows": 0,
+        "from_you": 0,
+        "needed": 3,
+        "estimates_on": False,
+        "low_confidence_below": 60,
+    }
+
+    points = [
+        SalaryPoint(
+            id=f"p{i}",
+            title="Lead Engineer",
+            country=Country.MY,
+            min=15000 + i,
+            max=20000,
+            currency="MYR",
+        )
+        for i in range(3)
+    ] + [
+        SalaryPoint(id="x", title="Product Designer", country=Country.MY, min=9000, currency="MYR")
+    ]
+    DocumentRepo(session).save(
+        pipe.SALARY_POINTS, {"points": [p.model_dump(mode="json") for p in points]}
+    )
+    rows = pipe.salary_point_jobs()
+    assert len(rows) == 3  # the designer has no title family here: not a usable row
+    assert all(r.salary and r.salary.min and r.salary.min >= 15000 for r in rows)
+    assert pipe.salary_data()["countries"]["MY"]["estimates_on"] is True
+    assert pipe.salary_data()["countries"]["MY"]["from_you"] == 3
+
+    assert pipe.reestimate() >= 1
+    my = next(j for j in pipe.active_jobs() if j.country is Country.MY)
+    assert my.salary_estimate and my.salary_estimate.source == "estimated"
+    sg = next(j for j in pipe.active_jobs() if j.country is Country.SG)
+    assert sg.salary_estimate is None  # SG still has no data
