@@ -93,6 +93,13 @@ class TuningPrefs(BaseModel):
     work_auth: dict[str, WorkAuthChoice] = Field(default_factory=_default_work_auth)
 
 
+class TrackerPrefs(BaseModel):
+    """When the tracker nudges you (days without any activity on an application)."""
+
+    follow_up_days: int = 7  # applied/screening, no reply: suggest a follow-up
+    ghost_days: int = 21  # suggest marking it ghosted (you confirm)
+
+
 class ProfilePrefs(BaseModel):
     resume_pdf: Path | None = None
     name: str | None = None
@@ -167,6 +174,7 @@ class AppConfig(BaseModel):
     email: EmailConfig = Field(default_factory=EmailConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
     tuning: TuningPrefs = Field(default_factory=TuningPrefs)
+    tracker: TrackerPrefs = Field(default_factory=TrackerPrefs)
 
     @field_validator("sources", mode="before")
     @classmethod

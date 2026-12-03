@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, API_URL, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
+import { api, API_URL, type Contact, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -230,4 +230,39 @@ export async function saveCallNotes(fp: string, text: string): Promise<{ error?:
   const res = await fetch(`${API_URL}/prep/call/${fp}/notes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
   if (!res.ok) return { error: `couldn't save (${res.status})` };
   return res.json();
+}
+
+const patch = (body: unknown): RequestInit => ({
+  method: "PATCH",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+/** Contacts are sent whole: the form posts the current list as JSON plus the change. */
+export async function saveContacts(formData: FormData) {
+  const id = text(formData, "id");
+  let contacts: Contact[] = JSON.parse(text(formData, "current") || "[]");
+  const remove = formData.get("remove");
+  if (remove != null) contacts = contacts.filter((_, i) => i !== Number(remove));
+  else if (text(formData, "name"))
+    contacts = [...contacts, { name: text(formData, "name"), role: text(formData, "role"), email: text(formData, "email"), phone: text(formData, "phone"), link: text(formData, "link") }];
+  await api(`/applications/${id}/details`, patch({ contacts }));
+  revalidatePath("/", "layout");
+}
+
+export async function setFollowUp(formData: FormData) {
+  const id = text(formData, "id");
+  const on = text(formData, "on");
+  await api(`/applications/${id}/details`, patch(on && formData.get("clear") == null ? { follow_up_on: on } : { clear_follow_up: true }));
+  revalidatePath("/", "layout");
+}
+
+export async function addLogEntry(formData: FormData) {
+  const id = text(formData, "id");
+  const body = text(formData, "text");
+  if (!body) return;
+  await api(`/applications/${id}/log`, json({ kind: text(formData, "kind") || "note", text: body, on: text(formData, "on") || null }));
+  revalidatePath("/", "layout");
 }

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from datetime import date
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
-from jobradar_core.models import Application
+from jobradar_core.models import Application, Contact, LogEntry, utcnow
 from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
-from jobradar_tracker import COLUMNS, InvalidTransition, allowed, transition
+from jobradar_tracker import COLUMNS, InvalidTransition, Reminder, allowed, reminders, transition
+from pydantic import BaseModel
 
 from ..deps import ConfigDep, SessionDep, fit_impl
 from ..schemas import (
@@ -103,3 +107,63 @@ def board(s: SessionDep, cfg: ConfigDep) -> Board:
             for st in COLUMNS
         ]
     )
+
+
+# ---- contacts, a timeline log, follow-up dates and reminders ----
+
+
+class DetailsIn(BaseModel):
+    contacts: list[Contact] | None = None
+    follow_up_on: date | None = None
+    clear_follow_up: bool = False
+
+
+@router.patch("/applications/{app_id}/details", response_model=ApplicationOut)
+def set_details(app_id: str, body: DetailsIn, s: SessionDep, cfg: ConfigDep) -> ApplicationOut:
+    repo = ApplicationRepo(s)
+    try:
+        repo.set_details(app_id, body.contacts, body.follow_up_on, body.clear_follow_up)
+    except KeyError as e:
+        raise HTTPException(404, "application not found") from e
+    s.commit()
+    a = repo.get(app_id)
+    assert a is not None
+    return _out(a, s, fit_impl(cfg))
+
+
+class LogIn(BaseModel):
+    kind: Literal["call", "email", "interview", "note"] = "note"
+    text: str
+    on: date | None = None
+
+
+@router.post("/applications/{app_id}/log", response_model=ApplicationOut, status_code=201)
+def add_log(app_id: str, body: LogIn, s: SessionDep, cfg: ConfigDep) -> ApplicationOut:
+    repo = ApplicationRepo(s)
+    entry = LogEntry(kind=body.kind, text=body.text[:5000], on=body.on, at=utcnow())
+    try:
+        repo.add_log(app_id, entry)
+    except KeyError as e:
+        raise HTTPException(404, "application not found") from e
+    s.commit()
+    a = repo.get(app_id)
+    assert a is not None
+    return _out(a, s, fit_impl(cfg))
+
+
+@router.get("/applications/{app_id}", response_model=ApplicationOut)
+def get_application(app_id: str, s: SessionDep, cfg: ConfigDep) -> ApplicationOut:
+    a = ApplicationRepo(s).get(app_id)
+    if a is None:
+        raise HTTPException(404, "application not found")
+    return _out(a, s, fit_impl(cfg))
+
+
+@router.get("/tracker/reminders", response_model=list[Reminder])
+def tracker_reminders(s: SessionDep, cfg: ConfigDep, today: date | None = None) -> list[Reminder]:
+    """Follow-ups due, interviews today/tomorrow, no replies, and likely ghosting."""
+    apps = ApplicationRepo(s).list()
+    jobs = JobRepo(s).get_many([a.job_fingerprint for a in apps])
+    companies = {a.id: jobs[a.job_fingerprint].company for a in apps if a.job_fingerprint in jobs}
+    t = cfg.tracker
+    return reminders(apps, companies, today or utcnow().date(), t.follow_up_days, t.ghost_days)

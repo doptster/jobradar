@@ -103,3 +103,29 @@ def test_top_picks_and_chance_sort(client: TestClient) -> None:
     assert len(client.get("/jobs/top-picks", params=sgd).json()) == 1
     assert client.get("/jobs/top-picks", params={**sgd, "min_salary": 10000}).json() == []
     assert client.get("/jobs", params={**sgd, "min_salary": 10000}).json()["total"] == 0
+
+
+def test_contacts_log_and_reminders(client: TestClient) -> None:
+    fp = client.get("/jobs").json()["items"][0]["fingerprint"]
+    a = client.post("/applications", json={"job_fingerprint": fp, "status": "applied"}).json()
+    aid = a["id"]
+    a = client.patch(
+        f"/applications/{aid}/details",
+        json={"contacts": [{"name": "Mei", "role": "Recruiter"}], "follow_up_on": "2026-12-01"},
+    ).json()
+    assert a["contacts"][0]["name"] == "Mei" and a["follow_up_on"] == "2026-12-01"
+    r = client.post(
+        f"/applications/{aid}/log",
+        json={"kind": "interview", "text": "Panel with CTO", "on": "2026-12-04"},
+    )
+    assert r.status_code == 201 and r.json()["log"][0]["kind"] == "interview"
+    assert (
+        client.post(f"/applications/{aid}/log", json={"kind": "x", "text": "?"}).status_code == 422
+    )
+    assert client.get(f"/applications/{aid}").json()["contacts"][0]["role"] == "Recruiter"
+    rem = client.get("/tracker/reminders", params={"today": "2026-12-03"}).json()
+    assert [x["kind"] for x in rem] == ["interview", "follow_up_due"]
+    assert "Acme" in rem[0]["text"]
+    a = client.patch(f"/applications/{aid}/details", json={"clear_follow_up": True}).json()
+    assert a["follow_up_on"] is None and a["contacts"]  # contacts untouched
+    assert client.patch("/applications/nope/details", json={}).status_code == 404

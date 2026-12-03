@@ -86,3 +86,8 @@ schedule:
 
 storage:
   database_url: ${JOBRADAR_DB:-sqlite:///./data/jobradar.db}
+
+# Tracker reminders: days without any activity (a status move or something you logged).
+tracker:
+  follow_up_days: 7   # applied / screening, no reply -> "worth a follow-up?"
+  ghost_days: 21      # suggest marking it ghosted (you confirm; nothing moves on its own)

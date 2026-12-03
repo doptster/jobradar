@@ -1,10 +1,21 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, ClassVar
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy import create_engine as _create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
@@ -46,6 +57,9 @@ class ApplicationRow(Base):
     status: Mapped[str] = mapped_column(String(16), index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    contacts: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    log: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    follow_up_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     transitions: Mapped[list[TransitionRow]] = relationship(
         back_populates="application", order_by="TransitionRow.at", cascade="all, delete-orphan"
     )

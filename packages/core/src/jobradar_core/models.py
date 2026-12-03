@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, computed_field
 
@@ -262,6 +262,25 @@ class StatusTransition(BaseModel):
     note: str | None = None
 
 
+class Contact(BaseModel):
+    """Someone you're talking to about an application (a recruiter, a hiring manager)."""
+
+    name: str
+    role: str = ""  # e.g. "Recruiter, Hays"
+    email: str = ""
+    phone: str = ""
+    link: str = ""  # LinkedIn or similar
+
+
+class LogEntry(BaseModel):
+    """Something that happened: a call, an email, an interview, a note."""
+
+    kind: Literal["call", "email", "interview", "note"] = "note"
+    text: str = ""
+    at: datetime = Field(default_factory=utcnow)  # when you logged it
+    on: date | None = None  # when it happens / happened (e.g. the interview date)
+
+
 class Application(BaseModel):
     id: str
     job_fingerprint: str
@@ -269,3 +288,6 @@ class Application(BaseModel):
     history: list[StatusTransition] = Field(default_factory=list)
     notes: str = ""
     created_at: datetime = Field(default_factory=utcnow)
+    contacts: list[Contact] = Field(default_factory=list)
+    log: list[LogEntry] = Field(default_factory=list)
+    follow_up_on: date | None = None  # remind me to follow up on this day

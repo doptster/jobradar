@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FitBadge } from "@/components/FitBadge";
 import { acceptInbox, dismissInbox, moveApplication } from "@/lib/actions";
-import { api, since, STATUS_LABEL, type Board, type EmailStatus, type InboxItem, type Status } from "@/lib/api";
+import { api, since, STATUS_LABEL, type Board, type EmailStatus, type InboxItem, type Reminder, type Status } from "@/lib/api";
 
 // Closed columns are collapsed into a compact strip to keep the board focused.
 const CLOSED: Status[] = ["accepted", "rejected", "ghosted", "withdrawn"];
@@ -10,11 +10,13 @@ export default async function TrackerPage() {
   let board: Board = { columns: [] };
   let inbox: InboxItem[] = [];
   let mail: EmailStatus | null = null;
+  let reminders: Reminder[] = [];
   let error: string | null = null;
   try {
-    [board, inbox, mail] = await Promise.all([
+    [board, inbox, mail, reminders] = await Promise.all([
       api<Board>("/tracker/board"), api<InboxItem[]>("/inbox").catch(() => []),
       api<EmailStatus>("/email/status").catch(() => null),
+      api<Reminder[]>("/tracker/reminders").catch(() => []),
     ]);
   } catch (e) {
     error = String(e);
@@ -22,12 +24,44 @@ export default async function TrackerPage() {
   const open = board.columns.filter((c) => !CLOSED.includes(c.status));
   const closed = board.columns.filter((c) => CLOSED.includes(c.status));
   const total = board.columns.reduce((n, c) => n + c.items.length, 0);
+  const byId = new Map(board.columns.flatMap((c) => c.items.map((a) => [a.id, a] as const)));
 
   return (
     <section>
       <h1 className="text-2xl font-semibold">Tracker</h1>
       <p className="mt-1 text-sm text-fg-muted">{total} {total === 1 ? "application" : "applications"}. Save jobs from the Jobs page, then move them along.</p>
       {error && <p className="mt-4 text-sm text-red-500">API unreachable: {error}</p>}
+
+      {reminders.length > 0 && (
+        <section className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
+          <h2 className="font-medium">To do <span className="text-fg-muted">({reminders.length})</span></h2>
+          <ul className="mt-2 space-y-2">
+            {reminders.map((r) => {
+              const a = byId.get(r.application_id);
+              return (
+                <li key={r.application_id + r.kind} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface p-3 text-sm">
+                  <div className="min-w-0">
+                    <p>{r.text}</p>
+                    {a?.job && <p className="truncate text-xs text-fg-muted">{a.job.title}</p>}
+                  </div>
+                  <div className="flex gap-2">
+                    {r.suggest_status && a?.allowed.includes(r.suggest_status) && (
+                      <form action={moveApplication}>
+                        <input type="hidden" name="id" value={r.application_id} />
+                        <input type="hidden" name="to" value={r.suggest_status} />
+                        <button className="rounded-md border border-border px-3 py-1.5 hover:bg-surface-2">Mark {STATUS_LABEL[r.suggest_status].toLowerCase()}</button>
+                      </form>
+                    )}
+                    <Link href={r.kind === "interview" && a?.job ? `/jobs/${a.job.fingerprint}` : `/tracker/${r.application_id}`} className="rounded-md bg-accent px-3 py-1.5 text-white">
+                      {r.kind === "interview" ? "Open prep" : "Open"}
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {inbox.length > 0 && (
         <section className="mt-4 rounded-lg border border-accent/40 bg-accent/5 p-4">
@@ -66,6 +100,12 @@ export default async function TrackerPage() {
                     <div className="min-w-0 flex-1">
                       <Link href={a.job ? `/jobs/${a.job.fingerprint}` : "#"} className="font-medium hover:text-accent">{a.job?.title ?? "Removed job"}</Link>
                       <p className="text-xs text-fg-muted">{a.job?.company} · {since(a.history.at(-1)?.at ?? a.created_at)}</p>
+                      <p className="mt-1 flex flex-wrap gap-x-2 text-xs">
+                        <Link href={`/tracker/${a.id}`} className="text-accent">Details</Link>
+                        {a.contacts.length > 0 && <span className="text-fg-muted">{a.contacts.length} contact{a.contacts.length > 1 ? "s" : ""}</span>}
+                        {a.log.length > 0 && <span className="text-fg-muted">{a.log.length} logged</span>}
+                        {a.follow_up_on && <span className="text-fg-muted">follow up {a.follow_up_on}</span>}
+                      </p>
                     </div>
                     {a.job?.fit != null && <div className="scale-75"><FitBadge score={a.job.fit} /></div>}
                   </div>
@@ -92,7 +132,7 @@ export default async function TrackerPage() {
             <summary className="cursor-pointer font-medium">{STATUS_LABEL[col.status]} <span className="text-fg-muted">({col.items.length})</span></summary>
             <ul className="mt-2 space-y-1">
               {col.items.map((a) => (
-                <li key={a.id} className="truncate text-fg-muted">{a.job?.title} · {a.job?.company}</li>
+                <li key={a.id} className="truncate text-fg-muted"><Link href={`/tracker/${a.id}`} className="hover:text-accent">{a.job?.title} · {a.job?.company}</Link></li>
               ))}
             </ul>
           </details>

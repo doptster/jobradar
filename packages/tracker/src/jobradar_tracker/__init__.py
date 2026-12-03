@@ -7,6 +7,7 @@ from .machine import (
     allowed,
     transition,
 )
+from .reminders import Reminder, last_activity, reminders
 
 __all__ = [
     "COLUMNS",
@@ -14,6 +15,9 @@ __all__ = [
     "RESPONDED",
     "TRANSITIONS",
     "InvalidTransition",
+    "Reminder",
     "allowed",
+    "last_activity",
+    "reminders",
     "transition",
 ]

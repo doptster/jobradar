@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, timedelta
+from datetime import UTC, date, timedelta
 from typing import Any
 
 from jobradar_core.models import (
     Application,
     ApplicationStatus,
+    Contact,
     Country,
     FitScore,
     Job,
     Level,
+    LogEntry,
     StatusTransition,
     utcnow,
 )
@@ -242,6 +245,9 @@ def _app_from_row(row: ApplicationRow) -> Application:
         status=ApplicationStatus(row.status),
         notes=row.notes,
         created_at=row.created_at,
+        contacts=[Contact.model_validate(c) for c in row.contacts or []],
+        log=[LogEntry.model_validate(e) for e in row.log or []],
+        follow_up_on=row.follow_up_on,
         history=[
             StatusTransition(
                 from_status=ApplicationStatus(t.from_status) if t.from_status else None,
@@ -284,6 +290,27 @@ class ApplicationRepo:
             select(ApplicationRow).where(ApplicationRow.job_fingerprint == job_fingerprint)
         )
         return _app_from_row(row) if row else None
+
+    def set_details(
+        self,
+        app_id: str,
+        contacts: Sequence[Contact] | None = None,
+        follow_up_on: date | None = None,
+        clear_follow_up: bool = False,
+    ) -> None:
+        row = self.s.get(ApplicationRow, app_id)
+        if row is None:
+            raise KeyError(app_id)
+        if contacts is not None:
+            row.contacts = [c.model_dump(mode="json") for c in contacts]
+        if follow_up_on is not None or clear_follow_up:
+            row.follow_up_on = follow_up_on
+
+    def add_log(self, app_id: str, entry: LogEntry) -> None:
+        row = self.s.get(ApplicationRow, app_id)
+        if row is None:
+            raise KeyError(app_id)
+        row.log = [*(row.log or []), entry.model_dump(mode="json")]
 
     def set_notes(self, app_id: str, notes: str) -> None:
         row = self.s.get(ApplicationRow, app_id)
