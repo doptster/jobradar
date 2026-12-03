@@ -1,3 +1,27 @@
+# Run #11, Phase B1: 3 Dec 2026 (contacts, timeline, follow-ups, reminders)
+
+- **Application page** (Tracker → "Details" on any card, `/tracker/<id>`):
+  - **Timeline:** status moves plus what you log (call, email, interview, note), with an
+    optional date, e.g. an interview on Friday.
+  - **Contacts:** name, role, email, phone, LinkedIn link.
+  - **Follow-up date:** pick a day and you're reminded then.
+  - **Notes,** plus the recruiter-call notes from the job page.
+- **To-do strip on the Tracker and a count badge in the nav:**
+  - interview today or tomorrow (with a link to its prep)
+  - a follow-up date that's due
+  - applied or screening with no activity for 7 days: "worth a short follow-up?"
+  - 21 days: "mark it as ghosted?". This is a button you press; nothing moves on its own.
+
+  Setting a follow-up date replaces the 7-day nudge. Thresholds are in `tracker:` in
+  `config.yaml`.
+- **Code:** `packages/tracker/src/jobradar_tracker/reminders.py` (a pure function),
+  migration `a1c3e5f7b9d2`, and the API `PATCH /applications/{id}/details`,
+  `POST /applications/{id}/log`, `GET /tracker/reminders`.
+- **Preview:** the same page and reminders, kept in your browser. Boards you saved earlier
+  carry over. The reminder rules match Python exactly on 400 random cases.
+
+---
+
 # Run #11, Phase A: 3 Dec 2026 (recruiter-call prep, resume gaps)
 
 - **Before the recruiter call** (job page; open by default for recruiter posts and jobs you
