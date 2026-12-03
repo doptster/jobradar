@@ -171,3 +171,45 @@ def test_coverage_counts_unique_sources_and_alert_misses() -> None:
     assert cov.total == 3 and cov.multi_source == 2
     assert rows["greenhouse"].jobs == 2 and rows["greenhouse"].only_here == 0
     assert rows["email_alerts"].only_here == 1 and cov.alerts_missed_by_crawl == 0.5
+
+
+def test_resume_gaps_counts_what_top_jobs_ask_for() -> None:
+    from jobradar_analytics import resume_gaps
+
+    def fit(
+        score: float, demands: list[dict], gaps: list[str], hidden: str | None = None
+    ) -> FitScore:
+        return FitScore(score=score, impl="x", role={"demands": demands}, gaps=gaps, hidden=hidden)
+
+    hire = {
+        "label": "hiring and growing teams",
+        "jd_line": "Hire and grow a team of 8",
+        "resume_line": None,
+    }
+    arch = {
+        "label": "architecture",
+        "jd_line": "Own the architecture",
+        "resume_line": "Architected X",
+    }
+    scored = [
+        (job(1, 2), fit(90, [hire, arch], ["kubernetes", "react"])),
+        (job(2, 2), fit(85, [hire], ["kubernetes", "8+ years of experience (you have 6)"])),
+        (job(3, 2), fit(80, [], ["kubernetes"])),
+        (
+            job(4, 2),
+            fit(99, [hire], ["go"], hidden="QA / test (hidden in Tuning)"),
+        ),  # hidden: skipped
+    ]
+    resume = (
+        "Alex\nLed a squad of 4 engineers building payment services\nRan Kubernetes clusters? no"
+    )
+    g = resume_gaps(scored, resume)
+    assert g.jobs == 3
+    rows = {(r.kind, r.label): r for r in g.rows}
+    assert rows[("responsibility", "hiring and growing teams")].count == 2
+    assert ("responsibility", "architecture") not in rows  # the resume shows it
+    k8s = rows[("skill", "kubernetes")]
+    assert k8s.count == 3 and k8s.of == 3 and k8s.resume_line and "Kubernetes" in k8s.resume_line
+    assert ("skill", "go") not in rows and not any("years" in r.label for r in g.rows)
+    hire_row = rows[("responsibility", "hiring and growing teams")]
+    assert hire_row.resume_line and "squad" in hire_row.resume_line

@@ -1,3 +1,4 @@
+import { ResumeGapsCard, type ResumeGaps } from "@/components/ResumeGapsCard";
 import { HBars, Legend, RangeBars, SERIES, StackedColumns } from "@/components/charts";
 import { api, STATUS_LABEL, type MarketReport, type PersonalReport, type Status } from "@/lib/api";
 
@@ -32,11 +33,13 @@ export default async function AnalyticsPage() {
   let market: MarketReport | null = null;
   let me: PersonalReport | null = null;
   let cov: CoverageReport | null = null;
+  let gaps: ResumeGaps | null = null;
   try {
     [market, me, cov] = await Promise.all([
       api<MarketReport>("/analytics/market"), api<PersonalReport>("/analytics/personal"),
       api<CoverageReport>("/analytics/coverage").catch(() => null),
     ]);
+    gaps = await api<ResumeGaps>("/analytics/resume-gaps").catch(() => null);
   } catch (e) {
     return <p className="text-sm text-red-500">API unreachable: {String(e)}</p>;
   }
@@ -107,6 +110,8 @@ export default async function AnalyticsPage() {
           </Card>
         </>
       )}
+
+      {gaps && gaps.jobs > 0 && <ResumeGapsCard gaps={gaps} />}
 
       <h2 className="pt-2 text-lg font-semibold">Your search</h2>
       <div className="grid gap-4 lg:grid-cols-2">

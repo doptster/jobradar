@@ -1,10 +1,12 @@
+import { ResumeGapsCard, type ResumeGaps } from "@/components/ResumeGapsCard";
 import { UploadResume } from "@/components/UploadResume";
 import { maybe, type LLMStatus, type Resume } from "@/lib/api";
 
 export default async function ResumePage() {
-  const [resume, llm] = await Promise.all([
+  const [resume, llm, gaps] = await Promise.all([
     maybe<Resume>("/resume").catch(() => null),
     maybe<LLMStatus>("/llm/status").catch(() => null),
+    maybe<ResumeGaps>("/analytics/resume-gaps").catch(() => null),
   ]);
   return (
     <section className="max-w-3xl">
@@ -49,6 +51,7 @@ export default async function ResumePage() {
           )}
         </div>
       )}
+      {gaps && gaps.jobs > 0 && <div className="mt-6"><ResumeGapsCard gaps={gaps} /></div>}
     </section>
   );
 }

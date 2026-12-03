@@ -5,9 +5,11 @@ from jobradar_analytics import (
     Coverage,
     MarketReport,
     PersonalReport,
+    ResumeGaps,
     coverage,
     market_report,
     personal_report,
+    resume_gaps,
 )
 from jobradar_core import registry
 from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
@@ -84,3 +86,14 @@ def response_chance(fp: str, s: SessionDep, cfg: ConfigDep) -> ResponseChance:
         model=f"{pred.name}" if learned or pred.name == "heuristic" else "heuristic (fallback)",
         trained_on=getattr(pred, "n", 0),
     )
+
+
+@router.get("/resume-gaps", response_model=ResumeGaps)
+def resume_gaps_route(s: SessionDep, cfg: ConfigDep) -> ResumeGaps:
+    """Across your top matches: what they keep asking for that your resume doesn't show."""
+    from jobradar_storage import DocumentRepo, JobFilter
+
+    impl = fit_impl(cfg)
+    items, _ = JobRepo(s).search_scored(JobFilter(fit_impl=impl, sort="fit", limit=60))
+    resume = DocumentRepo(s).latest("resume") or {}
+    return resume_gaps([(i.job, i.fit) for i in items], str(resume.get("text", "")))
