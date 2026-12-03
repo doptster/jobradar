@@ -26,6 +26,7 @@ members = [
     "jobradar-llm",
     "jobradar-normalizer",
     "jobradar-notify",
+    "jobradar-offers",
     "jobradar-orchestrator",
     "jobradar-prep",
     "jobradar-resume",
@@ -1008,6 +1009,7 @@ dependencies = [
     { name = "jobradar-career-match" },
     { name = "jobradar-core" },
     { name = "jobradar-llm" },
+    { name = "jobradar-offers" },
     { name = "jobradar-orchestrator" },
     { name = "jobradar-prep" },
     { name = "jobradar-resume" },
@@ -1030,6 +1032,7 @@ requires-dist = [
     { name = "jobradar-career-match", editable = "packages/career-match" },
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-llm", editable = "packages/llm" },
+    { name = "jobradar-offers", editable = "packages/offers" },
     { name = "jobradar-orchestrator", editable = "packages/orchestrator" },
     { name = "jobradar-prep", editable = "packages/prep" },
     { name = "jobradar-resume", editable = "packages/resume" },
@@ -1189,6 +1192,21 @@ dependencies = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "jobradar-core", editable = "packages/core" },
+]
+
+[[package]]
+name = "jobradar-offers"
+version = "0.1.0"
+source = { editable = "packages/offers" }
+dependencies = [
+    { name = "jobradar-core" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jobradar-core", editable = "packages/core" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]

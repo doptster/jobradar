@@ -94,6 +94,9 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               <button className={btn}>Set</button>
               {a.follow_up_on && <button name="clear" value="1" className={btn}>Clear</button>}
             </form>
+            {a.status === "offer" && (
+              <Link href={`/offers?app=${a.id}`} className={`${btn} mt-3 inline-block`}>Record this offer and compare</Link>
+            )}
             {a.allowed.length > 0 && (
               <form action={moveApplication} className="mt-3 flex flex-wrap gap-2">
                 <input type="hidden" name="id" value={a.id} />

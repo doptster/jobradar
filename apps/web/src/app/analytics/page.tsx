@@ -1,3 +1,4 @@
+import { RepliesCard } from "@/components/RepliesCard";
 import { ResumeGapsCard, type ResumeGaps } from "@/components/ResumeGapsCard";
 import { HBars, Legend, RangeBars, SERIES, StackedColumns } from "@/components/charts";
 import { api, STATUS_LABEL, type MarketReport, type PersonalReport, type Status } from "@/lib/api";
@@ -134,6 +135,7 @@ export default async function AnalyticsPage() {
           </Card>
         )}
       </div>
+      {me.what_gets_replies && <RepliesCard dims={me.what_gets_replies} />}
     </section>
   );
 }

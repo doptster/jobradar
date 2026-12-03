@@ -5,6 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from jobradar_core.models import Application, Contact, LogEntry, utcnow
+from jobradar_orchestrator.applied_with import SUBMITTED, record_applied_with
 from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
 from jobradar_tracker import COLUMNS, InvalidTransition, Reminder, allowed, reminders, transition
 from pydantic import BaseModel
@@ -58,6 +59,8 @@ def create_application(body: ApplicationCreate, s: SessionDep, cfg: ConfigDep) -
     if repo.for_job(body.job_fingerprint):
         raise HTTPException(409, "already tracked")
     a = repo.create(body.job_fingerprint, body.status)
+    if a.status in SUBMITTED:
+        record_applied_with(s, a.id, a.job_fingerprint)
     s.commit()
     return _out(a, s, fit_impl(cfg))
 
@@ -73,6 +76,8 @@ def move(app_id: str, body: TransitionIn, s: SessionDep, cfg: ConfigDep) -> Appl
     except InvalidTransition as e:
         raise HTTPException(409, str(e)) from e
     repo.save_transition(app_id, t)
+    if t.to_status in SUBMITTED:
+        record_applied_with(s, app_id, a.job_fingerprint)
     s.commit()
     return _out(updated, s, fit_impl(cfg))
 

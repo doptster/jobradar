@@ -7,6 +7,7 @@ const items = [
   { href: "/analytics", label: "Analytics" },
   { href: "/resume", label: "Resume" },
   { href: "/prep", label: "Interview prep" },
+  { href: "/offers", label: "Offers" },
   { href: "/tuning", label: "Tuning" },
   { href: "/settings", label: "Settings" },
   { href: "/welcome", label: "Setup wizard" },

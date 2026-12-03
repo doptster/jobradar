@@ -113,3 +113,36 @@ def test_send_digest_once_a_week_and_only_when_on(tmp_path, monkeypatch) -> None
         s.commit()
         r = send_digest(cfg, s, NOW + timedelta(days=7), notifier=n)
         assert not r.sent and r.reason == "Nothing new since the last digest."
+
+
+def test_applied_with_is_recorded_once(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from jobradar_core.models import ApplicationStatus, Job
+    from jobradar_orchestrator import applied_with_all, record_applied_with
+    from jobradar_storage import (
+        ApplicationRepo,
+        DocumentRepo,
+        JobRepo,
+        make_engine,
+        make_session_factory,
+    )
+    from jobradar_storage.db import Base
+
+    eng = make_engine(f"sqlite:///{tmp_path}/a.db")
+    Base.metadata.create_all(eng)
+    with make_session_factory(eng)() as s:
+        job = Job(title="Staff Engineer", company="Acme", url="u", sources=["greenhouse:1"])
+        JobRepo(s).upsert(job)
+        DocumentRepo(s).save("resume", {"text": "cv"})
+        DocumentRepo(s).save("tailored_resume", {"x": 1}, job_fingerprint=job.fingerprint)
+        app = ApplicationRepo(s).create(job.fingerprint, ApplicationStatus.APPLIED)
+        snap = record_applied_with(s, app.id, job.fingerprint)
+        assert (
+            snap
+            and snap["tailored"]
+            and not snap["cover_letter"]
+            and snap["source"] == "greenhouse"
+        )
+        assert snap["resume"].startswith("Resume of ")
+        DocumentRepo(s).save("resume", {"text": "cv v2"})
+        assert record_applied_with(s, app.id, job.fingerprint) is None  # first snapshot stays
+        assert applied_with_all(s)[app.id]["resume"] == snap["resume"]

@@ -14,6 +14,7 @@ from .routers import (
     inbox,
     jobs,
     notify,
+    offers,
     preferences,
     prep,
     salary,
@@ -39,3 +40,4 @@ app.include_router(salary.router)
 app.include_router(companies.router)
 app.include_router(boards.router)
 app.include_router(notify.router)
+app.include_router(offers.router)

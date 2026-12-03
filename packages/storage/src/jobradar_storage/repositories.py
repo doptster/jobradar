@@ -457,6 +457,29 @@ class DocumentRepo:
         row = self.s.scalar(stmt.order_by(DocumentRow.id.desc()).limit(1))
         return row.data if row else None
 
+    def latest_row(
+        self, kind: str, job_fingerprint: str | None = None
+    ) -> tuple[int, datetime] | None:
+        """(id, created_at) of the latest document, e.g. to name a resume version."""
+        stmt = select(DocumentRow).where(DocumentRow.kind == kind)
+        stmt = stmt.where(
+            DocumentRow.job_fingerprint == job_fingerprint
+            if job_fingerprint is not None
+            else DocumentRow.job_fingerprint.is_(None)
+        )
+        row = self.s.scalar(stmt.order_by(DocumentRow.id.desc()).limit(1))
+        return (row.id, row.created_at) if row else None
+
+    def latest_each_keyed(self, kind: str) -> dict[str, dict[str, Any]]:
+        rows = self.s.scalars(
+            select(DocumentRow).where(DocumentRow.kind == kind).order_by(DocumentRow.id.desc())
+        )
+        out: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            if r.job_fingerprint is not None:
+                out.setdefault(r.job_fingerprint, r.data)
+        return out
+
     def latest_each(self, kind: str) -> list[dict[str, Any]]:
         """The latest document of `kind` for each key (e.g. one mock session per application)."""
         rows = self.s.scalars(

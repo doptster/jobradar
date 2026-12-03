@@ -246,3 +246,35 @@ def test_whats_new_closed_and_salaries() -> None:
     # naive timestamps (SQLite) count as UTC
     naive = since.replace(tzinfo=None)
     assert len(salary_changes(list(jobs.values()), naive)) == 1
+
+
+def test_what_gets_replies_compares_only_big_enough_groups() -> None:
+    from jobradar_analytics.personal import MIN_GROUP, UNKNOWN, what_gets_replies
+
+    # 6 tailored (4 replies, 2 interviews), 5 not tailored (1 reply), 2 from before tracking
+    apps, snaps = [], {}
+    for i in range(6):
+        path = (
+            [S.APPLIED, S.SCREENING] + ([S.INTERVIEWING] if i < 2 else []) if i < 4 else [S.APPLIED]
+        )
+        apps.append(_app(i, path))
+        snaps[f"a{i}"] = {"tailored": True, "cover_letter": i < 2, "level": "staff"}
+    for i in range(6, 11):
+        apps.append(_app(i, [S.APPLIED, S.SCREENING] if i == 6 else [S.APPLIED, S.REJECTED]))
+        snaps[f"a{i}"] = {"tailored": False, "cover_letter": False, "level": "staff"}
+    apps += [
+        _app(11, [S.APPLIED]),
+        _app(12, [S.APPLIED, S.SCREENING]),
+        _app(13, []),
+    ]  # 13: not applied
+    dims = {d.key: d for d in what_gets_replies(apps, snaps)}
+    t = dims["tailored"]
+    assert t.comparable and [g.key for g in t.groups] == ["Tailored", "Not tailored", UNKNOWN]
+    tail = t.groups[0]
+    assert (tail.applied, tail.replied, tail.interviewed) == (6, 4, 2)
+    assert tail.reply_rate == round(4 / 6, 3) and "Tailored (67% of 6)" in t.note
+    letter = dims["cover_letter"]  # 2 with a letter: too few
+    assert not letter.comparable and f"{MIN_GROUP}+" in letter.note
+    assert not dims["level"].comparable and dims["level"].note == "Only one group so far."
+    r = personal_report(apps, {}, now=NOW, applied_with=snaps)
+    assert r.what_gets_replies[0].key == "tailored"

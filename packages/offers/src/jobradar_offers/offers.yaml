@@ -1,0 +1,66 @@
+# Take-home pay rules for comparing offers. ESTIMATES: check them against your own payslip
+# or a tax adviser. Each country lists the year the rates apply to and the official sources.
+# Only the standard reliefs are applied (listed per country); yours may be higher.
+
+MY:
+  currency: MYR
+  year: "YA 2025 (resident individual)"
+  sources:
+    - {title: "LHDN: income tax rates", url: "https://www.hasil.gov.my/en/individual/individual-life-cycle/income-declaration/tax-rate/"}
+    - {title: "KWSP: contribution rates", url: "https://www.kwsp.gov.my/en/employer/responsibilities/contribution-rate"}
+    - {title: "PERKESO: SOCSO and EIS", url: "https://www.perkeso.gov.my/"}
+  # chargeable income bands: [upper bound or null, rate]
+  brackets:
+    - [5000, 0.0]
+    - [20000, 0.01]
+    - [35000, 0.03]
+    - [50000, 0.06]
+    - [70000, 0.11]
+    - [100000, 0.19]
+    - [400000, 0.25]
+    - [600000, 0.26]
+    - [2000000, 0.28]
+    - [null, 0.30]
+  reliefs:
+    personal: 9000          # individual relief
+    retirement_max: 4000    # EPF part of the RM7,000 life insurance + EPF relief
+  rebate: {amount: 400, max_chargeable: 35000}
+  retirement:
+    name: EPF
+    employee: 0.11          # no wage ceiling
+    monthly_ceiling: null
+  social:                   # employee share on insured wages up to the ceiling (approximate)
+    - {name: SOCSO, rate: 0.005, monthly_ceiling: 6000}
+    - {name: EIS, rate: 0.002, monthly_ceiling: 6000}
+
+SG:
+  currency: SGD
+  year: "YA 2025 (tax resident: 183+ days in Singapore)"
+  sources:
+    - {title: "IRAS: individual income tax rates", url: "https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-residency-and-tax-rates/individual-income-tax-rates"}
+    - {title: "CPF: contribution rates and wage ceilings", url: "https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay"}
+  brackets:
+    - [20000, 0.0]
+    - [30000, 0.02]
+    - [40000, 0.035]
+    - [80000, 0.07]
+    - [120000, 0.115]
+    - [160000, 0.15]
+    - [200000, 0.18]
+    - [240000, 0.19]
+    - [280000, 0.195]
+    - [320000, 0.20]
+    - [500000, 0.22]
+    - [1000000, 0.23]
+    - [null, 0.24]
+  reliefs:
+    personal: 1000          # earned income relief (below 55)
+    retirement_max: null    # CPF relief = your CPF contributions
+  rebate: null
+  retirement:
+    name: CPF
+    employee: 0.20          # age 55 and below; citizens and PRs (PRs pay less in years 1-2)
+    monthly_ceiling: 8000   # ordinary wage ceiling from 1 Jan 2026
+    annual_ceiling: 102000  # all wages in a year, bonus included
+    skip_on_ep: true        # no CPF for Employment Pass holders
+  social: []

@@ -1,3 +1,55 @@
+# Run #12, Phase H: 4 Dec 2026 (choosing well: offer comparison, which resume works)
+
+- **Offer comparison** (nav → *Offers*; from a tracker card in Offer, *Record this offer and
+  compare*):
+  - **Per offer:** base pay a month, months paid a year (13 = a 13th month or AWS), target
+    bonus %, equity a year, allowances, and your own costs a month. For Singapore, an "On an
+    Employment Pass" box (no CPF); for Malaysia, "No EPF".
+  - **Take-home:**
+    - **Malaysia:** YA 2025 resident brackets, EPF 11%, SOCSO and EIS up to the RM 6,000
+      wage ceiling, the RM 9,000 personal relief, EPF relief up to RM 4,000, and the RM 400
+      rebate.
+    - **Singapore:** YA 2025 resident brackets, CPF 20% with the S$8,000 monthly and S$102,000
+      yearly ceilings (none on an EP), and the S$1,000 earned income relief.
+  - **Side by side** in your currency, sorted by what's left after your costs, with notes such
+    as "SG offer pays 1.8× the gross of KL offer, but leaves you 1.1× as much after tax and
+    your costs."
+  - **Rates** live in `packages/offers/src/jobradar_offers/offers.yaml`, with the LHDN, KWSP,
+    PERKESO, IRAS and CPF source links.
+  - **Limits:** these are estimates. Only the standard reliefs are counted: no spouse,
+    children, insurance or lifestyle reliefs, and no non-resident rates. Costs start blank
+    (there's no made-up cost-of-living index). Currency conversion uses JobRadar's
+    approximate rates.
+  - **Checked:** tests use worked bracket totals (MY tax on the first RM 100k is RM 9,400; SG
+    on the first S$80k is S$3,350, and on S$120k it's S$7,950).
+  - **Fix found on the way:** the currency rate was being rounded to cents before it was used,
+    which skewed SGD offers slightly. It's now exact.
+- **Which resume works** (Analytics → *What gets replies*):
+  - **When you apply** (a card moves to Applied or later, by hand or from an email
+    suggestion), JobRadar records what you applied with:
+    - which resume upload
+    - whether you tailored it, and whether there was a cover letter
+    - the title family, level and specialty, and the source
+  - **The card** shows reply and interview rates per group. It only compares groups with 5 or
+    more applications each, and otherwise says "too few to compare yet".
+  - **Older applications** have no record and show as "unknown". The record starts from this
+    version.
+- **Checked live** on the snapshot app: a KL offer and an SG EP offer, the table and notes,
+  tax checked by hand, desktop and 390px, no console errors.
+- **Needs you:** check one take-home figure against your own payslip.
+- **Preview:**
+  - **Offers tab:** the same calculation, a port checked identical to Python on 10 offers.
+    Offers are kept in this browser.
+  - **"What gets replies" card:** groups the preview tracker by level, track and specialty.
+    There's no tailoring in the preview.
+- **Code:**
+  - Modules: `packages/offers` (new), `orchestrator/applied_with.py` and
+    `analytics/personal.py` (`what_gets_replies`).
+  - API: `GET/PUT /offers` and `POST /offers/preview`.
+  - Web: `app/offers`, `components/OffersEditor.tsx` and `components/RepliesCard.tsx`.
+
+---
+
 # Run #12, Phase G: 4 Dec 2026 (winning the interview: outreach drafts, mock interview)
 
 - **Outreach drafts** (job page and tracker card → *Write to someone about this job*):

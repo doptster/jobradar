@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, apiFetch, type Contact, type MockGrade, type MockSession, type OutreachDraft, type OutreachKind, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
+import { api, apiFetch, type Comparison, type Contact, type MockGrade, type Offer, type OffersOut, type MockSession, type OutreachDraft, type OutreachKind, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -323,6 +323,7 @@ export async function sendTestDigest(): Promise<{ sent: boolean; reason: string 
 
 async function detail(res: Response): Promise<string> {
   const b = await res.json().catch(() => ({}));
+  if (Array.isArray(b.detail)) return b.detail.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(-1)[0]}: ${e.msg}`).join("; ");
   return typeof b.detail === "string" ? b.detail : `failed (${res.status})`;
 }
 
@@ -349,5 +350,17 @@ export async function answerMock(appId: string, index: number, answer: string): 
   const res = await apiFetch(`/prep/mock/${appId}/answer`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ index, answer }) });
   if (!res.ok) return { error: await detail(res) };
   revalidatePath("/prep");
+  return res.json();
+}
+
+export async function previewOffers(offers: Offer[]): Promise<Comparison | { error: string }> {
+  const res = await apiFetch(`/offers/preview`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(offers) });
+  return res.ok ? res.json() : { error: await detail(res) };
+}
+
+export async function saveOffers(offers: Offer[]): Promise<OffersOut | { error: string }> {
+  const res = await apiFetch(`/offers`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(offers) });
+  if (!res.ok) return { error: await detail(res) };
+  revalidatePath("/offers");
   return res.json();
 }

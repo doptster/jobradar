@@ -209,7 +209,10 @@ export type PersonalReport = {
   by_source: Segment[];
   median_days_to_response: number | null;
   stale: { application_id: string; title: string; company: string; days_since_applied: number }[];
+  what_gets_replies?: ReplyDimension[];
 };
+export type ReplyGroup = { key: string; applied: number; replied: number; interviewed: number; reply_rate: number; interview_rate: number };
+export type ReplyDimension = { key: string; label: string; groups: ReplyGroup[]; comparable: boolean; note: string };
 
 export type Region = { country: string; cities: string[]; remote: boolean };
 export type Prefs = {
@@ -233,6 +236,11 @@ export type NotifyPrefs = { enabled: boolean; channel: "email" | "telegram"; ema
 export type OutreachKind = "referral" | "hiring_manager" | "recruiter_reply" | "follow_up" | "thank_you";
 export type OutreachKindInfo = { kind: OutreachKind; label: string; when: string };
 export type OutreachDraft = { kind: OutreachKind; label: string; subject: string; body: string; source: "llm" | "template"; warnings: string[]; impl: string };
+export type Offer = { id: string; label: string; application_id: string | null; country: "MY" | "SG"; currency: string; base_monthly: number; months_per_year: number; bonus_pct: number; equity_per_year: number; allowances_monthly: number; on_ep: boolean; no_retirement: boolean; costs_monthly: number; notes: string };
+export type TakeHome = { offer_id: string; currency: string; gross: number; retirement: number; social: number; tax: number; net: number; costs: number; left: number; lines: { label: string; year: number }[]; notes: string[]; effective_tax_rate: number };
+export type OfferRow = { offer: Offer; result: TakeHome; gross: number; net: number; left: number; net_monthly: number; left_monthly: number };
+export type Comparison = { currency: string; rows: OfferRow[]; notes: string[]; sources: Record<string, { title: string; url: string }[]>; years: Record<string, string> };
+export type OffersOut = { offers: Offer[]; comparison: Comparison };
 export type DigestPreview = { since: string; last_sent: string | null; subject: string; text: string; html: string; empty: boolean; secret_set: boolean; secret_env: string };
 export type Choice = "want" | "ok" | "hide";
 export type VisaChoice = "ignore" | "ok" | "hide";

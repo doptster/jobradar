@@ -12,6 +12,7 @@ from jobradar_analytics import (
     resume_gaps,
 )
 from jobradar_core import registry
+from jobradar_orchestrator import applied_with_all
 from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
 from pydantic import BaseModel
 
@@ -55,7 +56,7 @@ def coverage_route(s: SessionDep, cfg: ConfigDep) -> CoverageOut:
 def personal(s: SessionDep) -> PersonalReport:
     apps = ApplicationRepo(s).list()
     jobs = JobRepo(s).get_many([a.job_fingerprint for a in apps])
-    return personal_report(apps, jobs)
+    return personal_report(apps, jobs, applied_with=applied_with_all(s))
 
 
 class ResponseChance(BaseModel):

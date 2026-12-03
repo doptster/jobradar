@@ -24,6 +24,8 @@ from jobradar_storage.db import EmailEventRow
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .applied_with import SUBMITTED, record_applied_with
+
 log = logging.getLogger(__name__)
 
 
@@ -112,6 +114,8 @@ def accept_suggestion(s: Session, event_id: int) -> str:
             app.id, StatusTransition(from_status=app.status, to_status=to, note=note)
         )
         app_id = app.id
+        if to in SUBMITTED:
+            record_applied_with(s, app.id, app.job_fingerprint)
     else:
         # applied outside JobRadar: create a placeholder job so it shows on the board
         job = Job(
