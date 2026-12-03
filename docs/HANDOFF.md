@@ -1,3 +1,28 @@
+# Run #11, Phase C2: 3 Dec 2026 (company pages)
+
+- **Click any company name** (in the job list or on a job page) to open its page:
+  - its open jobs, best fit first, and how many have closed
+  - new postings per week for the last 12 weeks
+  - visa and who-may-apply limits across its jobs, e.g. "No visa sponsorship on 2 of 9"
+  - its job board: "you watch it", or **Find its job board** then **Watch this board**
+  - your applications there
+  - what employees say (the same reviews panel as the job page)
+- **Recruiter posts that may be this company:** a recruiter post is listed only under the
+  company whose job posts it reads *most* like, with a clear margin over the next closest
+  company. The reasons are shown, e.g. "headquartered in Singapore", "same domain".
+  - **Why so strict:** a looser version matched the same generic recruiter posts to Grab,
+    Airwallex and Bybit alike.
+  - **On the current snapshot:** no stored company resembles your Head of Engineering
+    InsurTech client, so nothing is guessed for it. That's the honest result; it will change
+    as more companies are crawled.
+  - Agency names starting with "Talent" now count as recruiters.
+- **Code:** `packages/orchestrator/src/jobradar_orchestrator/companies.py`,
+  `GET /companies/{name}`, `POST /companies/{name}/find-board`.
+- **Preview:** company pages from the snapshot: jobs, postings by week (posting dates), visa
+  limits and review links. Recruiter guesses are app-only.
+
+---
+
 # Run #11, Phase C1: 3 Dec 2026 (better Malaysian salary estimates)
 
 - **Where Malaysia stands:** the snapshot has 209 listed Singapore salaries (mostly
