@@ -36,6 +36,7 @@ from jobradar_core.models import (
     RawJob,
     SalaryRange,
     SearchQuery,
+    company_key,
     utcnow,
 )
 from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFilter, JobRepo
@@ -164,6 +165,11 @@ class _Tuning:
         )
 
 
+def _title_overlap(a: str, b: str) -> float:
+    ta, tb = (set(re.findall(r"[a-z0-9]+", x.lower())) for x in (a, b))
+    return len(ta & tb) / len(ta | tb) if ta and tb else 0.0
+
+
 def specialty_choices(cfg: AppConfig, mine: list[str]) -> dict[str, str]:
     """want / ok / hide per specialty: your saved choice, else "want" for your resume's
     specialties and their adjacent ones (all of them if the resume shows none), else "ok"."""
@@ -278,22 +284,38 @@ class CrawlPipeline:
         res.fetched = len(raws)
         return list(raws.values()), ok_sources
 
-    def wanted(self, job: Job) -> bool:
+    def families(self) -> set[str | None]:
+        """Title families of the (expanded) search titles; they decide which jobs are relevant."""
+        if not self._families:
+            self._families = {self.expander.classify(t).family for t in self.titles()} - {None}
+        return self._families
+
+    def why_not(self, job: Job) -> list[tuple[str, str]]:
+        """Why the crawl would drop this job, as (code, detail) pairs; empty = it's kept.
+        This is the one filter `wanted()` uses, so explanations can't drift from it."""
         s = self.cfg.search
+        out: list[tuple[str, str]] = []
         countries = {r.country for r in s.regions}
         remote_ok = any(r.remote for r in s.regions)
         if job.country not in countries and not (
             remote_ok and job.work_mode == "remote" and _OPEN_REGION.search(job.location or "")
         ):
-            return False
+            out.append(("country", job.country.value))
         low_title = job.title.lower()
-        if any(k.lower() in low_title for k in s.exclude_keywords):
-            return False
+        kw = next((k for k in s.exclude_keywords if k.lower() in low_title), None)
+        if kw:
+            out.append(("keyword", kw))
         if job.company.lower() in {c.lower() for c in s.exclude_companies}:
-            return False
+            out.append(("company", job.company))
         if s.levels and job.level not in s.levels and job.level is not Level.UNKNOWN:
-            return False
-        return not self._families or job.title_family in self._families
+            out.append(("level", job.level.value))
+        fams = self.families()
+        if fams and job.title_family not in fams:
+            out.append(("family", job.title_family or "not a software role"))
+        return out
+
+    def wanted(self, job: Job) -> bool:
+        return not self.why_not(job)
 
     def enrich(self, job: Job) -> Job:
         info = self.expander.classify(job.title, job.description)
@@ -340,6 +362,44 @@ class CrawlPipeline:
             )
         except KeyError:
             return rng
+
+    def ingest_manual(self, raw: RawJob) -> tuple[Job, FitScore, bool]:
+        """Add one job you found yourself (a recruiter DM, a link): the same steps as a crawl
+        for a single job, then score and save it. Returns (job, fit, already_in_list)."""
+        job = self.enrich(self.normalizer.normalize(raw))
+        repo = JobRepo(self.s)
+        if self.salary and not job.salary:
+            try:
+                job = self.estimate_salaries([job], repo.listed_salaries())[0]
+            except Exception:
+                log.exception("salary estimate for a manual job failed")
+        # the same job may already be in the list under a slightly different title or city
+        key = company_key(job.company)
+        twin = repo.get(job.fingerprint) or next(
+            (
+                j
+                for j in repo.search(JobFilter(limit=5000))[0]
+                if company_key(j.company) == key
+                and j.country == job.country
+                and _title_overlap(j.title, job.title) >= 0.85
+            ),
+            None,
+        )
+        now = utcnow()
+        if twin is not None:  # the configured deduper merges it into the stored job
+            job = self.deduper.dedupe([twin, job], {})[0]
+        job = job.model_copy(
+            update={
+                "first_seen": twin.first_seen if twin else now,
+                "last_seen": now,
+                "active": True,
+            }
+        )
+        repo.upsert(job)
+        fs = self.score_jobs([job])[0][1]
+        FitScoreRepo(self.s).upsert(job.fingerprint, fs)
+        self.s.commit()
+        return job, fs, twin is not None
 
     def active_jobs(self) -> list[Job]:
         repo, jobs, offset = JobRepo(self.s), [], 0
@@ -401,8 +461,8 @@ class CrawlPipeline:
     # ---- run ----------------------------------------------------------------
     def run(self) -> CrawlResult:
         res = CrawlResult(run_id=str(uuid.uuid4()))
-        # families of the (expanded) search titles decide which jobs are relevant
-        self._families = {self.expander.classify(t).family for t in self.titles()} - {None}
+        self._families = set()
+        self.families()
         run_row = CrawlRunRow(id=res.run_id, started_at=utcnow(), errors={})
         self.s.add(run_row)
         self.s.commit()  # visible as "running" while the crawl is in progress

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, timedelta
 from typing import Any
 
 from jobradar_core.models import (
@@ -103,9 +104,22 @@ class JobRepo:
         )
         return [Job.model_validate(r.data) for r in rows]
 
+    #: Sources a crawl doesn't re-fetch every run: jobs only from these aren't expired for being
+    #: unseen, but after KEEP_UNSEEN_DAYS without a sighting.
+    NOT_RECRAWLED = ("manual", "email_alerts")
+    KEEP_UNSEEN_DAYS = 30
+
     def mark_inactive_except(self, seen: set[str]) -> int:
         n = 0
+        cutoff = utcnow() - timedelta(days=self.KEEP_UNSEEN_DAYS)
         for row in self.s.scalars(select(JobRow).where(JobRow.active.is_(True))):
+            sources = row.data.get("sources") or []
+            only_not_recrawled = bool(sources) and all(
+                str(x).split(":", 1)[0] in self.NOT_RECRAWLED for x in sources
+            )
+            last = row.last_seen if row.last_seen.tzinfo else row.last_seen.replace(tzinfo=UTC)
+            if only_not_recrawled and last >= cutoff:
+                continue
             if row.fingerprint not in seen:
                 row.active = False
                 row.data = {**row.data, "active": False}

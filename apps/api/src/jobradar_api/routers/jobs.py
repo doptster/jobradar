@@ -5,10 +5,11 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from jobradar_core.fx import convert
 from jobradar_core.models import Country, Level
-from jobradar_storage import ApplicationRepo, FitScoreRepo, JobFilter, JobRepo
+from jobradar_orchestrator.manual import Diagnosis, Parsed, diagnose, manual_raw, parse_text
+from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFilter, JobRepo
 from pydantic import BaseModel
 
-from ..deps import ConfigDep, SessionDep, fit_impl
+from ..deps import ConfigDep, LLMDep, SessionDep, fit_impl
 from ..schemas import JobOut, JobPage
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -157,3 +158,101 @@ def get_job(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> JobOut:
             "application_status": a.status if a else None,
         }
     )
+
+
+# ---- jobs you add yourself (recruiter DMs, links), and why the crawl missed them ----
+
+
+class ParseIn(BaseModel):
+    text: str
+
+
+class ManualIn(BaseModel):
+    title: str
+    description: str
+    company: str = ""
+    url: str = ""
+    location: str = ""
+    country: Country | None = None
+    salary_min: float | None = None
+    salary_max: float | None = None
+    salary_currency: str | None = None
+
+
+class ManualOut(BaseModel):
+    fingerprint: str
+    diagnosis: Diagnosis
+
+
+PARSE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["title", "company", "location", "country"],
+    "properties": {
+        "title": {"type": "string"},
+        "company": {"type": "string", "description": "employer; empty if a recruiter hides it"},
+        "location": {"type": "string", "description": "city, country"},
+        "country": {"type": "string", "enum": ["MY", "SG", "OTHER", ""]},
+    },
+}
+
+
+@router.post("/manual/parse", response_model=Parsed)
+def parse_manual(body: ParseIn, llm: LLMDep) -> Parsed:
+    """Best guess at title, company and location from pasted job text (you can edit them).
+    Uses the configured LLM when there is one, otherwise a simple heuristic."""
+    guess = parse_text(body.text)
+    if llm is None:
+        return guess
+    try:
+        import json
+
+        from jobradar_core.contracts import LLMMessage
+
+        reply = llm.complete(
+            [
+                LLMMessage(
+                    role="user",
+                    content="From this job post, extract the job title, the employer (empty if a "
+                    "recruiter doesn't name the client), the location and the country code.\n\n"
+                    + body.text[:8000],
+                )
+            ],
+            json_schema=PARSE_SCHEMA,
+            max_tokens=400,
+        )
+        d = json.loads(reply)
+        country = d.get("country") or None
+        return Parsed(
+            title=d.get("title") or guess.title,
+            company=d.get("company") or "",
+            location=d.get("location") or guess.location,
+            country=Country(country) if country in {"MY", "SG", "OTHER"} else guess.country,
+        )
+    except Exception:  # the heuristic is always a fine fallback
+        return guess
+
+
+@router.post("/manual", response_model=ManualOut, status_code=201)
+def add_manual(body: ManualIn, s: SessionDep, cfg: ConfigDep) -> ManualOut:
+    """Add a job you found yourself. It's scored like any other job, and the reply says why
+    the crawl didn't show it (and how to catch jobs like it next time)."""
+    from jobradar_orchestrator import CrawlPipeline
+
+    if not body.title.strip() or len(body.description.strip()) < 40:
+        raise HTTPException(422, "add the job title and paste the job description")
+    raw = manual_raw(**body.model_dump())
+    pipe = CrawlPipeline(cfg, s)
+    job, fit, in_list = pipe.ingest_manual(raw)
+    diag = diagnose(cfg, job, fit, pipe.why_not(job), in_list)
+    DocumentRepo(s).save("manual_diagnosis", diag.model_dump(), job_fingerprint=job.fingerprint)
+    s.commit()
+    return ManualOut(fingerprint=job.fingerprint, diagnosis=diag)
+
+
+@router.get("/{fingerprint}/diagnosis", response_model=Diagnosis)
+def get_diagnosis(fingerprint: str, s: SessionDep) -> Diagnosis:
+    data = DocumentRepo(s).latest("manual_diagnosis", fingerprint)
+    if data is None:
+        raise HTTPException(404, "no diagnosis for this job")
+    return Diagnosis.model_validate(data)

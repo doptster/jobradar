@@ -67,3 +67,16 @@ def test_engineering_manager_needs_evidence_too() -> None:
     assert T.classify("Engineering Manager", "Lead the metal fabrication workshop.").family is None
     swe = "Lead 8 engineers building Kotlin microservices on AWS and Kubernetes."
     assert T.classify("Engineering Manager", swe).family == "engineering"
+
+
+def test_head_of_engineering_described_in_delivery_terms_is_software() -> None:
+    delivery = (
+        "Own sprint cadences and release dates across squads. Implement pragmatic practices "
+        "across CI/CD, testing, and code reviews. Review and debug code alongside the team. "
+        "8+ years in software engineering."
+    )
+    info = T.classify("Head of Engineering", delivery)
+    assert info.family == "engineering" and info.level.value == "head"
+    # still not software: a plant's engineering head
+    plant = "Lead the maintenance and production engineering teams at our palm oil mill."
+    assert T.classify("Head of Engineering", plant).family is None

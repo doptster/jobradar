@@ -1,0 +1,19 @@
+About the job
+About the ClientOur client is an award-winning InsurTech enterprise provider headquartered in Singapore. Operating across Distribution and Claims / ClaimHub, their platform powers digital insurance distribution, partner integrations, and automated claims management globally.
+The RoleSeeking a delivery-focused Head of Engineering (KL-based) to take full accountability for engineering delivery and team execution across both product lines. Reporting directly to the CEO, you will lead distributed squads across Malaysia, Indonesia, Singapore, and the Philippines to drive velocity, predictability, and operational rigor.
+Key ResponsibilitiesDelivery & Execution
+Own end-to-end scope, estimates, committed dates, and release cadences for Distribution and Claims.
+Establish predictable sprint cadences, capacity views, and engineering standards with high accountability.
+Drive partner integration builds (insurers, distributors, claims) and legacy platform modernization.
+People & Leadership
+Manage, mentor, and elevate delivery leads and QA across regional squads (MY, SG, ID, PH).
+Drive hiring, performance management, and team structure optimization.
+Engineering Excellence
+Implement pragmatic practices across CI/CD, testing, and code reviews.
+Deploy AI-assisted development tools at team scale to maximize output.
+RequirementsMust-Haves
+Experience: 8+ years in software engineering, with 3+ years leading teams of 10+ (including managing leads).
+Technical Depth: Hands-on ability to review and debug code alongside the team.
+Regional Experience: Track record managing distributed squads across Southeast Asia.
+Nice-to-Haves
+Scaleup experience in InsurTech, claims, payments, or fintech.

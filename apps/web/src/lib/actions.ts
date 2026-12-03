@@ -183,3 +183,33 @@ export async function searchReviews(formData: FormData) {
   await fetch(`${API_URL}/prep/reviews?${q}`, { method: "POST" });
   revalidatePath(`/jobs/${formData.get("fp")}`);
 }
+
+export type ManualFields = { title: string; company: string; location: string; country: string | null };
+
+/** Best guess at title / company / location from pasted job text (heuristic, or the LLM). */
+export async function parseManual(text: string): Promise<ManualFields | { error: string }> {
+  const res = await fetch(`${API_URL}/jobs/manual/parse`, json({ text }));
+  return res.ok ? res.json() : { error: `couldn't read the text (${res.status})` };
+}
+
+/** Add a job you found yourself; on success, go to its page (which explains the miss). */
+export async function addManual(body: Record<string, unknown>): Promise<{ error?: string; fingerprint?: string }> {
+  const res = await fetch(`${API_URL}/jobs/manual`, json(body));
+  if (!res.ok) {
+    const b = await res.json().catch(() => ({}));
+    return { error: typeof b.detail === "string" ? b.detail : `couldn't add it (${res.status})` };
+  }
+  const out = await res.json();
+  revalidatePath("/", "layout");
+  return { fingerprint: out.fingerprint };
+}
+
+/** "Watch this board": add a company board found by the diagnosis to your watchlist. */
+export async function watchBoard(formData: FormData) {
+  const ats = String(formData.get("ats")), board = String(formData.get("board"));
+  const cur = (await api<PrefsOut>("/preferences")).preferences;
+  const src = cur.sources[ats] ?? { enabled: true, boards: [] };
+  const boards = Array.from(new Set([...(src.boards ?? []), board]));
+  await savePreferences({ ...cur, sources: { ...cur.sources, [ats]: { ...src, enabled: true, boards } } });
+  revalidatePath(`/jobs/${formData.get("fp")}`);
+}

@@ -83,7 +83,11 @@ _SOFTWARE_TITLE = re.compile(
 _SOFTWARE_EVIDENCE = re.compile(
     r"\b(software|microservices?|api|backend|frontend|cloud|aws|gcp|azure|kubernetes|docker|"
     r"python|java|golang|go|typescript|javascript|react|node|kotlin|scala|rust|sql|ci/cd|"
-    r"git|distributed systems?|system design|code review)\b",
+    r"git|distributed systems?|system design|code reviews?|"
+    # software delivery words, so management roles that talk process rather than tech
+    # ("Head of Engineering": sprints, code reviews, squads) aren't mistaken for non-software
+    r"sprints?|scrum|agile|squads?|debug\w*|deploy\w*|saas|devops|tech stack|"
+    r"product engineering|engineering teams?)\b",
     _I,
 )
 
@@ -182,7 +186,7 @@ _LADDER = [
 
 class TaxonomyExpander:
     name = "taxonomy"
-    version = "0.1.0"
+    version = "0.1.1"
 
     def __init__(self, extra_titles: dict[str, list[str]] | None = None, **_: object) -> None:
         """`extra_titles` lets config add synonyms per level, e.g. {"staff": ["Staff SRE"]}."""

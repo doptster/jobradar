@@ -6,10 +6,11 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { trackJob } from "@/lib/actions";
-import { api, maybe, since, type CompanyReviews, type DeepCompare, type Job, type LLMStatus, type PrepBrief } from "@/lib/api";
+import { api, maybe, since, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type PrepBrief } from "@/lib/api";
 import { RoleMatchPanel } from "@/components/RoleMatchPanel";
 import { PrepBriefPanel } from "@/components/PrepBriefPanel";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
+import { DiagnosisPanel } from "@/components/DiagnosisPanel";
 
 type ChanceInfo = { probability: number; model: string; trained_on: number };
 
@@ -28,6 +29,8 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
     maybe<DeepCompare>(`/jobs/${fp}/deep-compare`).catch(() => null),
     maybe<LLMStatus>("/llm/status").catch(() => null),
   ]);
+  const manual = job.sources.some((s) => s.startsWith("manual:"));
+  const diagnosis = manual ? await maybe<Diagnosis>(`/jobs/${fp}/diagnosis`).catch(() => null) : null;
   const [brief, reviews] = await Promise.all([
     maybe<PrepBrief>(`/prep/brief/${fp}`).catch(() => null),
     maybe<CompanyReviews>(`/prep/reviews?company=${encodeURIComponent(job.company)}`).catch(() => null),
@@ -50,6 +53,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
           <p className="mt-1 text-sm text-fg-muted"><Chance fit={job.fit} long />{chance && !chance.model.startsWith("heuristic") && ` · learned from your ${chance.trained_on} outcomes`}</p>
         </div>
       </header>
+      {diagnosis && <DiagnosisPanel d={diagnosis} fp={job.fingerprint} />}
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href={`/jobs/${job.fingerprint}/apply`} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white">Tailor & apply</Link>

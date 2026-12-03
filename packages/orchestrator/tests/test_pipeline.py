@@ -196,3 +196,103 @@ def test_salary_estimates_fill_gaps(session: Session) -> None:
     assert (
         sg.salary_estimate.local_max is not None and sg.salary_estimate.local_max < 2
     )  # MYR 2 -> SGD
+
+
+# ---- jobs you add yourself, and why the crawl missed them ----
+
+
+def test_why_not_reasons_match_wanted(session: Session) -> None:
+    pipe = CrawlPipeline(_cfg(), session)
+    raws = list(FakeSource().search(None))  # type: ignore[arg-type]
+    jobs = [pipe.enrich(pipe.normalizer.normalize(r)) for r in raws]
+    reasons = {j.title + "|" + j.country.value: pipe.why_not(j) for j in jobs}
+    assert all(pipe.wanted(j) == (not pipe.why_not(j)) for j in jobs)
+    assert reasons["Staff Engineer|OTHER"] == [("country", "OTHER")]
+    assert reasons["Product Designer|SG"][0][0] == "family"
+    assert reasons["Software Engineer Intern|SG"] == [("keyword", "intern")]
+
+
+def test_manual_job_from_a_recruiter_dm_is_scored_and_explained(session: Session) -> None:
+    from jobradar_orchestrator.manual import diagnose, manual_raw, parse_text
+
+    text = (Path(__file__).parent / "fixtures" / "recruiter_head_of_eng.txt").read_text()
+    guess = parse_text(text)
+    assert (guess.title, guess.country, guess.company) == ("Head of Engineering", Country.MY, "")
+    cfg = _cfg()
+    pipe = CrawlPipeline(cfg, session)
+    raw = manual_raw(
+        title=guess.title,
+        description=text,
+        url="https://www.linkedin.com/jobs/view/4495816841/",
+        location=guess.location,
+        country=guess.country,
+    )
+    job, fit, in_list = pipe.ingest_manual(raw)
+    assert not in_list and job.sources[0].startswith("manual:") and fit.score == 40
+    d = diagnose(cfg, job, fit, pipe.why_not(job), in_list, probe=False)
+    codes = [r.code for r in d.reasons]
+    assert codes[:2] == ["site", "recruiter"] and "LinkedIn" in d.reasons[0].text
+    assert "below_bar" in codes and not d.apply_now
+    stored = JobRepo(session).get(job.fingerprint)
+    assert stored and stored.company == "Recruiter (client not named)"
+
+
+def test_manual_job_level_reason_and_duplicate(session: Session) -> None:
+    from jobradar_orchestrator.manual import diagnose, manual_raw
+
+    CrawlPipeline(_cfg(), session).run()  # stores Staff Engineer @ Acme SG
+    cfg = _cfg()
+    cfg.search.levels = [Level.LEAD]
+    pipe = CrawlPipeline(cfg, session)
+    raw = manual_raw(
+        title="Staff Engineer",
+        company="Acme",
+        description="python " * 20,
+        url="https://acme.example/jobs/1",
+        country=Country.SG,
+    )
+    job, fit, in_list = pipe.ingest_manual(raw)
+    assert in_list  # same company + title + country as the crawled job
+    d = diagnose(cfg, job, fit, pipe.why_not(job), in_list, probe=False)
+    codes = [r.code for r in d.reasons]
+    assert codes[0] == "in_list" and "level" in codes and "not_watched" in codes
+
+
+def test_manual_and_alert_jobs_survive_crawls_then_expire(session: Session) -> None:
+    from datetime import timedelta
+
+    from jobradar_core.models import utcnow
+    from jobradar_orchestrator.manual import manual_raw
+    from jobradar_storage.db import JobRow
+
+    pipe = CrawlPipeline(_cfg(), session)
+    job, _, _ = pipe.ingest_manual(
+        manual_raw(title="Lead Engineer", company="Beta", description="x" * 60, country=Country.MY)
+    )
+    CrawlPipeline(_cfg(), session).run()
+    assert JobRepo(session).get(job.fingerprint).active  # type: ignore[union-attr]
+    row = session.get(JobRow, job.fingerprint)
+    assert row is not None
+    row.last_seen = utcnow() - timedelta(days=31)
+    session.commit()
+    CrawlPipeline(_cfg(), session).run()
+    assert not JobRepo(session).get(job.fingerprint).active  # type: ignore[union-attr]
+
+
+def test_find_board_tries_each_ats(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jobradar_orchestrator import manual
+
+    class Board:
+        countries = ("my",)
+
+        def __init__(self, ats: str) -> None:
+            self.ats = ats
+
+        def fetch_board(self, board: str) -> list[int]:
+            if self.ats != "lever":
+                raise RuntimeError("404")
+            return [1, 2, 3]
+
+    monkeypatch.setattr(manual.registry, "create", lambda kind, ats, **kw: Board(ats))
+    hit = manual.find_board("Acme Pay Pte. Ltd.")
+    assert hit and (hit.ats, hit.board, hit.jobs) == ("lever", "acmepay", 3)

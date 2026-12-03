@@ -64,9 +64,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             </p>
           )}
         </div>
+        <div className="flex gap-2">
+        <Link href="/jobs/new" className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Add a job</Link>
         <form action={crawlNow}>
           <button className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Crawl now</button>
         </form>
+        </div>
       </header>
 
       {!onboarded && (
@@ -133,7 +136,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               <div className="text-sm text-fg-muted">
                 {j.company} · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} /></div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} />{j.sources.some((x) => x.startsWith("manual:")) && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">Added by you</span>}</div>
               {why ? (
                 <p className="mt-1 text-xs"><span className="mr-1 rounded bg-good px-1.5 py-0.5 font-medium text-white">Apply now</span><span className="text-fg-muted">{why}</span></p>
               ) : j.fit && j.fit.reasons.length > 0 && (

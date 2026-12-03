@@ -18,6 +18,7 @@ LABELS: dict[str, str] = {
     "ashby": "Company boards: Ashby",
     "smartrecruiters": "Company boards: SmartRecruiters",
     "email_alerts": "Job-alert emails (LinkedIn, JobStreet)",
+    "manual": "Added by you",
     "web_search": "Web search of career pages",
     "linkedin": "LinkedIn (scraper, opt-in)",
     "indeed": "Indeed (scraper, opt-in)",
