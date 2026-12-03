@@ -29,6 +29,10 @@ that JobRadar never showed. **Why it was missed:**
 - **Coverage card:** counts these jobs as "Added by you", which shows how often the crawl
   misses jobs you care about.
 
+**Salary later:** jobs you added get an **Add salary / Edit salary** button next to their salary
+line (from / to / currency, per month), e.g. after the recruiter call. It's converted like a
+listed salary, and the fit, Apply now and the diagnosis update. Clear removes it.
+
 **Bug fixed on the way:** jobs that came only from alert emails (or now, manual adds) were marked
 closed at the next crawl, because those sources aren't re-fetched every run. They now stay
 until 30 days after they were last seen.
