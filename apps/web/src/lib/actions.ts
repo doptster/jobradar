@@ -225,3 +225,9 @@ export async function setManualSalary(fp: string, body: { salary_min: number | n
   revalidatePath("/", "layout");
   return {};
 }
+
+export async function saveCallNotes(fp: string, text: string): Promise<{ error?: string; at?: string }> {
+  const res = await fetch(`${API_URL}/prep/call/${fp}/notes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  if (!res.ok) return { error: `couldn't save (${res.status})` };
+  return res.json();
+}

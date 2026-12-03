@@ -17,6 +17,7 @@ from jobradar_prep import (
     QA,
     Band,
     BankItem,
+    CallPrep,
     Dossier,
     PrepBrief,
     PrepPlan,
@@ -26,6 +27,7 @@ from jobradar_prep import (
     band_for,
     build_dossier,
     build_plan,
+    call_prep,
     generate_questions,
     load_bank,
     prep_brief,
@@ -375,3 +377,57 @@ def search_reviews(
     return ReviewsOut(
         company=company, links=review_links(company), reviews=r, at=at, can_search=True
     )
+
+
+# ---- before the recruiter call: questions, salary anchor, notes ----
+
+
+class NotesIn(BaseModel):
+    text: str
+
+
+def _market_band(s: Session, country: str, level: str) -> tuple[float, float, float] | None:
+    from jobradar_analytics import market_report
+
+    key = f"{country} · {level}"
+    band = next((b for b in market_report(JobRepo(s).all()).salary_bands if b.key == key), None)
+    return (band.p25, band.p50, band.p75) if band else None
+
+
+@router.get("/call/{fingerprint}", response_model=CallPrep)
+def call_prep_route(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> CallPrep:
+    """What to ask the recruiter, a salary range to give, and your call notes."""
+    from jobradar_orchestrator.manual import is_recruiter
+    from jobradar_storage import FitScoreRepo
+
+    from ..deps import fit_impl
+
+    job = JobRepo(s).get(fingerprint)
+    if job is None:
+        raise HTTPException(404, "job not found")
+    impl = fit_impl(cfg)
+    fit = FitScoreRepo(s).get(fingerprint, impl) if impl else None
+    notes = DocumentRepo(s).latest("call_notes", fingerprint) or {}
+    return call_prep(
+        job,
+        fit,
+        recruiter=is_recruiter(job),
+        needs_visa_for=[c.value for c in cfg.tuning.needs_visa_for],
+        floor_mine=cfg.search.salary.floor(),
+        my_currency=cfg.search.salary.currency,
+        market_band=_market_band(s, job.country.value, job.level.value),
+        notes=notes.get("text", ""),
+        notes_updated=notes.get("at"),
+    )
+
+
+@router.put("/call/{fingerprint}/notes")
+def save_call_notes(fingerprint: str, body: NotesIn, s: SessionDep) -> dict[str, str]:
+    if JobRepo(s).get(fingerprint) is None:
+        raise HTTPException(404, "job not found")
+    at = utcnow().isoformat()
+    DocumentRepo(s).save(
+        "call_notes", {"text": body.text[:20000], "at": at}, job_fingerprint=fingerprint
+    )
+    s.commit()
+    return {"at": at}

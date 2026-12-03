@@ -136,6 +136,11 @@ export type Diagnosis = {
   reasons: { code: string; text: string; fix: string | null; fix_href: string | null }[];
   board: { ats: string; board: string; jobs: number } | null;
 };
+export type CallPrep = {
+  questions: { id: string; ask: string; why: string }[];
+  anchor: { currency: string; floor: number | null; band: [number, number, number] | null; basis: string; ask_low: number | null; ask_high: number | null; script: string };
+  notes: string; notes_updated: string | null; focus: string[];
+};
 export type LLMStatus = { configured: boolean; provider: string; model: string | null };
 
 /** GET that resolves to null on 404 instead of throwing. */

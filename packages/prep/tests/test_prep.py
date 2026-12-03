@@ -229,3 +229,55 @@ def test_prep_brief_reads_the_jd() -> None:
         s.startswith("Architecture") for s in b.stories
     )
     assert b.brush_up == ["react"] and abs(sum(b.mix.values()) - 1) < 0.02 and b.practice
+
+
+def test_call_prep_questions_follow_what_the_post_leaves_out() -> None:
+    from jobradar_core.models import Country, FitScore, SalaryRange
+    from jobradar_prep import call_prep
+
+    dm = Job(
+        title="Head of Engineering",
+        company="Recruiter (client not named)",
+        url="u",
+        country=Country.MY,
+        level=Level.HEAD,
+        description="Our client is an InsurTech. Lead distributed squads across SEA.",
+    )
+    fit = FitScore(
+        score=52,
+        impl="x",
+        role={
+            "jd_mgmt": 0.7,
+            "resume_mgmt": 0.2,
+            "demands": [{"label": "architecture", "resume_line": "Architected the order platform"}],
+        },
+    )
+    p = call_prep(
+        dm, fit, recruiter=True, needs_visa_for=["SG"], floor_mine=18000, my_currency="MYR"
+    )
+    ids = [q.id for q in p.questions]
+    assert ids[:5] == ["client", "budget", "team", "hands_on", "mode"]
+    assert "visa" not in ids  # a Malaysian job and you only need a visa for SG
+    assert "~70%" in next(q for q in p.questions if q.id == "hands_on").why
+    assert ids[-3:] == ["why_open", "process", "success"]
+    assert p.focus == ["Architecture: “Architected the order platform”"]
+    # no market data: the range comes from your minimum, in the job's currency (MYR)
+    a = p.anchor
+    assert (a.currency, a.floor, a.ask_low, a.ask_high) == ("MYR", 18000, 20000, 23500)
+    assert "Ask for their budget first" in a.script and "go below MYR 18,000" in a.script
+
+    sg = dm.model_copy(
+        update={
+            "country": Country.SG,
+            "company": "Acme",
+            "description": "Lead a team of 12 engineers. Hybrid, 3 days in office.",
+            "salary": SalaryRange(currency="MYR", min=55000, max=70000),
+        }
+    )
+    p2 = call_prep(
+        sg, None, recruiter=False, needs_visa_for=["SG"], floor_mine=18000, my_currency="MYR"
+    )
+    ids2 = [q.id for q in p2.questions]
+    assert ids2[0] == "visa" and "client" not in ids2 and "team" not in ids2 and "mode" not in ids2
+    assert p2.anchor.currency == "SGD" and p2.anchor.basis == "the posted range"
+    assert p2.anchor.ask_low and p2.anchor.ask_low >= 19000  # mid of SGD ~16.8k-21.4k, rounded

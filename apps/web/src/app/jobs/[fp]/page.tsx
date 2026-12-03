@@ -6,12 +6,13 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { trackJob } from "@/lib/actions";
-import { api, maybe, since, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type PrepBrief } from "@/lib/api";
+import { api, maybe, since, type CallPrep, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type PrepBrief } from "@/lib/api";
 import { RoleMatchPanel } from "@/components/RoleMatchPanel";
 import { PrepBriefPanel } from "@/components/PrepBriefPanel";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
 import { DiagnosisPanel } from "@/components/DiagnosisPanel";
 import { SalaryEditor } from "@/components/SalaryEditor";
+import { CallPrepPanel } from "@/components/CallPrepPanel";
 
 type ChanceInfo = { probability: number; model: string; trained_on: number };
 
@@ -32,6 +33,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
   ]);
   const manual = job.sources.some((s) => s.startsWith("manual:"));
   const diagnosis = manual ? await maybe<Diagnosis>(`/jobs/${fp}/diagnosis`).catch(() => null) : null;
+  const callPrep = await maybe<CallPrep>(`/prep/call/${fp}`).catch(() => null);
   const [brief, reviews] = await Promise.all([
     maybe<PrepBrief>(`/prep/brief/${fp}`).catch(() => null),
     maybe<CompanyReviews>(`/prep/reviews?company=${encodeURIComponent(job.company)}`).catch(() => null),
@@ -115,6 +117,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
         </div>
       )}
 
+      {callPrep && <CallPrepPanel fp={job.fingerprint} prep={callPrep} open={manual || callPrep.questions.some((q) => q.id === "client")} />}
       {brief && <PrepBriefPanel brief={brief} tracked={!!job.application_status} />}
       {reviews && <ReviewsPanel data={reviews} fp={job.fingerprint} country={job.country} />}
 

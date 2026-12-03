@@ -102,3 +102,26 @@ def test_only_manual_jobs_salary_is_editable(client: TestClient) -> None:
     pay = {"salary_min": 1, "salary_currency": "SGD"}
     assert client.patch(f"/jobs/{j.fingerprint}/salary", json=pay).status_code == 422
     assert client.patch("/jobs/nope/salary", json=pay).status_code == 404
+
+
+def test_call_prep_for_the_dm_job_and_notes(client: TestClient) -> None:
+    c = client
+    body = {
+        "title": "Head of Engineering",
+        "description": DM,
+        "country": "MY",
+        "url": "https://www.linkedin.com/jobs/view/4495816841/",
+    }
+    fp = c.post("/jobs/manual", json=body).json()["fingerprint"]
+    p = c.get(f"/prep/call/{fp}").json()
+    ids = [q["id"] for q in p["questions"]]
+    assert ids[0] == "client" and "budget" in ids and p["anchor"]["currency"] == "MYR"
+    assert p["anchor"]["ask_low"] and "Don't go below MYR" in p["anchor"]["script"]
+    assert (
+        c.put(
+            f"/prep/call/{fp}/notes", json={"text": "Client: Acme Insure. Budget SGD 20k."}
+        ).status_code
+        == 200
+    )
+    assert c.get(f"/prep/call/{fp}").json()["notes"].startswith("Client: Acme")
+    assert c.get("/prep/call/nope").status_code == 404

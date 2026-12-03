@@ -1,0 +1,42 @@
+# "Before the recruiter call": questions to ask, picked from what the post leaves out.
+# `when` names a condition computed in callprep.py; `always` questions are asked every time.
+# `ask` and `why` may use {placeholders} filled from the job.
+questions:
+  - id: client
+    when: recruiter
+    ask: "Who is the client? What stage and size are they, and how are they funded?"
+    why: "The post doesn't name the company."
+  - id: budget
+    when: no_salary
+    ask: "What's the budget for the role, and how is it split (base, bonus, equity)?"
+    why: "The post doesn't list pay."
+  - id: visa
+    when: needs_visa
+    ask: "Will they sponsor an Employment Pass, and have they done it for this kind of role before?"
+    why: "You'd need a work visa for {country}."
+  - id: visa_flag
+    when: work_auth
+    ask: "The post says “{work_auth_quote}”. Is that firm, or open for the right person?"
+    why: "It limits who can apply."
+  - id: team
+    when: no_team_size
+    ask: "How big is the team, how is it structured, and who does the role report to?"
+    why: "The post doesn't say."
+  - id: hands_on
+    when: mgmt_gap
+    ask: "How much of the role is hands-on technical work, and how much is managing people and delivery?"
+    why: "The post reads ~{jd_mgmt}% people / delivery management; your resume reads ~{cv_mgmt}%."
+  - id: mode
+    when: mode_unknown
+    ask: "Is it in the office, hybrid or remote, and where is the office?"
+    why: "The post doesn't say."
+always:
+  - id: why_open
+    ask: "Why is the role open: is it new, or a replacement?"
+    why: "Tells you about growth, or about turnover."
+  - id: process
+    ask: "What are the interview steps, and what's the timeline to an offer?"
+    why: "So you can plan prep and other applications."
+  - id: success
+    ask: "What would success look like in the first 6 months?"
+    why: "Shows what they really need, and gives you material for later rounds."
