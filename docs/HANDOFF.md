@@ -1,3 +1,40 @@
+# Run #9: 3 Dec 2026 (add a job by hand, and why the crawl missed it)
+
+You got a recruiter DM for a LinkedIn job (Head of Engineering, KL, an unnamed InsurTech client)
+that JobRadar never showed. **Why it was missed:**
+- **LinkedIn isn't crawled**, because its terms forbid scraping.
+- **A recruiter posted it** without naming the client, so there was no company board to watch.
+- **Its level ("head")** wasn't among your saved target levels.
+- **A classifier gap:** a "Head of Engineering" post written in delivery terms (sprints, code
+  reviews, squads) was treated as non-software. That's now fixed (taxonomy 0.1.1), so crawled
+  posts like it are kept too.
+
+**New: Add a job** (Jobs page button, and in the preview):
+- **The form:** paste the post (plus the link if you have it). "Fill in from the text" guesses
+  the title, company and location. It uses Claude when a key is set, a heuristic otherwise; on
+  your DM it got "Head of Engineering", Kuala Lumpur, Malaysia.
+- **Scoring:** the job is scored like any other (fit, role match, prep brief) and appears in
+  your list with an "Added by you" label.
+- **"Why JobRadar didn't show this":** a panel on the job page lists each reason with its fix:
+  - an uncrawled site, with the fix of turning on job-alert emails
+  - a recruiter with an unnamed client
+  - a company not on your watchlist, with **one-click "Watch this company"** when it has a
+    Greenhouse / Lever / Ashby / SmartRecruiters board
+  - your filters: region, level, title keywords, kind of role (the same check the crawl uses,
+    so they can't disagree)
+  - Tuning hiding it
+  - a fit under your Apply-now bar
+- **Already in your list:** if a pasted job is already there, it says so and adds your link as
+  another source.
+- **Coverage card:** counts these jobs as "Added by you", which shows how often the crawl
+  misses jobs you care about.
+
+**Bug fixed on the way:** jobs that came only from alert emails (or now, manual adds) were marked
+closed at the next crawl, because those sources aren't re-fetched every run. They now stay
+until 30 days after they were last seen.
+
+---
+
 # Run #8: 2 Dec 2026, unattended (Malaysia coverage, Coverage card, duplicates)
 
 You asked me to get the permissions I needed and keep going while you were away.
