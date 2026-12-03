@@ -1,0 +1,77 @@
+# Mock interview: which questions to ask, and how answers are graded.
+# Questions are picked for one application: what the job asks for that your resume doesn't
+# show (gaps) first, then what it does show, then questions that fit the role's nature.
+# Answers are text; grading needs an LLM key (Claude by default).
+
+# One question per role-match signal (career-match rules.yaml). {company} = the company.
+by_signal:
+  people_lead:
+    category: leadership
+    ask: "Tell me about a time you led a team through a difficult delivery. What did you do, and what happened?"
+  manage_managers:
+    category: leadership
+    ask: "How have you managed other managers or several teams? Give a specific example of a problem you solved through them."
+  hiring:
+    category: leadership
+    ask: "Walk me through how you hired and grew a team. What did you look for, and what would you do differently?"
+  mentoring:
+    category: leadership
+    ask: "Tell me about someone you mentored. Where did they start, what did you do, and where did they end up?"
+  architecture:
+    category: system_design
+    ask: "Describe a technical direction or architecture decision you owned. What options did you weigh, and how did it turn out?"
+  cross_team:
+    category: leadership
+    ask: "Tell me about work that needed several teams to agree. How did you get alignment, and what was the result?"
+  strategy:
+    category: leadership
+    ask: "Tell me about a roadmap or budget you owned. How did you decide what not to do?"
+  scale:
+    category: system_design
+    ask: "What's the biggest scale or impact you've been responsible for? Walk me through the numbers and your part in it."
+  delivery:
+    category: behavioural
+    ask: "Tell me about a project that was slipping. How did you notice, and what did you change?"
+  stakeholders:
+    category: behavioural
+    ask: "Tell me about a disagreement with product or business stakeholders. How did you handle it?"
+
+# Filled in when the role match gives fewer than 5 questions. Management-heavy roles (the JD
+# reads >= 40% people/strategy) get the leadership set, others the IC set.
+fallback:
+  leadership:
+    - category: leadership
+      ask: "Tell me about a time you had to deliver hard feedback to someone on your team."
+    - category: leadership
+      ask: "How do you decide what your team works on next quarter?"
+    - category: leadership
+      ask: "Tell me about a time a project you were responsible for failed. What did you learn?"
+    - category: system_design
+      ask: "How do you keep the quality bar high while your team ships fast?"
+    - category: behavioural
+      ask: "Why {company}, and why this role now?"
+  ic:
+    - category: system_design
+      ask: "Tell me about the hardest production incident you handled. What was the root cause, and what did you change afterwards?"
+    - category: behavioural
+      ask: "Tell me about a time you pushed back on a technical decision. What happened?"
+    - category: system_design
+      ask: "Walk me through a system you designed. What would you change if traffic grew 10 times?"
+    - category: leadership
+      ask: "Tell me about a time you helped a teammate get better at something."
+    - category: behavioural
+      ask: "Why {company}, and why this role now?"
+
+questions: 5
+max_gaps: 2      # questions about what your resume doesn't show yet
+mgmt_share: 0.4  # JD management share at or above which the leadership fallback is used
+
+# The grading rubric. Each answer gets 1-5 overall, plus what worked and what's missing.
+rubric:
+  structure: "Clear situation, what you did (not the team), and the result, in that order."
+  specifics: "Concrete details: numbers, names of systems, timelines, trade-offs."
+  proves: "Shows the thing the question is testing (named in the question's 'proves')."
+  level: "Pitched at the role's level: scope, ownership and influence it expects."
+
+# Weak answers (score <= weak_score) feed your weekly practice: these categories come first.
+weak_score: 2

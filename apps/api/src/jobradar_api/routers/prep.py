@@ -19,6 +19,8 @@ from jobradar_prep import (
     BankItem,
     CallPrep,
     Dossier,
+    Grade,
+    MockSession,
     PrepBrief,
     PrepPlan,
     ReviewLink,
@@ -29,21 +31,26 @@ from jobradar_prep import (
     build_plan,
     call_prep,
     generate_questions,
+    grade_answer,
     load_bank,
+    new_session,
     prep_brief,
     review_links,
     summarise_reviews,
     to_ics,
+    weak_categories,
     weekly_routine,
 )
 from jobradar_prep import (
     Session as PrepSession,
 )
-from jobradar_storage import ApplicationRepo, DocumentRepo, JobRepo
+from jobradar_resume import find_new_claims
+from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobRepo
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..deps import ConfigDep, LLMDep, SessionDep, session_factory
+from ..deps import ConfigDep, LLMDep, SessionDep, fit_impl, session_factory
+from .documents import _skill_vocab
 
 router = APIRouter(prefix="/prep", tags=["prep"])
 log = logging.getLogger(__name__)
@@ -154,6 +161,7 @@ class Routine(BaseModel):
     slots: list[RoutineSlot]
     week_start: date
     sessions: list[PrepSession]
+    focus: list[str] = []  # categories your mock-interview answers were weakest in
 
 
 def _band(cfg: Any) -> Band:
@@ -182,8 +190,12 @@ def routine(s: SessionDep, cfg: ConfigDep) -> Routine:
     }
     today = date.today()
     week = today - timedelta(days=today.weekday())
+    mocks = [MockSession.model_validate(d) for d in docs.latest_each(MOCK)]
     return Routine(
-        slots=slots, week_start=week, sessions=weekly_routine(_band(cfg), week, slots, hist)
+        slots=slots,
+        week_start=week,
+        sessions=weekly_routine(_band(cfg), week, slots, hist),
+        focus=list(weak_categories(mocks)),
     )
 
 
@@ -439,3 +451,62 @@ def save_call_notes(fingerprint: str, body: NotesIn, s: SessionDep) -> dict[str,
     )
     s.commit()
     return {"at": at}
+
+
+# ---- mock interview ------------------------------------------------------------------------
+MOCK = "mock_session"
+
+
+def _mock(s: Session, app_id: str) -> MockSession | None:
+    d = DocumentRepo(s).latest(MOCK, app_id)
+    return MockSession.model_validate(d) if d else None
+
+
+@router.get("/mock/{app_id}", response_model=MockSession)
+def get_mock(app_id: str, s: SessionDep) -> MockSession:
+    m = _mock(s, app_id)
+    if m is None:
+        raise HTTPException(404, "no mock interview yet")
+    return m
+
+
+@router.post("/mock/{app_id}", response_model=MockSession, status_code=201)
+def start_mock(app_id: str, s: SessionDep, cfg: ConfigDep, llm: LLMDep) -> MockSession:
+    """A new 5-question mock interview for this application (grading needs an LLM key)."""
+    if llm is None:
+        raise HTTPException(503, "add an LLM key (ANTHROPIC_API_KEY in .env) to grade answers")
+    _, job = _app_job(s, app_id)
+    impl = fit_impl(cfg)
+    fit = FitScoreRepo(s).get(job.fingerprint, impl) if impl else None
+    m = new_session(app_id, job, fit.role if fit else None)
+    DocumentRepo(s).save(MOCK, m.model_dump(mode="json"), job_fingerprint=app_id, impl=m.impl)
+    s.commit()
+    return m
+
+
+class AnswerIn(BaseModel):
+    index: int
+    answer: str
+
+
+@router.post("/mock/{app_id}/answer", response_model=Grade)
+def answer_mock(app_id: str, body: AnswerIn, s: SessionDep, llm: LLMDep) -> Grade:
+    if llm is None:
+        raise HTTPException(503, "add an LLM key (ANTHROPIC_API_KEY in .env) to grade answers")
+    m = _mock(s, app_id)
+    if m is None or not 0 <= body.index < len(m.questions):
+        raise HTTPException(404, "no such question")
+    if not body.answer.strip():
+        raise HTTPException(422, "write an answer first")
+    _, job = _app_job(s, app_id)
+    resume = (DocumentRepo(s).latest("resume") or {}).get("text", "")
+    try:
+        g = grade_answer(
+            llm, job, m.questions[body.index], body.answer, resume, find_new_claims, _skill_vocab()
+        )
+    except (LLMError, ValueError) as e:
+        raise HTTPException(502, f"LLM failed: {e}") from e
+    m.grades[body.index] = g
+    DocumentRepo(s).save(MOCK, m.model_dump(mode="json"), job_fingerprint=app_id, impl=m.impl)
+    s.commit()
+    return g

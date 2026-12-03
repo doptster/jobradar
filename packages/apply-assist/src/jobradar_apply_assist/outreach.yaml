@@ -1,0 +1,77 @@
+# Outreach drafts without an LLM: short, plain, filled from your resume and the role match.
+# Placeholders: {title} {company} {greeting} {name} {proof} {proof_short} {sign}
+# {proof} is your resume line that best matches what the job asks for (or a generic line).
+# Nothing here is ever sent for you: you copy it, edit it, and send it yourself.
+
+kinds:
+  referral:
+    label: Ask for a referral
+    when: Someone you know works there
+    subject: "Referral for the {title} role at {company}?"
+    body: |
+      {greeting}
+
+      I hope you're well. I saw that {company} is hiring for the {title} role, and I'm planning to apply. It looks like a strong match: {proof}
+
+      Would you be open to referring me, or telling me a bit about the team? Happy to send my resume and a short note you can forward.
+
+      Thanks either way,
+      {sign}
+
+  hiring_manager:
+    label: Note to the hiring manager
+    when: You can find who leads the team
+    subject: "{title} at {company}"
+    body: |
+      {greeting}
+
+      I'm applying for the {title} role on your team. The part that stood out to me matches what I've done: {proof}
+
+      If it's useful, I'd welcome 15 minutes to hear what you need most from this hire in the first six months.
+
+      Best regards,
+      {sign}
+
+  recruiter_reply:
+    label: Reply to a recruiter
+    when: A recruiter messaged you about this role
+    subject: "Re: {title}"
+    body: |
+      {greeting}
+
+      Thanks for reaching out about the {title} role. I'm interested in hearing more. Relevant to it: {proof}
+
+      Before we speak, could you share the client's name, the salary budget, and the interview steps? I'm free for a call this week; let me know a time that suits you.
+
+      Thanks,
+      {sign}
+
+  follow_up:
+    label: Follow up after applying
+    when: You applied and haven't heard back
+    subject: "Following up: {title} application"
+    body: |
+      {greeting}
+
+      I applied for the {title} role at {company} recently and wanted to follow up. I'm still very interested; in short: {proof_short}
+
+      Is there anything else I can share to help with the review?
+
+      Thank you,
+      {sign}
+
+  thank_you:
+    label: Thank you after an interview
+    when: Within a day of an interview
+    subject: "Thank you: {title} interview"
+    body: |
+      {greeting}
+
+      Thank you for your time today and for explaining the role. It made me more keen on the {title} position at {company}. One thing I'd add to what we discussed: {proof_short}
+
+      I look forward to hearing about next steps.
+
+      Best regards,
+      {sign}
+
+generic_proof: "my background fits what the role asks for, and I'd be glad to walk you through it."

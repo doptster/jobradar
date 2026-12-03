@@ -111,3 +111,45 @@ def test_job_prep_brief_and_reviews_without_key(client) -> None:  # type: ignore
     assert r["reviews"] is None and r["links"][0]["site"] == "Glassdoor"
     assert r["can_search"] is False
     assert c.post("/prep/reviews", params={"company": "Acme"}).status_code == 503
+
+
+def test_mock_interview_round_trip(client: tuple[TestClient, str]) -> None:
+    c, fp = client
+    app_id = c.post("/applications", json={"job_fingerprint": fp, "status": "interviewing"}).json()[
+        "id"
+    ]
+    assert c.get(f"/prep/mock/{app_id}").status_code == 404
+    m = c.post(f"/prep/mock/{app_id}").json()
+    assert len(m["questions"]) == 5 and m["grades"] == {}
+    from jobradar_api import deps
+    from jobradar_api.main import app
+
+    llm = FakeProvider(
+        responses={
+            "Score the answer": json.dumps(
+                {
+                    "score": 2,
+                    "worked": ["Honest"],
+                    "missing": ["A result"],
+                    "stronger": "I owned it. [add: the outcome]",
+                }
+            )
+        }
+    )
+    app.dependency_overrides[deps.get_llm] = lambda: llm
+    assert (
+        c.post(f"/prep/mock/{app_id}/answer", json={"index": 0, "answer": " "}).status_code == 422
+    )
+    assert (
+        c.post(f"/prep/mock/{app_id}/answer", json={"index": 9, "answer": "x"}).status_code == 404
+    )
+    g = c.post(
+        f"/prep/mock/{app_id}/answer", json={"index": 0, "answer": "I owned the migration."}
+    ).json()
+    assert g["score"] == 2 and g["stronger"].startswith("I owned it")
+    again = c.get(f"/prep/mock/{app_id}").json()
+    assert again["grades"]["0"]["score"] == 2
+    # a weak answer puts its category in this week's practice focus
+    assert c.get("/prep/routine").json()["focus"] == [m["questions"][0]["category"]]
+    app.dependency_overrides[deps.get_llm] = lambda: None
+    assert c.post(f"/prep/mock/{app_id}").status_code == 503

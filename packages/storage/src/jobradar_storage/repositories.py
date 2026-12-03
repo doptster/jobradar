@@ -457,6 +457,16 @@ class DocumentRepo:
         row = self.s.scalar(stmt.order_by(DocumentRow.id.desc()).limit(1))
         return row.data if row else None
 
+    def latest_each(self, kind: str) -> list[dict[str, Any]]:
+        """The latest document of `kind` for each key (e.g. one mock session per application)."""
+        rows = self.s.scalars(
+            select(DocumentRow).where(DocumentRow.kind == kind).order_by(DocumentRow.id.desc())
+        )
+        seen: dict[str | None, dict[str, Any]] = {}
+        for r in rows:
+            seen.setdefault(r.job_fingerprint, r.data)
+        return list(seen.values())
+
 
 def load_effective_config(session: Session, base: Any) -> Any:
     """config.yaml (`base`) overlaid with preferences saved from the portal."""

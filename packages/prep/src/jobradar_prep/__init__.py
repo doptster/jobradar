@@ -2,6 +2,15 @@ from .bank import CATEGORIES, MIX, Band, BankItem, band_for, load_bank
 from .brief import Focus, PrepBrief, prep_brief
 from .callprep import CallPrep, Question, SalaryAnchor, call_prep
 from .generate import QA, Dossier, build_dossier, generate_questions
+from .mock import (
+    Grade,
+    MockQuestion,
+    MockSession,
+    grade_answer,
+    new_session,
+    pick_questions,
+    weak_categories,
+)
 from .plan import (
     DEFAULT_ROUTINE,
     PrepPlan,
@@ -23,6 +32,9 @@ __all__ = [
     "CallPrep",
     "Dossier",
     "Focus",
+    "Grade",
+    "MockQuestion",
+    "MockSession",
     "PrepBrief",
     "PrepPlan",
     "Question",
@@ -36,10 +48,14 @@ __all__ = [
     "build_plan",
     "call_prep",
     "generate_questions",
+    "grade_answer",
     "load_bank",
+    "new_session",
+    "pick_questions",
     "prep_brief",
     "review_links",
     "summarise_reviews",
     "to_ics",
+    "weak_categories",
     "weekly_routine",
 ]

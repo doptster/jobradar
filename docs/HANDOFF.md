@@ -1,3 +1,45 @@
+# Run #12, Phase G: 4 Dec 2026 (winning the interview: outreach drafts, mock interview)
+
+- **Outreach drafts** (job page and tracker card → *Write to someone about this job*):
+  - **Five kinds:** ask for a referral, a note to the hiring manager, a reply to a recruiter,
+    a follow-up after applying, and a thank-you after an interview.
+  - **Which one opens first:** recruiter posts open on the recruiter reply. A card in Applied
+    or Screening opens on the follow-up, and Interviewing opens on the thank-you.
+  - **With your API key:** Claude drafts it from your resume and the resume lines that match
+    what the job asks for. Anything in the draft that your resume doesn't show (numbers,
+    names, tools) is listed as "Not in your resume, so check or remove".
+  - **Without a key:** a short plain template filled with your best-matching resume line.
+    The templates live in `apply-assist/outreach.yaml`, so you can edit their wording.
+  - **"I sent it: log it":** adds the message to the card's timeline (creating a Saved card
+    if needed) and sets a follow-up date 7 days out. JobRadar never sends anything.
+- **Mock interview** (Interview prep → *Mock interview*, needs your API key):
+  - **Five questions for that application:**
+    - first, up to 2 on what the job asks for that your resume doesn't show yet
+    - then your strengths
+    - then questions that fit the role's nature (more leadership for management-heavy
+      roles)
+  - **Grading:** you type each answer. It's scored 1–5 on structure, specifics, whether it
+    proves the point and level fit, with what worked and what's missing.
+  - **The stronger answer** uses only your resume and what you wrote, with "[add: …]" where
+    a detail is missing. If it adds facts from neither, it's dropped and you're told why.
+  - **Weak answers** (2 or less) show up as a focus line on the weekly routine.
+  - **Rules:** the question rules and the rubric are in `prep/mock.yaml`.
+- **Fabrication check:** it no longer flags sentence starters ("At PayCo…", "Could you…").
+- **Checked live** with a scripted stand-in for Claude, since there's no key here:
+  - draft, then "I sent it", gives a follow-up on 10 Dec
+  - a mock session graded 3/5 with the stronger answer
+  - desktop and 390px, no console errors
+- **Needs you:** with your key, try one real draft and one mock answer and judge the
+  quality.
+- **Preview:** the job page has the same outreach templates, a port checked identical to
+  Python on 10 drafts. "I sent it" logs to the preview tracker. The mock interview needs a
+  key, so it's app-only.
+- **Code:** `apply-assist/outreach.py`, `prep/mock.py`. API: `POST /jobs/{fp}/outreach`,
+  `POST /jobs/{fp}/outreach/sent`, `POST /prep/mock/{app}`, `POST /prep/mock/{app}/answer`.
+  Web: `components/OutreachPanel.tsx`, `app/prep/mock/[id]`, `components/MockInterview.tsx`.
+
+---
+
 # Run #12, Phase F: 4 Dec 2026 (staying informed: hard-to-fill roles, the weekly digest)
 
 - **Hard-to-fill roles:**

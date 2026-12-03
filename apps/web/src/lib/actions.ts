@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, apiFetch, type Contact, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
+import { api, apiFetch, type Contact, type MockGrade, type MockSession, type OutreachDraft, type OutreachKind, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -318,5 +318,36 @@ export async function saveNotify(notify: Prefs["notify"]): Promise<{ error?: str
 export async function sendTestDigest(): Promise<{ sent: boolean; reason: string }> {
   const res = await apiFetch(`/notify/test`, { method: "POST" });
   if (!res.ok) return { sent: false, reason: `couldn't send (${res.status})` };
+  return res.json();
+}
+
+async function detail(res: Response): Promise<string> {
+  const b = await res.json().catch(() => ({}));
+  return typeof b.detail === "string" ? b.detail : `failed (${res.status})`;
+}
+
+/** Draft an outreach message; nothing is sent. */
+export async function draftOutreach(fp: string, kind: OutreachKind, contact: string | null): Promise<OutreachDraft | { error: string }> {
+  const res = await apiFetch(`/jobs/${fp}/outreach`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, contact }) });
+  return res.ok ? res.json() : { error: await detail(res) };
+}
+
+/** You sent it yourself: log it on the tracker card and set a follow-up date. */
+export async function logOutreachSent(fp: string, kind: OutreachKind, subject: string, body: string): Promise<{ application_id: string; follow_up_on: string } | { error: string }> {
+  const res = await apiFetch(`/jobs/${fp}/outreach/sent`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, subject, body }) });
+  if (!res.ok) return { error: await detail(res) };
+  revalidatePath("/", "layout");
+  return res.json();
+}
+
+export async function startMock(appId: string): Promise<MockSession | { error: string }> {
+  const res = await apiFetch(`/prep/mock/${appId}`, { method: "POST" });
+  return res.ok ? res.json() : { error: await detail(res) };
+}
+
+export async function answerMock(appId: string, index: number, answer: string): Promise<MockGrade | { error: string }> {
+  const res = await apiFetch(`/prep/mock/${appId}/answer`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ index, answer }) });
+  if (!res.ok) return { error: await detail(res) };
+  revalidatePath("/prep");
   return res.json();
 }

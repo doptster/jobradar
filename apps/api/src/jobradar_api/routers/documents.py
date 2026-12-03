@@ -3,27 +3,39 @@
 from __future__ import annotations
 
 import contextlib
+from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse
-from jobradar_apply_assist import ApplyAssistant, ApplyPack
+from jobradar_apply_assist import (
+    ApplyAssistant,
+    ApplyPack,
+    KindInfo,
+    OutreachDraft,
+    OutreachWriter,
+    kinds,
+    proofs_from_role,
+)
+from jobradar_apply_assist.outreach import Kind
+from jobradar_core.models import ApplicationStatus, LogEntry, utcnow
 from jobradar_llm import LLMError, LLMRefusal
 from jobradar_resume import (
     LLMTailor,
     Resume,
     TailorResult,
     apply_suggestions,
+    find_new_claims,
     keyword_coverage,
     parse_pdf,
     render_html,
     structure_with_llm,
 )
 from jobradar_resume.parse import pdf_text
-from jobradar_storage import DocumentRepo, JobRepo
+from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobRepo
 from pydantic import BaseModel
 
-from ..deps import ConfigDep, LLMDep, SessionDep
+from ..deps import ConfigDep, LLMDep, SessionDep, fit_impl
 
 router = APIRouter(tags=["resume & apply"])
 MAX_PDF = 5 * 1024 * 1024
@@ -194,3 +206,59 @@ def get_apply_pack(fp: str, s: SessionDep) -> ApplyPack:
     if data is None:
         raise HTTPException(404, "no apply pack yet")
     return ApplyPack.model_validate(data)
+
+
+class OutreachIn(BaseModel):
+    kind: Kind
+    contact: str | None = None  # the recipient's name, if you know it
+
+
+@router.get("/outreach/kinds", response_model=list[KindInfo])
+def outreach_kinds() -> list[KindInfo]:
+    return kinds()
+
+
+@router.post("/jobs/{fp}/outreach", response_model=OutreachDraft)
+def outreach(
+    fp: str, body: OutreachIn, s: SessionDep, cfg: ConfigDep, llm: LLMDep
+) -> OutreachDraft:
+    """Draft a message for you to edit and send yourself. Nothing is sent."""
+    job, resume = _job(s, fp), _resume(s)
+    impl = fit_impl(cfg)
+    fit = FitScoreRepo(s).get(fp, impl) if impl else None
+    proofs = proofs_from_role(fit.role if fit else None)
+    try:
+        return OutreachWriter(llm, find_new_claims).draft(
+            body.kind, job, resume.text, proofs, resume.name, body.contact, _skill_vocab()
+        )
+    except LLMRefusal as e:
+        raise HTTPException(422, str(e)) from e
+    except (LLMError, ValueError) as e:
+        raise HTTPException(502, f"LLM failed: {e}") from e
+
+
+class SentIn(BaseModel):
+    kind: Kind
+    subject: str
+    body: str
+
+
+class SentOut(BaseModel):
+    application_id: str
+    follow_up_on: date
+
+
+@router.post("/jobs/{fp}/outreach/sent", response_model=SentOut, status_code=201)
+def outreach_sent(fp: str, body: SentIn, s: SessionDep, cfg: ConfigDep) -> SentOut:
+    """You sent it yourself: log it on the application (tracking the job if needed) and set a
+    follow-up date."""
+    _job(s, fp)
+    repo = ApplicationRepo(s)
+    app = repo.for_job(fp) or repo.create(fp, ApplicationStatus.SAVED)
+    label = next(k.label for k in kinds() if k.kind == body.kind)
+    text = f"{label} sent: {body.subject}\n\n{body.body}"[:5000]
+    repo.add_log(app.id, LogEntry(kind="email", text=text, at=utcnow()))
+    follow = (utcnow() + timedelta(days=cfg.tracker.follow_up_days)).date()
+    repo.set_details(app.id, None, follow, False)
+    s.commit()
+    return SentOut(application_id=app.id, follow_up_on=follow)

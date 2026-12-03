@@ -230,6 +230,9 @@ export type Prefs = {
   notify: NotifyPrefs;
 };
 export type NotifyPrefs = { enabled: boolean; channel: "email" | "telegram"; email_to: string; smtp_host: string; smtp_port: number; telegram_chat_id: string; telegram_token_env: string };
+export type OutreachKind = "referral" | "hiring_manager" | "recruiter_reply" | "follow_up" | "thank_you";
+export type OutreachKindInfo = { kind: OutreachKind; label: string; when: string };
+export type OutreachDraft = { kind: OutreachKind; label: string; subject: string; body: string; source: "llm" | "template"; warnings: string[]; impl: string };
 export type DigestPreview = { since: string; last_sent: string | null; subject: string; text: string; html: string; empty: boolean; secret_set: boolean; secret_env: string };
 export type Choice = "want" | "ok" | "hide";
 export type VisaChoice = "ignore" | "ok" | "hide";
@@ -263,7 +266,10 @@ export type PrepSession = { day: string; category: string; title: string; minute
 export type PrepPlan = { application_id: string | null; title: string; interview_date: string; band: string; sessions: PrepSession[] };
 export type PrepOverview = { application_id: string; title: string; company: string; status: Status; has_plan: boolean; interview_date: string | null; done: number; total: number };
 export type RoutineSlot = { weekday: number; category: string; minutes: number };
-export type Routine = { slots: RoutineSlot[]; week_start: string; sessions: PrepSession[] };
+export type Routine = { slots: RoutineSlot[]; week_start: string; sessions: PrepSession[]; focus: string[] };
+export type MockQuestion = { question: string; category: string; proves: string; gap: boolean; jd_line: string | null };
+export type MockGrade = { answer: string; score: number; worked: string[]; missing: string[]; stronger: string | null; note: string | null; at: string };
+export type MockSession = { id: string; application_id: string; created_at: string; questions: MockQuestion[]; grades: Record<string, MockGrade> };
 export type BankItem = { id: string; category: string; title: string; levels: string[]; minutes: number; url: string };
 export type QA = { category: string; question: string; why_asked: string; model_answer: string; source: string };
 export type Dossier = { company: string; summary: string; talking_points: string[]; sources: { title: string; url: string }[]; grounded: boolean };

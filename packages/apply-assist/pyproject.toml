@@ -1,16 +1,17 @@
 [project]
 name = "jobradar-apply-assist"
-version = "0.1.0"
-description = "JobRadar assisted apply: grounded cover letter, draft answers, apply checklist"
+version = "0.2.0"
+description = "JobRadar assisted apply: grounded cover letter, draft answers, apply checklist, outreach drafts"
 requires-python = ">=3.12"
-dependencies = ["jobradar-core"]
+dependencies = ["jobradar-core", "pyyaml>=6.0"]
 
 [dependency-groups]
-dev = ["jobradar-llm"]
+dev = ["jobradar-llm", "jobradar-resume"]
 
 [tool.uv.sources]
 jobradar-core = { workspace = true }
 jobradar-llm = { workspace = true }
+jobradar-resume = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FitBadge } from "@/components/FitBadge";
+import { OutreachPanel } from "@/components/OutreachPanel";
 import { addLogEntry, moveApplication, saveContacts, saveNotes, setFollowUp } from "@/lib/actions";
-import { api, maybe, since, STATUS_LABEL, type Application, type CallPrep, type LogKind, type Reminder } from "@/lib/api";
+import { api, maybe, since, STATUS_LABEL, type Application, type CallPrep, type LLMStatus, type LogKind, type OutreachKind, type OutreachKindInfo, type Reminder } from "@/lib/api";
 
 const KIND_LABEL: Record<LogKind, string> = { call: "Call", email: "Email", interview: "Interview", note: "Note" };
 const field = "rounded-md border border-border bg-bg px-2 py-1.5 text-sm";
@@ -24,10 +25,13 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const a = await maybe<Application>(`/applications/${id}`);
   if (!a) notFound();
-  const [call, reminders] = await Promise.all([
+  const [call, reminders, outreachKinds, llm] = await Promise.all([
     a.job ? maybe<CallPrep>(`/prep/call/${a.job.fingerprint}`).catch(() => null) : null,
     api<Reminder[]>("/tracker/reminders").catch(() => [] as Reminder[]),
+    api<OutreachKindInfo[]>("/outreach/kinds").catch(() => [] as OutreachKindInfo[]),
+    maybe<LLMStatus>("/llm/status").catch(() => null),
   ]);
+  const nextKind: OutreachKind = a.status === "interviewing" ? "thank_you" : ["applied", "screening"].includes(a.status) ? "follow_up" : "referral";
   const mine = reminders.filter((r) => r.application_id === a.id);
 
   // One timeline: status moves and your log entries, newest first.
@@ -54,6 +58,11 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <ul className="space-y-1 rounded-lg border border-accent/40 bg-accent/5 p-3 text-sm">
           {mine.map((r) => <li key={r.kind + r.due}>{r.text}</li>)}
         </ul>
+      )}
+
+      {a.job && outreachKinds.length > 0 && (
+        <OutreachPanel fp={a.job.fingerprint} kinds={outreachKinds} llm={!!llm?.configured} initialKind={nextKind}
+          contact={a.contacts[0]?.name ?? ""} open={mine.length > 0} />
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">

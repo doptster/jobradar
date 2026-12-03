@@ -1,0 +1,218 @@
+"""Mock interview for one application: 5 questions, typed answers, graded against a rubric.
+
+Questions come from the role match (what the job asks that your resume doesn't show first),
+then the role's nature, then generic ones (rules in mock.yaml; no LLM needed to pick them).
+Grading needs an LLM: a 1-5 score, what worked, what's missing, and a stronger answer built
+only from your resume and what you wrote. A stronger answer that adds facts from neither is
+dropped, and you're told why.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from collections.abc import Callable
+from datetime import datetime
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jobradar_core.contracts import LLMMessage, LLMProvider
+from jobradar_core.models import Job, utcnow
+from pydantic import BaseModel, Field
+
+from .bank import Category
+
+VERSION = "0.1.0"
+# (text, facts it may use, skills) -> claims not found in those facts
+ClaimCheck = Callable[[str, str, list[str]], list[str]]
+
+
+class MockQuestion(BaseModel):
+    question: str
+    category: Category
+    proves: str  # what a good answer shows, e.g. "hiring and growing teams"
+    gap: bool = False  # the job asks for it and your resume doesn't show it yet
+    jd_line: str | None = None
+
+
+class Grade(BaseModel):
+    answer: str
+    score: int = Field(ge=1, le=5)
+    worked: list[str]
+    missing: list[str]
+    stronger: str | None  # None when it had to be dropped
+    note: str | None = None  # why the stronger answer was dropped
+    at: datetime
+
+
+class MockSession(BaseModel):
+    id: str
+    application_id: str
+    created_at: datetime
+    questions: list[MockQuestion]
+    grades: dict[int, Grade] = {}  # question index -> grade
+    impl: str = f"mock@{VERSION}"
+
+    @property
+    def done(self) -> bool:
+        return len(self.grades) == len(self.questions)
+
+
+@cache
+def rules() -> dict[str, Any]:
+    return dict(yaml.safe_load((Path(__file__).parent / "mock.yaml").read_text()))
+
+
+def pick_questions(job: Job, role: dict[str, Any] | None) -> list[MockQuestion]:
+    """Gaps first (at most `max_gaps`), then what your resume shows, then fallbacks."""
+    r = rules()
+    by_signal, n = r["by_signal"], int(r["questions"])
+    demands = [d for d in (role or {}).get("demands", []) if d.get("signal") in by_signal]
+    out: list[MockQuestion] = []
+    seen: set[str] = set()
+
+    def add(d: dict[str, Any], gap: bool) -> None:
+        sig = d["signal"]
+        if sig in seen or len(out) >= n:
+            return
+        seen.add(sig)
+        q = by_signal[sig]
+        out.append(
+            MockQuestion(
+                question=q["ask"],
+                category=q["category"],
+                proves=d.get("label") or sig.replace("_", " "),
+                gap=gap,
+                jd_line=d.get("jd_line"),
+            )
+        )
+
+    for d in [d for d in demands if not d.get("resume_line")][: int(r["max_gaps"])]:
+        add(d, gap=True)
+    for d in [d for d in demands if d.get("resume_line")]:
+        add(d, gap=False)
+    mgmt = float((role or {}).get("jd_mgmt", 0))
+    fallback = r["fallback"]["leadership" if mgmt >= float(r["mgmt_share"]) else "ic"]
+    for f in fallback:
+        if len(out) >= n:
+            break
+        ask = f["ask"].format(company=job.company)
+        if all(q.question != ask for q in out):
+            out.append(
+                MockQuestion(question=ask, category=f["category"], proves="fit for the role")
+            )
+    return out[:n]
+
+
+def new_session(application_id: str, job: Job, role: dict[str, Any] | None) -> MockSession:
+    return MockSession(
+        id=uuid.uuid4().hex[:12],
+        application_id=application_id,
+        created_at=utcnow(),
+        questions=pick_questions(job, role),
+    )
+
+
+SYSTEM = """You are a fair, specific interview coach. Grade the candidate's typed answer
+against the rubric. Be concrete and brief. The stronger answer must use ONLY facts from the
+candidate's resume and their own answer: never invent numbers, employers, systems, people
+or outcomes. Where a detail is missing, write [add: what kind of detail] instead."""
+
+PROMPT = """<job>{title} at {company} (level: {level})
+{description}</job>
+
+<resume>{resume}</resume>
+
+<question proves="{proves}">{question}</question>
+<answer>{answer}</answer>
+
+<rubric>
+{rubric}
+</rubric>
+
+Score the answer 1-5 overall (3 = acceptable for this level). List up to 3 things that
+worked and up to 3 that are missing, then write a stronger answer of at most 180 words."""
+
+SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["score", "worked", "missing", "stronger"],
+    "properties": {
+        "score": {"type": "integer"},
+        "worked": {"type": "array", "items": {"type": "string"}},
+        "missing": {"type": "array", "items": {"type": "string"}},
+        "stronger": {"type": "string"},
+    },
+}
+
+
+def grade_answer(
+    llm: LLMProvider,
+    job: Job,
+    q: MockQuestion,
+    answer: str,
+    resume_text: str,
+    check: ClaimCheck | None = None,
+    skills: list[str] | None = None,
+) -> Grade:
+    rubric = "\n".join(f"- {k}: {v}" for k, v in rules()["rubric"].items())
+    reply = json.loads(
+        llm.complete(
+            [
+                LLMMessage(
+                    role="user",
+                    content=PROMPT.format(
+                        title=job.title,
+                        company=job.company,
+                        level=job.level.value,
+                        description=job.description[:4000],
+                        resume=resume_text[:8000] or "(not provided)",
+                        proves=q.proves,
+                        question=q.question,
+                        answer=answer[:4000],
+                        rubric=rubric,
+                    ),
+                )
+            ],
+            system=SYSTEM,
+            max_tokens=3000,
+            json_schema=SCHEMA,
+        )
+    )
+    stronger: str | None = str(reply.get("stronger", "")).strip() or None
+    note = None
+    if stronger and check:
+        # strip the [add: ...] prompts: they ask you for details, they don't claim any
+        claims = check(
+            re.sub(r"\[add:[^\]]*\]", "", stronger), f"{resume_text}\n{answer}", skills or []
+        )
+        if claims:
+            stronger = None
+            note = (
+                "The suggested rewrite added details that aren't in your resume or your answer "
+                f"({', '.join(claims[:5])}), so it was left out. Use the missing points instead."
+            )
+    return Grade(
+        answer=answer,
+        score=max(1, min(5, int(reply.get("score", 1)))),
+        worked=[str(x) for x in reply.get("worked", [])][:3],
+        missing=[str(x) for x in reply.get("missing", [])][:3],
+        stronger=stronger,
+        note=note,
+        at=utcnow(),
+    )
+
+
+def weak_categories(sessions: list[MockSession]) -> list[Category]:
+    """Categories of weak answers (score <= weak_score), most frequent first."""
+    weak = int(rules()["weak_score"])
+    count: dict[Category, int] = {}
+    for s in sessions:
+        for i, g in s.grades.items():
+            if g.score <= weak and i < len(s.questions):
+                c = s.questions[i].category
+                count[c] = count.get(c, 0) + 1
+    return sorted(count, key=lambda c: -count[c])

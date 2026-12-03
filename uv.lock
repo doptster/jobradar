@@ -1044,22 +1044,30 @@ dev = [{ name = "httpx", specifier = ">=0.27" }]
 
 [[package]]
 name = "jobradar-apply-assist"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/apply-assist" }
 dependencies = [
     { name = "jobradar-core" },
+    { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "jobradar-llm" },
+    { name = "jobradar-resume" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
+requires-dist = [
+    { name = "jobradar-core", editable = "packages/core" },
+    { name = "pyyaml", specifier = ">=6.0" },
+]
 
 [package.metadata.requires-dev]
-dev = [{ name = "jobradar-llm", editable = "packages/llm" }]
+dev = [
+    { name = "jobradar-llm", editable = "packages/llm" },
+    { name = "jobradar-resume", editable = "packages/resume" },
+]
 
 [[package]]
 name = "jobradar-career-match"
@@ -1220,6 +1228,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "jobradar-llm" },
+    { name = "jobradar-resume" },
 ]
 
 [package.metadata]
@@ -1229,7 +1238,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "jobradar-llm", editable = "packages/llm" }]
+dev = [
+    { name = "jobradar-llm", editable = "packages/llm" },
+    { name = "jobradar-resume", editable = "packages/resume" },
+]
 
 [[package]]
 name = "jobradar-resume"

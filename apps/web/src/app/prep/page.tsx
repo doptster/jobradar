@@ -66,6 +66,7 @@ export default async function PrepPage({ searchParams }: { searchParams: Promise
                   <button className="rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-2">{plan ? "Rebuild" : "Build plan"}</button>
                 </form>
                 {plan && <a href={`/print/prep/${current.application_id}`} className="rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-2">Add to calendar (.ics)</a>}
+                <Link href={`/prep/mock/${current.application_id}`} className="rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-2">Mock interview</Link>
               </div>
             }>
             {plan && (
@@ -128,6 +129,9 @@ export default async function PrepPage({ searchParams }: { searchParams: Promise
 
       {routine && (
         <Card title="This week's routine" hint="Short, regular practice. Items you rate easy come back less often; hard ones come back sooner.">
+          {routine.focus?.length > 0 && (
+            <p className="mb-2 rounded-md bg-accent/5 p-2 text-sm">Your mock-interview answers were weakest on <b>{routine.focus.map((c) => CAT[c] ?? c).join(", ")}</b>: put the extra time there this week.</p>
+          )}
           <ul className="space-y-1">
             {routine.sessions.map((s) => (
               <li key={s.item_id ?? s.title} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">

@@ -6,11 +6,12 @@ requires-python = ">=3.12"
 dependencies = ["jobradar-core", "pyyaml>=6.0"]
 
 [dependency-groups]
-dev = ["jobradar-llm"]
+dev = ["jobradar-llm", "jobradar-resume"]
 
 [tool.uv.sources]
 jobradar-core = { workspace = true }
 jobradar-llm = { workspace = true }
+jobradar-resume = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

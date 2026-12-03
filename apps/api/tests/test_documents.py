@@ -115,3 +115,38 @@ def test_profile_uses_resume_skills(setup: tuple[TestClient, str, FakeProvider])
             deps.get_config(), DocumentRepo(s).latest("resume"), KeywordSkillExtractor()
         )
     assert {"kotlin", "aws", "kafka"} <= set(prof.skills)
+
+
+def test_outreach_draft_and_log_as_sent(setup: tuple[TestClient, str, FakeProvider]) -> None:
+    client, fp, llm = setup
+    assert client.post(f"/jobs/{fp}/outreach", json={"kind": "referral"}).status_code == 404
+    client.post("/resume?structure=false", files={"file": ("cv.pdf", pdf(), "application/pdf")})
+    assert next(k["kind"] for k in client.get("/outreach/kinds").json()) == "referral"
+    llm.responses["Write a"] = json.dumps(
+        {"subject": "Referral at Acme?", "body": "Hi Mei, I built payment APIs in Rust."}
+    )
+    d = client.post(f"/jobs/{fp}/outreach", json={"kind": "referral", "contact": "Mei"}).json()
+    assert d["source"] == "llm" and "Rust" in d["warnings"]  # not in the resume: flagged
+    # without a key: the template
+    from jobradar_api import deps
+    from jobradar_api.main import app
+
+    app.dependency_overrides[deps.get_llm] = lambda: None
+    t = client.post(f"/jobs/{fp}/outreach", json={"kind": "follow_up"}).json()
+    assert t["source"] == "template" and "Staff Engineer" in t["subject"]
+    assert t["body"].rstrip().endswith("Sam Lee")
+    # you sent it yourself: logged on a (new) tracker card with a follow-up date
+    r = client.post(
+        f"/jobs/{fp}/outreach/sent",
+        json={"kind": "follow_up", "subject": t["subject"], "body": t["body"]},
+    )
+    assert r.status_code == 201
+    a = client.get(f"/applications/{r.json()['application_id']}").json()
+    assert a["status"] == "saved" and a["follow_up_on"] == r.json()["follow_up_on"]
+    assert a["log"][-1]["kind"] == "email" and a["log"][-1]["text"].startswith(
+        "Follow up after applying sent"
+    )
+    again = client.post(
+        f"/jobs/{fp}/outreach/sent", json={"kind": "thank_you", "subject": "x", "body": "y"}
+    )
+    assert again.json()["application_id"] == r.json()["application_id"]  # same card
