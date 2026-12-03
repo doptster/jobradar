@@ -38,16 +38,22 @@ config/      config.example.yaml
 
 ## Quick start
 
+You need [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on Windows or Mac).
+
 ```bash
-cp config/config.example.yaml config/config.yaml   # edit your preferences
-cp .env.example .env                               # optional: LLM API key
-docker compose up -d --build
+git clone https://github.com/doptster/jobradar && cd jobradar
+./scripts/setup.sh        # Windows: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
-- Dashboard: http://localhost:3000
-- API docs: http://localhost:8000/docs
-- The worker crawls on `schedule.crawl_cron`. To crawl now, run
-  `docker compose exec worker jobradar crawl`.
+The script asks where JobRadar will run (this computer, your home network, or a server with
+HTTPS), a password, and the optional keys. It writes them to `.env` only, then builds,
+starts and prints the address. Open it, upload your resume, and the first crawl starts.
+
+- Dashboard: http://localhost:3000. API docs: http://localhost:8000/docs (this computer only).
+- The worker crawls on `schedule.crawl_cron` (Settings > Schedule), and catches up on a crawl
+  missed while the computer was off. To crawl now: `docker compose exec worker jobradar crawl`.
+- Running it on a PC vs a small cloud server, HTTPS, backups and updates:
+  [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
 
 ### Local development
 

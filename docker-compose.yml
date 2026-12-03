@@ -1,4 +1,8 @@
 # docker compose up -d  ->  dashboard on http://localhost:3000, API on :8000/docs
+# Both listen on this computer only. To reach JobRadar from elsewhere, set JOBRADAR_PASSWORD
+# in .env first, then either JOBRADAR_WEB_BIND=0.0.0.0 (your home network) or, on a server,
+# JOBRADAR_DOMAIN and `docker compose --profile https up -d` (HTTPS via Caddy).
+# See docs/SELF_HOSTING.md, or run scripts/setup.sh.
 x-py: &py
   build: { context: ., target: api }
   env_file: [{ path: .env, required: false }]
@@ -27,7 +31,7 @@ services:
 
   api:
     <<: *py
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
 
   worker:
     <<: *py
@@ -37,11 +41,25 @@ services:
 
   web:
     build: ./apps/web
+    env_file: [{ path: .env, required: false }]  # JOBRADAR_PASSWORD
     environment:
       JOBRADAR_API_URL: http://api:8000
-    ports: ["3000:3000"]
+    ports: ["${JOBRADAR_WEB_BIND:-127.0.0.1}:3000:3000"]
     depends_on: [api]
+    restart: unless-stopped
+
+  caddy:  # optional HTTPS for a server: docker compose --profile https up -d
+    image: caddy:2.8
+    profiles: [https]
+    environment:
+      JOBRADAR_DOMAIN: ${JOBRADAR_DOMAIN:-}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
     restart: unless-stopped
 
 volumes:
   pgdata:
+  caddy_data:

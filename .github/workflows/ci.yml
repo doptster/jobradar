@@ -90,6 +90,27 @@ jobs:
       - run: uv run pytest packages/prep -k links -q
         env: { JOBRADAR_CHECK_LINKS: "1" }
 
+  setup-scripts:
+    # The one-command setup (scripts/setup.sh, setup.ps1) and the compose file it drives.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: shellcheck setup.sh, backup.sh
+        run: shellcheck scripts/setup.sh scripts/backup.sh
+      - name: Parse and analyse setup.ps1
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/scripts/setup.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | Format-List; exit 1 }
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $issues = Invoke-ScriptAnalyzer scripts/setup.ps1 -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost
+          if ($issues) { $issues | Format-Table -AutoSize; exit 1 }
+      - name: Compose file is valid (default and https profile)
+        run: |
+          docker compose config -q
+          docker compose --profile https config -q
+
   module-tests:
     # Per-module job: shows each package is independently testable.
     needs: changes

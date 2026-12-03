@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, API_URL, type Contact, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
+import { api, apiFetch, type Contact, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -41,7 +41,7 @@ export async function uploadResume(formData: FormData): Promise<{ error?: string
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a PDF first." };
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${API_URL}/resume`, { method: "POST", body });
+  const res = await apiFetch(`/resume`, { method: "POST", body });
   if (!res.ok) return { error: (await res.json().catch(() => ({}))).detail ?? `Upload failed (${res.status})` };
   revalidatePath("/resume");
   return {};
@@ -67,7 +67,7 @@ export async function buildApplyPack(formData: FormData) {
 }
 
 export async function savePreferences(prefs: Prefs): Promise<{ error?: string }> {
-  const res = await fetch(`${API_URL}/preferences`, {
+  const res = await apiFetch(`/preferences`, {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(prefs),
   });
   if (!res.ok) {
@@ -80,18 +80,18 @@ export async function savePreferences(prefs: Prefs): Promise<{ error?: string }>
 }
 
 export async function suggestFromResume(): Promise<Suggestions | null> {
-  const res = await fetch(`${API_URL}/preferences/suggest`, { method: "POST" });
+  const res = await apiFetch(`/preferences/suggest`, { method: "POST" });
   return res.ok ? res.json() : null;
 }
 
 export async function verifyBoard(ats: string, board: string): Promise<{ ok: boolean; jobs: number; error: string | null }> {
   const q = new URLSearchParams({ ats, board });
-  const res = await fetch(`${API_URL}/boards/verify?${q}`, { cache: "no-store" });
+  const res = await apiFetch(`/boards/verify?${q}`, { cache: "no-store" });
   return res.ok ? res.json() : { ok: false, jobs: 0, error: `check failed (${res.status})` };
 }
 
 export async function startFirstCrawl() {
-  await fetch(`${API_URL}/crawl`, { method: "POST" });
+  await apiFetch(`/crawl`, { method: "POST" });
   revalidatePath("/", "layout");
 }
 
@@ -106,12 +106,12 @@ export async function dismissInbox(formData: FormData) {
 }
 
 export async function testEmail(): Promise<{ ok: boolean; messages?: number; error?: string }> {
-  const res = await fetch(`${API_URL}/email/test`, { method: "POST" });
+  const res = await apiFetch(`/email/test`, { method: "POST" });
   return res.json();
 }
 
 export async function syncEmail(): Promise<{ ok: boolean; text: string }> {
-  const res = await fetch(`${API_URL}/email/sync`, { method: "POST" });
+  const res = await apiFetch(`/email/sync`, { method: "POST" });
   const body = await res.json().catch(() => ({}));
   revalidatePath("/tracker");
   return res.ok
@@ -143,32 +143,32 @@ export async function prepSetRoutine(formData: FormData) {
   const slots = [0, 1, 2, 3, 4].map((i) => ({
     weekday: Number(formData.get(`day${i}`)), category: String(formData.get(`cat${i}`) ?? ""), minutes: Number(formData.get(`min${i}`) || 45),
   })).filter((s) => s.category);
-  await fetch(`${API_URL}/prep/routine`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(slots) });
+  await apiFetch(`/prep/routine`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(slots) });
   revalidatePath("/prep");
 }
 
 export async function prepQuestions(formData: FormData) {
-  await fetch(`${API_URL}/prep/questions/${formData.get("app")}`, { method: "POST" });
+  await apiFetch(`/prep/questions/${formData.get("app")}`, { method: "POST" });
   revalidatePath("/prep");
 }
 
 export async function prepDossier(formData: FormData) {
-  await fetch(`${API_URL}/prep/dossier/${formData.get("app")}`, { method: "POST" });
+  await apiFetch(`/prep/dossier/${formData.get("app")}`, { method: "POST" });
   revalidatePath("/prep");
 }
 
 export async function getTitleFits(): Promise<TitleFit[]> {
-  const res = await fetch(`${API_URL}/career/titles`, { cache: "no-store" });
+  const res = await apiFetch(`/career/titles`, { cache: "no-store" });
   return res.ok ? res.json() : [];
 }
 
 export async function deepCompare(formData: FormData) {
-  await fetch(`${API_URL}/jobs/${formData.get("fp")}/deep-compare`, { method: "POST" });
+  await apiFetch(`/jobs/${formData.get("fp")}/deep-compare`, { method: "POST" });
   revalidatePath(`/jobs/${formData.get("fp")}`);
 }
 
 export async function previewTuning(tuning: Tuning, exclude_keywords: string[]): Promise<TuningPreview | { error: string }> {
-  const res = await fetch(`${API_URL}/tuning/preview`, json({ tuning, exclude_keywords }));
+  const res = await apiFetch(`/tuning/preview`, json({ tuning, exclude_keywords }));
   return res.ok ? res.json() : { error: `preview failed (${res.status})` };
 }
 
@@ -180,7 +180,7 @@ export async function saveTuning(patch: { tuning: Tuning; search: Partial<Prefs[
 
 export async function searchReviews(formData: FormData) {
   const q = new URLSearchParams({ company: String(formData.get("company")), country: String(formData.get("country") ?? "") });
-  await fetch(`${API_URL}/prep/reviews?${q}`, { method: "POST" });
+  await apiFetch(`/prep/reviews?${q}`, { method: "POST" });
   revalidatePath("/", "layout"); // the job page and the company page both show it
 }
 
@@ -188,13 +188,13 @@ export type ManualFields = { title: string; company: string; location: string; c
 
 /** Best guess at title / company / location from pasted job text (heuristic, or the LLM). */
 export async function parseManual(text: string): Promise<ManualFields | { error: string }> {
-  const res = await fetch(`${API_URL}/jobs/manual/parse`, json({ text }));
+  const res = await apiFetch(`/jobs/manual/parse`, json({ text }));
   return res.ok ? res.json() : { error: `couldn't read the text (${res.status})` };
 }
 
 /** Add a job you found yourself; on success, go to its page (which explains the miss). */
 export async function addManual(body: Record<string, unknown>): Promise<{ error?: string; fingerprint?: string }> {
-  const res = await fetch(`${API_URL}/jobs/manual`, json(body));
+  const res = await apiFetch(`/jobs/manual`, json(body));
   if (!res.ok) {
     const b = await res.json().catch(() => ({}));
     return { error: typeof b.detail === "string" ? b.detail : `couldn't add it (${res.status})` };
@@ -216,7 +216,7 @@ export async function watchBoard(formData: FormData) {
 
 /** Add, change or clear (nulls) the salary of a job you added yourself. */
 export async function setManualSalary(fp: string, body: { salary_min: number | null; salary_max: number | null; salary_currency: string | null }): Promise<{ error?: string }> {
-  const res = await fetch(`${API_URL}/jobs/${fp}/salary`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await apiFetch(`/jobs/${fp}/salary`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) {
     const b = await res.json().catch(() => ({}));
     return { error: typeof b.detail === "string" ? b.detail : `couldn't save (${res.status})` };
@@ -227,7 +227,7 @@ export async function setManualSalary(fp: string, body: { salary_min: number | n
 }
 
 export async function saveCallNotes(fp: string, text: string): Promise<{ error?: string; at?: string }> {
-  const res = await fetch(`${API_URL}/prep/call/${fp}/notes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  const res = await apiFetch(`/prep/call/${fp}/notes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
   if (!res.ok) return { error: `couldn't save (${res.status})` };
   return res.json();
 }
@@ -281,6 +281,6 @@ export async function deleteSalaryPoint(formData: FormData) {
 }
 
 export async function findCompanyBoard(key: string): Promise<{ ats: string; board: string; jobs: number } | null> {
-  const res = await fetch(`${API_URL}/companies/${encodeURIComponent(key)}/find-board`, { method: "POST" });
+  const res = await apiFetch(`/companies/${encodeURIComponent(key)}/find-board`, { method: "POST" });
   return res.ok ? res.json() : null;
 }

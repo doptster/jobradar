@@ -13,3 +13,4 @@ config/config.yaml
 data/
 *.pdf
 !docs/**/*.pdf
+backups/

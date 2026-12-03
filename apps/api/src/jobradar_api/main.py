@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from jobradar_core import __version__
 
+from .auth import require_password
 from .routers import (
     analytics,
     career,
@@ -20,6 +21,7 @@ from .routers import (
 )
 
 app = FastAPI(title="JobRadar API", version=__version__)
+app.middleware("http")(require_password)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(system.router)
 app.include_router(jobs.router)

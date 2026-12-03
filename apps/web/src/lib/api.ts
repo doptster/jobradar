@@ -1,6 +1,15 @@
 // Typed client for the JobRadar API. Server components and server actions call it.
 export const API_URL = process.env.JOBRADAR_API_URL ?? "http://localhost:8000";
 
+/** Calls the API from the server. With JOBRADAR_PASSWORD set, it sends the password in a
+ *  header; the variable isn't NEXT_PUBLIC_, so it never reaches the browser. */
+export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const pw = process.env.JOBRADAR_PASSWORD;
+  if (pw) headers.set("x-jobradar-key", encodeURIComponent(pw));
+  return fetch(`${API_URL}${path}`, { ...init, headers });
+}
+
 export type SalaryRange = {
   currency: string;
   min: number | null;
@@ -79,7 +88,7 @@ export type Stats = {
 };
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init });
+  const res = await apiFetch(`${path}`, { cache: "no-store", ...init });
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
   return res.json() as Promise<T>;
 }
@@ -171,7 +180,7 @@ export type LLMStatus = { configured: boolean; provider: string; model: string |
 
 /** GET that resolves to null on 404 instead of throwing. */
 export async function maybe<T>(path: string): Promise<T | null> {
-  const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+  const res = await apiFetch(`${path}`, { cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res.json() as Promise<T>;

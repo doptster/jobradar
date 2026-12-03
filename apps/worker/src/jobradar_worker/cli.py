@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -106,8 +107,9 @@ def schedule(config: ConfigOpt = None) -> None:
     The schedule can be edited in the portal; it is re-read every 5 minutes.
     """
     from apscheduler.schedulers.blocking import BlockingScheduler
-    from apscheduler.triggers.cron import CronTrigger
     from jobradar_storage import load_effective_config, make_engine, make_session_factory
+
+    from .catchup import cron_trigger, missed
 
     base = _cfg(config)
     factory = make_session_factory(make_engine(base.storage.database_url))
@@ -121,17 +123,31 @@ def schedule(config: ConfigOpt = None) -> None:
     sched = BlockingScheduler(timezone=tz)
     sched.add_job(
         lambda: crawl(config),
-        CronTrigger.from_crontab(cron, timezone=tz),
+        cron_trigger(cron, tz),
         id="crawl",
         max_instances=1,
         coalesce=True,
+        misfire_grace_time=None,  # a run due while the computer slept still happens on wake
     )
     state = {"cron": cron, "tz": tz}
+
+    from jobradar_storage import CrawlRunRepo
+
+    with factory() as s:
+        runs = CrawlRunRepo(s).latest(1)
+    if missed(cron, tz, runs[0].started_at if runs else None, datetime.now(UTC)):
+        typer.echo("a scheduled crawl was missed while JobRadar was off; crawling in 1 minute")
+        sched.add_job(
+            lambda: crawl(config),
+            "date",
+            run_date=datetime.now(UTC) + timedelta(minutes=1),
+            id="catch-up",
+        )
 
     def refresh() -> None:
         c, z = current()
         if (c, z) != (state["cron"], state["tz"]):
-            sched.reschedule_job("crawl", trigger=CronTrigger.from_crontab(c, timezone=z))
+            sched.reschedule_job("crawl", trigger=cron_trigger(c, z))
             state.update(cron=c, tz=z)
             typer.echo(f"schedule changed: {c} ({z})")
 

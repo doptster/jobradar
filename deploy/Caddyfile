@@ -1,0 +1,7 @@
+# HTTPS in front of JobRadar (docker compose --profile https up -d).
+# Caddy gets and renews a Let's Encrypt certificate for JOBRADAR_DOMAIN automatically;
+# the domain's DNS must point at this server and ports 80/443 must be open.
+{$JOBRADAR_DOMAIN} {
+	encode gzip
+	reverse_proxy web:3000
+}
