@@ -1,0 +1,20 @@
+[project]
+name = "jobradar-notify"
+version = "0.1.0"
+description = "JobRadar notifiers: send a message to you by email (SMTP) or Telegram"
+requires-python = ">=3.12"
+dependencies = ["jobradar-core", "httpx>=0.27"]
+
+[project.entry-points."jobradar.notifiers"]
+email = "jobradar_notify.notifiers:EmailNotifier"
+telegram = "jobradar_notify.notifiers:TelegramNotifier"
+
+[tool.uv.sources]
+jobradar-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_notify"]

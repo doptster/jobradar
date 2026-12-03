@@ -11,7 +11,7 @@ from jobradar_storage import ApplicationRepo, FitScoreRepo, JobRepo
 from pydantic import BaseModel
 
 from ..deps import ConfigDep, SessionDep, fit_impl
-from ..schemas import JobOut
+from ..schemas import JobOut, with_urgency
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -45,16 +45,20 @@ def get_company(key: str, s: SessionDep, cfg: ConfigDep) -> CompanyOut:
         raise HTTPException(404, "no jobs from this company")
     apps = [a for a in ApplicationRepo(s).list() if a.job_fingerprint in mine]
     by_job = {a.job_fingerprint: a for a in apps}
+    usual = JobRepo(s).usual_weeks(utcnow())
     return CompanyOut(
         **view.model_dump(),
         jobs=[
-            JobOut.model_validate(
-                {
-                    **mine[fp].model_dump(),
-                    "fit": fits.get(fp),
-                    "application_id": by_job[fp].id if fp in by_job else None,
-                    "application_status": by_job[fp].status if fp in by_job else None,
-                }
+            with_urgency(
+                JobOut.model_validate(
+                    {
+                        **mine[fp].model_dump(),
+                        "fit": fits.get(fp),
+                        "application_id": by_job[fp].id if fp in by_job else None,
+                        "application_status": by_job[fp].status if fp in by_job else None,
+                    }
+                ),
+                usual,
             )
             for fp in view.open_jobs
         ],

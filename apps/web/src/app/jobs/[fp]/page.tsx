@@ -1,3 +1,4 @@
+import { UrgencyBadge } from "@/components/UrgencyBadge";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FitBadge } from "@/components/FitBadge";
@@ -49,6 +50,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
             <Link href={companyHref(job.company)} className="hover:text-accent">{job.company}</Link> · {job.location ?? job.country} · {job.level} · posted {since(job.posted_at ?? job.first_seen)}
           </p>
           <p className="mt-1"><SalaryText job={job} detail />{manual && <SalaryEditor job={job} />}</p>
+          {job.urgency && <p className="mt-1 text-sm"><UrgencyBadge u={job.urgency} /> <span className="text-fg-muted">It may be hard to fill: ask why on the call. It also gives you room on salary.</span></p>}
           {job.fit?.work_auth && (
             <p className="mt-2 text-sm"><WorkAuthBadge wa={job.fit.work_auth} country={job.country} /> <span className="text-fg-muted">The job says: “{job.fit.work_auth.quote}”</span></p>
           )}

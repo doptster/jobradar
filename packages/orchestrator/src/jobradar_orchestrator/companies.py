@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 
 from jobradar_career_match import domains_in, fit_idf
 from jobradar_career_match.role import tokens
-from jobradar_core.models import FitScore, Job, company_key
+from jobradar_core.models import FitScore, Job, company_key, open_since, urgency, usual_open_weeks
 from pydantic import BaseModel
 
 from .manual import is_recruiter
@@ -57,6 +57,7 @@ class CompanyView(BaseModel):
     weekly: list[Week]
     visa: list[VisaSignal]
     visa_of: int  # open jobs the visa signals were read from
+    hard_to_fill: int = 0  # open jobs reposted 2+ times or open 6+ weeks
     domains: list[str]
     watched: bool
     recruiter_posts: list[RecruiterGuess]
@@ -102,6 +103,8 @@ def company_view(
             else:
                 visa[label] = VisaSignal(label=label, jobs=1, quote=wa.get("quote", ""))
     domains = core_domains(open_ or mine)
+    active = [j for j in jobs if j.active]
+    usual = usual_open_weeks([(company_key(j.company), open_since(j)) for j in active], now)
     countries = sorted({j.country.value for j in mine})
     best = sorted(
         open_, key=lambda j: -(fits[j.fingerprint].score if j.fingerprint in fits else -1)
@@ -115,6 +118,7 @@ def company_view(
         weekly=weekly,
         visa=sorted(visa.values(), key=lambda v: -v.jobs),
         visa_of=len(open_),
+        hard_to_fill=sum(urgency(j, now, usual.get(key, usual[""])) is not None for j in open_),
         domains=domains,
         watched=key in watched,
         recruiter_posts=recruiter_guesses(mine, domains, countries, jobs),

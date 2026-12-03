@@ -87,13 +87,14 @@ if ($mode -ne "1" -and -not (Get-EnvValue "JOBRADAR_PASSWORD")) {
 
 $composeArgs = @()
 switch ($mode) {
-    "1" { Write-EnvValue "JOBRADAR_WEB_BIND" "127.0.0.1" }
-    "2" { Write-EnvValue "JOBRADAR_WEB_BIND" "0.0.0.0" }
+    "1" { Write-EnvValue "JOBRADAR_WEB_BIND" "127.0.0.1"; Write-EnvValue "JOBRADAR_PUBLIC_URL" "http://localhost:3000" }
+    "2" { Write-EnvValue "JOBRADAR_WEB_BIND" "0.0.0.0"; Write-EnvValue "JOBRADAR_PUBLIC_URL" "http://localhost:3000" }
     "3" {
         Write-EnvValue "JOBRADAR_WEB_BIND" "127.0.0.1"
         $domain = Read-Answer "Domain name (its DNS must point to this server)" (Get-EnvValue "JOBRADAR_DOMAIN")
         if (-not $domain) { Exit-Setup "A domain name is needed for HTTPS." }
         Write-EnvValue "JOBRADAR_DOMAIN" $domain
+        Write-EnvValue "JOBRADAR_PUBLIC_URL" "https://$domain"
         $composeArgs = @("--profile", "https")
     }
 }

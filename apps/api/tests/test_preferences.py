@@ -93,3 +93,28 @@ def test_verify_board(client: TestClient) -> None:
         is False
     )
     assert "stripe" in client.get("/boards/known").json()["greenhouse"]
+
+
+def test_digest_preview_and_test_send(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[str] = []
+
+    class Fake:
+        def send(self, subject: str, text: str, html: str | None = None) -> None:
+            sent.append(subject)
+
+    monkeypatch.setattr("jobradar_notify.notifier_from_config", lambda cfg: Fake())
+    d = client.get("/notify/digest").json()
+    assert d["subject"].startswith("JobRadar this week") and d["last_sent"] is None
+    r = client.post("/notify/test").json()
+    assert r["sent"] and sent == [d["subject"]]
+    assert client.get("/notify/digest").json()["last_sent"] is None  # a test isn't the weekly one
+    # the notify section saves like any other preference
+    prefs = client.get("/preferences").json()["preferences"]
+    prefs["notify"] = {
+        **prefs["notify"],
+        "enabled": True,
+        "channel": "telegram",
+        "telegram_chat_id": "42",
+    }
+    assert client.put("/preferences", json=prefs).status_code == 200
+    assert client.get("/preferences").json()["preferences"]["notify"]["telegram_chat_id"] == "42"

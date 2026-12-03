@@ -57,6 +57,12 @@ export default async function CompanyPage({ params }: { params: Promise<{ key: s
             <p className="mt-1 flex justify-between text-[11px] text-fg-muted"><span>{c.weekly[0]?.week}</span><span>this week</span></p>
           </Card>
 
+          {c.hard_to_fill > 0 && (
+            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+              <b>{c.hard_to_fill} of {c.visa_of}</b> open {c.visa_of === 1 ? "job looks" : "jobs look"} hard to fill (reposted, or open 6+ weeks).
+              <span className="text-fg-muted"> Worth asking why on a call.</span>
+            </p>
+          )}
           <Card title="Visa and who may apply" sub={`From the wording of its ${c.visa_of} open ${c.visa_of === 1 ? "job" : "jobs"}.`}>
             {c.visa.length ? (
               <ul className="space-y-1 text-sm">{c.visa.map((v) => <li key={v.label}><b>{v.label}</b> on {v.jobs} of {c.visa_of}{v.quote && <span className="text-fg-muted"> · “{v.quote}”</span>}</li>)}</ul>

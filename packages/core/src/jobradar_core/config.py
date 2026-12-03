@@ -164,6 +164,21 @@ class StorageConfig(BaseModel):
     database_url: str = "sqlite:///./data/jobradar.db"
 
 
+class NotifyPrefs(BaseModel):
+    """Weekly digest: new Apply-now picks, reminders, closed jobs, boards found.
+    Sent after the scheduled crawl, at most once a week. Secrets stay in env."""
+
+    enabled: bool = False
+    channel: Literal["email", "telegram"] = "email"
+    # email: sent through Gmail SMTP with the same app password as email import
+    email_to: str = ""  # empty = your email import address (Settings > Email)
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    # telegram: bot token in env, chat id here (message @userinfobot to find yours)
+    telegram_chat_id: str = ""
+    telegram_token_env: str = "JOBRADAR_TELEGRAM_TOKEN"
+
+
 class AppConfig(BaseModel):
     profile: ProfilePrefs = Field(default_factory=ProfilePrefs)
     search: SearchPrefs
@@ -175,6 +190,7 @@ class AppConfig(BaseModel):
     storage: StorageConfig = Field(default_factory=StorageConfig)
     tuning: TuningPrefs = Field(default_factory=TuningPrefs)
     tracker: TrackerPrefs = Field(default_factory=TrackerPrefs)
+    notify: NotifyPrefs = Field(default_factory=NotifyPrefs)
 
     @field_validator("sources", mode="before")
     @classmethod
@@ -209,7 +225,16 @@ def load_config(path: str | Path | None = None) -> AppConfig:
 
 #: Sections a user may edit in the portal. Storage, LLM provider/keys and module
 #: implementations stay in config.yaml / env (operator concerns, or secrets).
-EDITABLE_SECTIONS = ("profile", "search", "sources", "schedule", "email", "fit_weights", "tuning")
+EDITABLE_SECTIONS = (
+    "profile",
+    "search",
+    "sources",
+    "schedule",
+    "email",
+    "fit_weights",
+    "tuning",
+    "notify",
+)
 
 
 class UserPreferences(BaseModel):
@@ -222,6 +247,7 @@ class UserPreferences(BaseModel):
     email: EmailConfig | None = None
     fit_weights: dict[str, float] | None = None
     tuning: TuningPrefs | None = None
+    notify: NotifyPrefs | None = None
 
     @field_validator("sources", mode="before")
     @classmethod
@@ -242,7 +268,7 @@ def effective_config(base: AppConfig, prefs: dict[str, Any] | None) -> AppConfig
         return base
     p = UserPreferences.model_validate(prefs)
     data = base.model_dump(mode="json")
-    for section in ("profile", "search", "schedule", "email", "tuning"):
+    for section in ("profile", "search", "schedule", "email", "tuning", "notify"):
         val = getattr(p, section)
         if val is not None:
             data[section] = val.model_dump(mode="json")
@@ -266,4 +292,5 @@ def editable_view(cfg: AppConfig) -> UserPreferences:
         email=cfg.email,
         fit_weights=fs.get("weights"),
         tuning=cfg.tuning,
+        notify=cfg.notify,
     )

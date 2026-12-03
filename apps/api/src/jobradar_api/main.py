@@ -13,6 +13,7 @@ from .routers import (
     documents,
     inbox,
     jobs,
+    notify,
     preferences,
     prep,
     salary,
@@ -37,3 +38,4 @@ app.include_router(tuning.router)
 app.include_router(salary.router)
 app.include_router(companies.router)
 app.include_router(boards.router)
+app.include_router(notify.router)

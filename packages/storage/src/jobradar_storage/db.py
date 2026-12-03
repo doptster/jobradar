@@ -46,6 +46,7 @@ class JobRow(Base):
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reposts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     data: Mapped[dict[str, Any]] = mapped_column(JSON)  # full Job model
 
 

@@ -8,6 +8,10 @@ from jobradar_core.models import (
     FitScore,
     Job,
     StatusTransition,
+    Urgency,
+    company_key,
+    urgency,
+    utcnow,
 )
 from pydantic import BaseModel, Field
 
@@ -16,6 +20,14 @@ class JobOut(Job):
     fit: FitScore | None = None
     application_id: str | None = None
     application_status: ApplicationStatus | None = None
+    urgency: Urgency | None = None  # "Reposted 3x, open 9 weeks": looks hard to fill
+
+
+def with_urgency(out: JobOut, usual: dict[str, float]) -> JobOut:
+    """Set `urgency`, judging how long it's been open against what's usual at that company
+    (`usual` from JobRepo.usual_weeks)."""
+    out.urgency = urgency(out, utcnow(), usual.get(company_key(out.company), usual.get("")))
+    return out
 
 
 class JobPage(BaseModel):

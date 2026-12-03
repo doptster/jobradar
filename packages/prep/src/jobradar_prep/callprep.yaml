@@ -26,6 +26,10 @@ questions:
     when: mgmt_gap
     ask: "How much of the role is hands-on technical work, and how much is managing people and delivery?"
     why: "The post reads ~{jd_mgmt}% people / delivery management; your resume reads ~{cv_mgmt}%."
+  - id: hard_to_fill
+    when: hard_to_fill
+    ask: "The role looks hard to fill ({urgency}). What has made it hard, and what's changed since?"
+    why: "You learn what went wrong before, and a role they struggle to fill gives you room on salary."
   - id: mode
     when: mode_unknown
     ask: "Is it in the office, hybrid or remote, and where is the office?"

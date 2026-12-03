@@ -17,7 +17,11 @@ from jobradar_core.models import (
     LogEntry,
     SalaryRange,
     StatusTransition,
+    company_key,
+    is_urgent,
+    usual_open_weeks,
     utcnow,
+    weeks_open,
 )
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -50,12 +54,35 @@ class JobFilter:
     offset: int = 0
     show_hidden: bool = False  # include jobs your tuning hides
     seen_after: datetime | None = None  # only jobs first found after this
+    hard_to_fill: bool = False  # reposted 2+ times, or open 6+ weeks
 
 
 @dataclass
 class ScoredJob:
     job: Job
     fit: FitScore | None
+
+
+REPOST_DATE_JUMP = timedelta(days=14)
+
+
+def _aware(t: datetime) -> datetime:
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def _reposted(old: Job, new: Job) -> int:
+    """1 if `new` is the same job posted again: a new id on a site that already listed it,
+    reopened after it closed, or its posting date moved forward by 2+ weeks."""
+    known = set(old.sources)
+    sites = {x.split(":", 1)[0] for x in old.sources} - {"manual"}
+    new_id = any(x not in known and x.split(":", 1)[0] in sites for x in new.sources)
+    reopened = new.active and not old.active
+    moved = bool(
+        new.posted_at
+        and old.posted_at
+        and _aware(new.posted_at) - _aware(old.posted_at) >= REPOST_DATE_JUMP
+    )
+    return int(new_id or reopened or moved)
 
 
 def _pay_key(s: SalaryRange | None) -> tuple[str, int | None, int | None] | None:
@@ -82,6 +109,7 @@ def _job_to_row(job: Job, row: JobRow | None = None) -> JobRow:
     row.salary_source = eff.source.value if eff else None
     row.active, row.posted_at = job.active, job.posted_at
     row.first_seen, row.last_seen = job.first_seen, job.last_seen
+    row.reposts = job.reposts
     row.data = job.model_dump(mode="json", exclude={"fingerprint"})
     return row
 
@@ -117,12 +145,44 @@ class JobRepo:
                         "salary_changed_at": old.salary_changed_at,
                     }
                 )
+            job = job.model_copy(update={"reposts": old.reposts + _reposted(old, job)})
             if job.active:
                 job = job.model_copy(update={"closed_at": None})
             elif job.closed_at is None:
                 job = job.model_copy(update={"closed_at": old.closed_at})
         self.s.add(_job_to_row(job, row))
         return row is None
+
+    def _open_rows(self) -> list[tuple[str, str, datetime, int]]:
+        """(fingerprint, company key, open since, reposts) of active jobs, without loading
+        each job's full data."""
+        rows = self.s.execute(
+            select(
+                JobRow.fingerprint,
+                JobRow.company,
+                JobRow.posted_at,
+                JobRow.first_seen,
+                JobRow.reposts,
+            ).where(JobRow.active.is_(True))
+        )
+        out = []
+        for fp, company, posted, first, reposts in rows:
+            since = min(_aware(t) for t in (posted, first) if t is not None)
+            out.append((fp, company_key(company), since, reposts or 0))
+        return out
+
+    def usual_weeks(self, now: datetime) -> dict[str, float]:
+        """How long each company's active jobs are usually open (median weeks); "" = market."""
+        return usual_open_weeks([(k, since) for _, k, since, _ in self._open_rows()], now)
+
+    def hard_to_fill(self, now: datetime) -> set[str]:
+        rows = self._open_rows()
+        usual = usual_open_weeks([(k, since) for _, k, since, _ in rows], now)
+        return {
+            fp
+            for fp, k, since, reposts in rows
+            if is_urgent(reposts, weeks_open(since, now), usual.get(k, usual[""]))
+        }
 
     def all(self, limit: int = 50_000) -> list[Job]:
         """Every stored job, active or not (analytics)."""
@@ -178,6 +238,8 @@ class JobRepo:
             stmt = stmt.where(JobRow.active.is_(True))
         if f.seen_after is not None:
             stmt = stmt.where(JobRow.first_seen > f.seen_after)
+        if f.hard_to_fill:
+            stmt = stmt.where(JobRow.fingerprint.in_(self.hard_to_fill(utcnow())))
         if f.q:
             like = f"%{f.q.lower()}%"
             stmt = stmt.where(

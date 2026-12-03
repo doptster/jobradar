@@ -4,13 +4,14 @@ from your minimum and the market, and your notes. Rules in callprep.yaml; no LLM
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import yaml
 from jobradar_core.fx import COUNTRY_CURRENCY, convert
-from jobradar_core.models import FitScore, Job, WorkMode
+from jobradar_core.models import FitScore, Job, WorkMode, urgency, utcnow
 from pydantic import BaseModel, Field
 
 _TEAM = re.compile(
@@ -55,11 +56,17 @@ def _round(x: float, step: float = 500) -> float:
 
 
 def conditions(
-    job: Job, fit: FitScore | None, recruiter: bool, needs_visa_for: list[str]
+    job: Job,
+    fit: FitScore | None,
+    recruiter: bool,
+    needs_visa_for: list[str],
+    now: datetime | None = None,
+    usual_weeks: float | None = None,
 ) -> dict[str, Any]:
     role = (fit.role if fit else None) or {}
     jd_m, cv_m = float(role.get("jd_mgmt") or 0), float(role.get("resume_mgmt") or 0)
     wa = fit.work_auth if fit else None
+    urg = urgency(job, now or utcnow(), usual_weeks)
     return {
         "recruiter": recruiter,
         "no_salary": job.salary is None,
@@ -68,11 +75,13 @@ def conditions(
         "no_team_size": not _TEAM.search(job.description),
         "mgmt_gap": jd_m - cv_m >= 0.3,
         "mode_unknown": job.work_mode is WorkMode.UNKNOWN and not _MODE.search(job.description),
+        "hard_to_fill": urg is not None,
         # placeholders
         "country": {"SG": "Singapore", "MY": "Malaysia"}.get(job.country.value, job.country.value),
         "work_auth_quote": (wa or {}).get("quote", "")[:140],
         "jd_mgmt": round(jd_m * 100),
         "cv_mgmt": round(cv_m * 100),
+        "urgency": urg.label.lower() if urg else "",
     }
 
 
@@ -155,9 +164,10 @@ def call_prep(
     market_band: tuple[float, float, float] | None = None,
     notes: str = "",
     notes_updated: str | None = None,
+    usual_weeks: float | None = None,
 ) -> CallPrep:
     rules = load_rules()
-    c = conditions(job, fit, recruiter, needs_visa_for)
+    c = conditions(job, fit, recruiter, needs_visa_for, usual_weeks=usual_weeks)
     qs = [
         Question(id=q["id"], ask=q["ask"].format(**c), why=q["why"].format(**c))
         for q in rules["questions"]

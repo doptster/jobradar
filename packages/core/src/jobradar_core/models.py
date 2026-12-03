@@ -180,6 +180,9 @@ class Job(BaseModel):
     # the listed salary before its last change (None = it had none), and when it changed
     prev_salary: SalaryRange | None = None
     salary_changed_at: datetime | None = None
+    # times it came back as a new posting: a new id on the same site, reopened after closing,
+    # or its posting date moved forward by 2+ weeks (see JobRepo.upsert)
+    reposts: int = 0
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -310,3 +313,75 @@ class Application(BaseModel):
     contacts: list[Contact] = Field(default_factory=list)
     log: list[LogEntry] = Field(default_factory=list)
     follow_up_on: date | None = None  # remind me to follow up on this day
+
+
+class Urgency(BaseModel):
+    """ "Hard to fill": reposted, or open far longer than usual. A sign the company is
+    struggling to hire, which is worth asking about and gives you room on salary."""
+
+    reposts: int
+    open_weeks: int
+    usual_weeks: int | None = None  # how long the company's (or market's) jobs are usually open
+    label: str  # "Reposted 3x, open 14 weeks (usually 4)"
+
+
+URGENT_REPOSTS = 2
+URGENT_WEEKS = 8  # open at least this long ...
+URGENT_FACTOR = 2.0  # ... and at least twice as long as usual
+
+
+def _aware(t: datetime) -> datetime:
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def open_since(job: Job) -> datetime:
+    """The earliest sign of the posting: its posting date, or when JobRadar first saw it."""
+    times = [_aware(job.first_seen)] + ([_aware(job.posted_at)] if job.posted_at else [])
+    return min(times)
+
+
+def weeks_open(since: datetime, now: datetime) -> int:
+    return max(0, (_aware(now) - _aware(since)).days // 7)
+
+
+def is_urgent(reposts: int, weeks: int, usual_weeks: float | None) -> bool:
+    """Some companies keep every role open for months (evergreen pipelines); for them a long
+    opening is normal. So "open long" counts only against what's usual there."""
+    long_open = weeks >= URGENT_WEEKS and (
+        usual_weeks is None or weeks >= URGENT_FACTOR * usual_weeks
+    )
+    return reposts >= URGENT_REPOSTS or long_open
+
+
+def urgency(job: Job, now: datetime, usual_weeks: float | None = None) -> Urgency | None:
+    weeks = weeks_open(open_since(job), now)
+    if not is_urgent(job.reposts, weeks, usual_weeks):
+        return None
+    parts = []
+    if job.reposts >= 1:
+        parts.append(f"reposted {job.reposts}\u00d7")
+    if weeks >= 1:
+        usual = f" (usually {round(usual_weeks)})" if usual_weeks is not None else ""
+        parts.append(f"open {weeks} week{'s' if weeks != 1 else ''}{usual}")
+    label = ", ".join(parts)
+    return Urgency(
+        reposts=job.reposts,
+        open_weeks=weeks,
+        usual_weeks=round(usual_weeks) if usual_weeks is not None else None,
+        label=label[:1].upper() + label[1:],
+    )
+
+
+def usual_open_weeks(rows: list[tuple[str, datetime]], now: datetime) -> dict[str, float]:
+    """Median weeks open per company key, from (company key, open since) of active jobs.
+    Companies with fewer than 3 jobs get the market's median; key "" is the market."""
+    from statistics import median
+
+    by: dict[str, list[int]] = {}
+    for key, since in rows:
+        by.setdefault(key, []).append(weeks_open(since, now))
+    every = [w for ws in by.values() for w in ws]
+    market = float(median(every)) if every else 0.0
+    out = {k: float(median(ws)) if len(ws) >= 3 else market for k, ws in by.items()}
+    out[""] = market
+    return out

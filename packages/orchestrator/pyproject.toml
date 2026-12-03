@@ -3,13 +3,16 @@ name = "jobradar-orchestrator"
 version = "0.1.0"
 description = "JobRadar pipeline: wires modules together via the plugin registry"
 requires-python = ">=3.12"
-dependencies = ["jobradar-core", "jobradar-storage", "jobradar-email-ingest", "jobradar-career-match"]
+dependencies = ["jobradar-core", "jobradar-storage", "jobradar-email-ingest", "jobradar-career-match", "jobradar-notify", "jobradar-analytics", "jobradar-tracker"]
 
 [tool.uv.sources]
 jobradar-core = { workspace = true }
 jobradar-storage = { workspace = true }
 jobradar-email-ingest = { workspace = true }
 jobradar-career-match = { workspace = true }
+jobradar-notify = { workspace = true }
+jobradar-analytics = { workspace = true }
+jobradar-tracker = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

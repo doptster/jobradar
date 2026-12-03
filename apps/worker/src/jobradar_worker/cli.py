@@ -74,6 +74,61 @@ def _suggest_boards(base: AppConfig) -> None:
         typer.echo(f"board check failed: {e}")
 
 
+def _send_digest(base: AppConfig, force: bool = False) -> str:
+    import os
+
+    from jobradar_orchestrator.digest import send_digest
+    from jobradar_storage import load_effective_config, make_engine, make_session_factory
+
+    try:
+        with make_session_factory(make_engine(base.storage.database_url))() as s:
+            r = send_digest(
+                load_effective_config(s, base),
+                s,
+                force=force,
+                base_url=os.environ.get("JOBRADAR_PUBLIC_URL", ""),
+            )
+        return r.reason
+    except Exception as e:  # never stop the scheduler over the digest
+        return f"digest failed: {e}"
+
+
+@app.command()
+def digest(
+    config: ConfigOpt = None,
+    preview: Annotated[bool, typer.Option(help="Print it instead of sending")] = False,
+    now: Annotated[bool, typer.Option("--send-now", help="Send even if sent this week")] = False,
+) -> None:
+    """Send the weekly digest (normally sent after the scheduled crawl)."""
+    import os
+
+    base = _cfg(config)
+    if preview:
+        from jobradar_core.models import utcnow
+        from jobradar_orchestrator.digest import gather
+        from jobradar_storage import load_effective_config, make_engine, make_session_factory
+
+        with make_session_factory(make_engine(base.storage.database_url))() as s:
+            d = gather(
+                load_effective_config(s, base),
+                s,
+                utcnow(),
+                os.environ.get("JOBRADAR_PUBLIC_URL", ""),
+            )
+        typer.echo(f"{d.subject}\n\n{d.text}")
+        return
+    typer.echo(_send_digest(base, force=now))
+
+
+def _scheduled_crawl(config: Path | None) -> None:
+    """The weekly job: crawl, then send the digest."""
+    import contextlib
+
+    with contextlib.suppress(typer.Exit):  # errors were printed; still send what we have
+        crawl(config)
+    typer.echo(_send_digest(_cfg(config)))
+
+
 @app.command("sync-email")
 def sync_email(config: ConfigOpt = None) -> None:
     """Read new emails (read-only) and queue suggested tracker updates in the inbox."""
@@ -138,7 +193,7 @@ def schedule(config: ConfigOpt = None) -> None:
     cron, tz = current()
     sched = BlockingScheduler(timezone=tz)
     sched.add_job(
-        lambda: crawl(config),
+        lambda: _scheduled_crawl(config),
         cron_trigger(cron, tz),
         id="crawl",
         max_instances=1,
@@ -154,7 +209,7 @@ def schedule(config: ConfigOpt = None) -> None:
     if missed(cron, tz, runs[0].started_at if runs else None, datetime.now(UTC)):
         typer.echo("a scheduled crawl was missed while JobRadar was off; crawling in 1 minute")
         sched.add_job(
-            lambda: crawl(config),
+            lambda: _scheduled_crawl(config),
             "date",
             run_date=datetime.now(UTC) + timedelta(minutes=1),
             id="catch-up",

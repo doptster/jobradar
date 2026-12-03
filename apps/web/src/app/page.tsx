@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { Chip } from "@/components/Chip";
+import { UrgencyBadge } from "@/components/UrgencyBadge";
 import { FitBadge } from "@/components/FitBadge";
 import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
@@ -60,7 +61,7 @@ function NewsLine({ news, sp }: { news: WhatsNew; sp: SP }) {
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const lastMs = Number((await cookies()).get("jr_last_visit")?.value);
+  const lastMs = Number((await cookies()).get("jr_last_visit")?.value) || 0; // no cookie = first visit
   const lastVisit = lastMs ? new Date(lastMs).toISOString() : null;
   const onlyNew = sp.new === "1" && lastVisit;
   let news: WhatsNew | null = null;
@@ -143,12 +144,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           {COUNTRIES.map((c) => <Chip key={c} name="country" value={c} checked={sel("country").has(c)} />)}
           <span className="mx-1 h-5 w-px bg-border" />
           {LEVELS.map((l) => <Chip key={l} name="level" value={l} checked={sel("level").has(l)} />)}
-          {lastVisit && (
-            <>
-              <span className="mx-1 h-5 w-px bg-border" />
-              <Chip name="new" value="1" checked={sp.new === "1"} label="New since last visit" />
-            </>
-          )}
+          <span className="mx-1 h-5 w-px bg-border" />
+          {lastVisit && <Chip name="new" value="1" checked={sp.new === "1"} label="New since last visit" />}
+          <Chip name="hard_to_fill" value="true" checked={sp.hard_to_fill === "true"} label="Hard to fill" />
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="flex">
@@ -186,11 +184,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             <FitBadge score={j.fit?.score} />
             <div className="min-w-0 flex-1">
               <Link href={`/jobs/${j.fingerprint}`} className="font-medium hover:text-accent">{j.title}</Link>
-              {lastMs && Date.parse(j.first_seen) > lastMs && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-[11px] font-medium text-white">New</span>}
+              {lastMs > 0 && Date.parse(j.first_seen) > lastMs && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-[11px] font-medium text-white">New</span>}
               <div className="text-sm text-fg-muted">
                 <Link href={companyHref(j.company)} className="hover:text-accent">{j.company}</Link> · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} />{j.sources.some((x) => x.startsWith("manual:")) && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">Added by you</span>}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} /><UrgencyBadge u={j.urgency} />{j.sources.some((x) => x.startsWith("manual:")) && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">Added by you</span>}</div>
               {why ? (
                 <p className="mt-1 text-xs"><span className="mr-1 rounded bg-good px-1.5 py-0.5 font-medium text-white">Apply now</span><span className="text-fg-muted">{why}</span></p>
               ) : j.fit && j.fit.reasons.length > 0 && (

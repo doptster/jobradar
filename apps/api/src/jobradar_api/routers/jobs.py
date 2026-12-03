@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from jobradar_analytics import JobRef, SalaryChange
 from jobradar_core.fx import convert
-from jobradar_core.models import Country, Level
+from jobradar_core.models import Country, Level, utcnow
 from jobradar_orchestrator.manual import (
     BoardHit,
     Diagnosis,
@@ -20,7 +20,7 @@ from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFil
 from pydantic import BaseModel, Field
 
 from ..deps import ConfigDep, LLMDep, SessionDep, fit_impl
-from ..schemas import JobOut, JobPage
+from ..schemas import JobOut, JobPage, with_urgency
 from .boards import refresh_boards
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -40,6 +40,7 @@ class Filters(BaseModel):
     min_fit: float | None = None
     show_hidden: bool = False
     new_since: datetime | None = None  # only jobs first found after this (your last visit)
+    hard_to_fill: bool = False  # reposted 2+ times or open 6+ weeks
 
     def to_filter(self, cfg: ConfigDep, **kw: Any) -> JobFilter:
         sp = cfg.search.salary
@@ -66,6 +67,7 @@ class Filters(BaseModel):
             fit_impl=fit_impl(cfg),
             show_hidden=self.show_hidden,
             seen_after=self.new_since,
+            hard_to_fill=self.hard_to_fill,
             **kw,
         )
 
@@ -82,6 +84,7 @@ def _filters(
     min_fit: float | None = None,
     show_hidden: bool = False,
     new_since: datetime | None = None,
+    hard_to_fill: bool = False,
 ) -> Filters:
     return Filters(
         q=q,
@@ -95,6 +98,7 @@ def _filters(
         min_fit=min_fit,
         show_hidden=show_hidden,
         new_since=new_since,
+        hard_to_fill=hard_to_fill,
     )
 
 
@@ -114,17 +118,21 @@ def list_jobs(
     impl = fit_impl(cfg)
     hidden = FitScoreRepo(s).hidden_count(impl) if impl else 0
     apps = {a.job_fingerprint: a for a in ApplicationRepo(s).list()}
+    usual = JobRepo(s).usual_weeks(utcnow())
     out = []
     for it in items:
         a = apps.get(it.job.fingerprint)
         out.append(
-            JobOut.model_validate(
-                {
-                    **it.job.model_dump(),
-                    "fit": it.fit,
-                    "application_id": a.id if a else None,
-                    "application_status": a.status if a else None,
-                }
+            with_urgency(
+                JobOut.model_validate(
+                    {
+                        **it.job.model_dump(),
+                        "fit": it.fit,
+                        "application_id": a.id if a else None,
+                        "application_status": a.status if a else None,
+                    }
+                ),
+                usual,
             )
         )
     return JobPage(items=out, total=total, hidden=hidden)
@@ -146,10 +154,14 @@ def top_picks_route(s: SessionDep, cfg: ConfigDep, f: FiltersDep) -> list[TopPic
     tracked = {a.job_fingerprint for a in ApplicationRepo(s).list()}
     picks = top_picks([(i.job, i.fit) for i in items], cfg.search, tracked)
     by_fp = {i.job.fingerprint: i for i in items}
+    usual = JobRepo(s).usual_weeks(utcnow())
     return [
         TopPick(
-            job=JobOut.model_validate(
-                {**by_fp[p.fingerprint].job.model_dump(), "fit": by_fp[p.fingerprint].fit}
+            job=with_urgency(
+                JobOut.model_validate(
+                    {**by_fp[p.fingerprint].job.model_dump(), "fit": by_fp[p.fingerprint].fit}
+                ),
+                usual,
             ),
             why=p.why,
         )
@@ -205,7 +217,7 @@ def get_job(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> JobOut:
     impl = fit_impl(cfg)
     fit = FitScoreRepo(s).get(fingerprint, impl) if impl else None
     a = ApplicationRepo(s).for_job(fingerprint)
-    return JobOut.model_validate(
+    out = JobOut.model_validate(
         {
             **job.model_dump(),
             "fit": fit,
@@ -213,6 +225,7 @@ def get_job(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> JobOut:
             "application_status": a.status if a else None,
         }
     )
+    return with_urgency(out, JobRepo(s).usual_weeks(utcnow()))
 
 
 # ---- jobs you add yourself (recruiter DMs, links), and why the crawl missed them ----

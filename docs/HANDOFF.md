@@ -1,3 +1,48 @@
+# Run #12, Phase F: 4 Dec 2026 (staying informed: hard-to-fill roles, the weekly digest)
+
+- **Hard-to-fill roles:**
+  - **Reposts:** JobRadar counts a repost when the same job comes back with a new posting id,
+    reopens after closing, or has its posting date moved forward by 2+ weeks.
+  - **"Hard to fill"** means reposted 2+ times, or open 8+ weeks *and* at least twice as long
+    as that company's usual (the market's usual when a company has fewer than 3 jobs).
+  - **Why relative:** a flat "open 6 weeks" rule flagged 119 of 316 jobs, mostly evergreen
+    Airwallex and OKX posts. The relative rule flags 33.
+  - **Where it shows:**
+    - a chip on the job ("Open 30 weeks (usually 14)") and a **Hard to fill** filter on Jobs
+    - a line on the company page
+    - a new recruiter-call question: ask why it's still open, since it strengthens your
+      salary ask
+  - **Older jobs start at 0 reposts.** Reposts are only seen from now on, so early flags come
+    from "open long".
+- **Weekly digest** (Settings → *Weekly digest*, off by default):
+  - **When:** after the scheduled crawl, at most once a week, and skipped when nothing
+    changed.
+  - **What it lists:** new Apply-now picks with why, reminders due, saved jobs that closed,
+    salary changes, boards found, and hard-to-fill roles among your picks and tracked jobs.
+    Links go to `JOBRADAR_PUBLIC_URL`, which setup now writes for you.
+  - **By email:** Gmail SMTP with the same app password as email import, sent to yourself.
+  - **By Telegram:** add a bot token from @BotFather to `.env` as `JOBRADAR_TELEGRAM_TOKEN`
+    and your chat id in Settings.
+  - **Testing it:** Settings shows a preview of the next digest and a *Send test now* button.
+    A test send doesn't count as that week's digest. The card also warns when the password or
+    token is missing from `.env`.
+  - **From the command line:** `jobradar digest --preview` or `jobradar digest --send-now`.
+- **Fixed:** on a first visit (no last-visit cookie) every job title on the Jobs page ended
+  in "NaN". This came from Phase B2.
+- **Not tested live:** a real email or Telegram send. That needs your app password or bot
+  token; the code is tested with fakes.
+- **Code:**
+  - Hard to fill: `core/models.py` (`urgency`, `usual_open_weeks`), `storage/repositories.py`
+    (`_reposted`, `usual_weeks`) and a migration adding `jobs.reposts`.
+  - Digest: the new `packages/notify` (`EmailNotifier`, `TelegramNotifier`) and
+    `orchestrator/digest.py`.
+  - API `GET /notify/digest`, `POST /notify/test`; web `components/DigestCard.tsx` and
+    `UrgencyBadge.tsx`.
+- **Preview:** jobs show the same chip and a *Hard to fill* filter. Labels are computed by the
+  app's rule at export.
+
+---
+
 # Run #12, Phase E: 4 Dec 2026 (more jobs in: the bookmark button, boards found for you)
 
 - **"Add to JobRadar" button** (Settings → *Add to JobRadar button*):

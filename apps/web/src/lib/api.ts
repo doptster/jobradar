@@ -29,8 +29,12 @@ export type Status =
   | "saved" | "applying" | "applied" | "screening" | "interviewing"
   | "offer" | "accepted" | "rejected" | "ghosted" | "withdrawn";
 
+export type Urgency = { reposts: number; open_weeks: number; label: string };
+
 export type Job = {
   fingerprint: string;
+  urgency?: Urgency | null;
+  reposts?: number;
   title: string;
   company: string;
   url: string;
@@ -117,7 +121,7 @@ export type SalaryData = { enabled: boolean; countries: Record<string, { rows: n
 export type SalaryPoint = { id: string; title: string; country: string; min: number | null; max: number | null; currency: string; period: "monthly" | "annual"; note: string; added_at: string };
 export type Company = {
   key: string; name: string; countries: string[]; open_jobs: string[]; closed: number;
-  weekly: { week: string; new: number }[]; visa: { label: string; jobs: number; quote: string }[]; visa_of: number;
+  weekly: { week: string; new: number }[]; visa: { label: string; jobs: number; quote: string }[]; visa_of: number; hard_to_fill: number;
   domains: string[]; watched: boolean;
   recruiter_posts: { fingerprint: string; title: string; company: string; score: number; reasons: string[] }[];
   jobs: Job[]; applications: { id: string; fingerprint: string; title: string; status: Status }[];
@@ -223,7 +227,10 @@ export type Prefs = {
   email: { enabled: boolean; host: string; username: string; password_env: string; folder: string; since_days: number; use_llm: boolean };
   fit_weights: Record<string, number> | null;
   tuning: Tuning;
+  notify: NotifyPrefs;
 };
+export type NotifyPrefs = { enabled: boolean; channel: "email" | "telegram"; email_to: string; smtp_host: string; smtp_port: number; telegram_chat_id: string; telegram_token_env: string };
+export type DigestPreview = { since: string; last_sent: string | null; subject: string; text: string; html: string; empty: boolean; secret_set: boolean; secret_env: string };
 export type Choice = "want" | "ok" | "hide";
 export type VisaChoice = "ignore" | "ok" | "hide";
 export type Tuning = { specialties: Record<string, Choice>; ok_penalty: number; boost_keywords: string[]; boost_points: number; needs_visa_for: string[]; work_auth: Record<string, VisaChoice> };

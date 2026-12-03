@@ -25,6 +25,7 @@ members = [
     "jobradar-fit-score",
     "jobradar-llm",
     "jobradar-normalizer",
+    "jobradar-notify",
     "jobradar-orchestrator",
     "jobradar-prep",
     "jobradar-resume",
@@ -1168,22 +1169,43 @@ dependencies = [
 requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
 
 [[package]]
-name = "jobradar-orchestrator"
+name = "jobradar-notify"
 version = "0.1.0"
-source = { editable = "packages/orchestrator" }
+source = { editable = "packages/notify" }
 dependencies = [
-    { name = "jobradar-career-match" },
+    { name = "httpx" },
     { name = "jobradar-core" },
-    { name = "jobradar-email-ingest" },
-    { name = "jobradar-storage" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "jobradar-core", editable = "packages/core" },
+]
+
+[[package]]
+name = "jobradar-orchestrator"
+version = "0.1.0"
+source = { editable = "packages/orchestrator" }
+dependencies = [
+    { name = "jobradar-analytics" },
+    { name = "jobradar-career-match" },
+    { name = "jobradar-core" },
+    { name = "jobradar-email-ingest" },
+    { name = "jobradar-notify" },
+    { name = "jobradar-storage" },
+    { name = "jobradar-tracker" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jobradar-analytics", editable = "packages/analytics" },
     { name = "jobradar-career-match", editable = "packages/career-match" },
     { name = "jobradar-core", editable = "packages/core" },
     { name = "jobradar-email-ingest", editable = "packages/email-ingest" },
+    { name = "jobradar-notify", editable = "packages/notify" },
     { name = "jobradar-storage", editable = "packages/storage" },
+    { name = "jobradar-tracker", editable = "packages/tracker" },
 ]
 
 [[package]]

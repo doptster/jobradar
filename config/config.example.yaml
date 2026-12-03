@@ -72,6 +72,12 @@ email:                                 # read-only IMAP; also editable in Settin
   username: ""                         # you@gmail.com
   password_env: JOBRADAR_IMAP_PASSWORD # app password, set in .env (never in this file)
 
+notify:                                # weekly digest; also editable in Settings
+  enabled: false
+  channel: email                       # email (Gmail SMTP, same app password) | telegram
+  email_to: ""                         # empty = your email import address
+  telegram_chat_id: ""                 # bot token goes in .env as JOBRADAR_TELEGRAM_TOKEN
+
 tuning:                                # also editable on the Tuning page
   ok_penalty: 15                       # points off jobs marked "OK" (specialty or visa)
   needs_visa_for: [SG]                 # countries where you'd need a work visa

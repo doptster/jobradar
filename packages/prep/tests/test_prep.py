@@ -281,3 +281,28 @@ def test_call_prep_questions_follow_what_the_post_leaves_out() -> None:
     assert ids2[0] == "visa" and "client" not in ids2 and "team" not in ids2 and "mode" not in ids2
     assert p2.anchor.currency == "SGD" and p2.anchor.basis == "the posted range"
     assert p2.anchor.ask_low and p2.anchor.ask_low >= 19000  # mid of SGD ~16.8k-21.4k, rounded
+
+
+def test_call_prep_asks_about_a_hard_to_fill_role() -> None:
+    from datetime import UTC, datetime
+
+    from jobradar_core.models import Country
+    from jobradar_prep.callprep import conditions, load_rules
+
+    job = Job(
+        title="Head of Engineering",
+        company="Acme",
+        url="u",
+        country=Country.MY,
+        description="Lead a team of 12. Hybrid.",
+        reposts=3,
+        first_seen=datetime(2026, 10, 1, tzinfo=UTC),
+    )
+    c = conditions(job, None, False, [], now=datetime(2026, 12, 3, tzinfo=UTC))
+    assert c["hard_to_fill"] and c["urgency"] == "reposted 3\u00d7, open 9 weeks"
+    rule = next(q for q in load_rules()["questions"] if q["id"] == "hard_to_fill")
+    assert "(reposted 3\u00d7, open 9 weeks)" in rule["ask"].format(**c)
+    fresh = job.model_copy(update={"reposts": 0, "first_seen": datetime(2026, 12, 1, tzinfo=UTC)})
+    assert not conditions(fresh, None, False, [], now=datetime(2026, 12, 3, tzinfo=UTC))[
+        "hard_to_fill"
+    ]

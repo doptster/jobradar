@@ -161,3 +161,70 @@ def test_salary_changes_closing_and_seen_after(session: Session) -> None:
     assert n == 1
     _, n = repo.search_scored(JobFilter(seen_after=soon, show_hidden=True))
     assert n == 0
+
+
+def test_reposts_are_counted_and_filterable(session: Session) -> None:
+    from datetime import UTC, datetime
+
+    from jobradar_core.models import urgency, utcnow
+
+    repo = JobRepo(session)
+    j = _job("Head A", None, None, None).model_copy(
+        update={"sources": ["mycareersfuture:1"], "posted_at": datetime(2026, 10, 1, tzinfo=UTC)}
+    )
+    repo.upsert(j)
+    session.commit()
+    assert repo.get(j.fingerprint).reposts == 0  # type: ignore[union-attr]
+    repo.upsert(j)  # the same posting seen again: not a repost
+    session.commit()
+    assert repo.get(j.fingerprint).reposts == 0  # type: ignore[union-attr]
+    # a new id on the same site
+    j2 = j.model_copy(update={"sources": ["mycareersfuture:1", "mycareersfuture:2"]})
+    repo.upsert(j2)
+    session.commit()
+    assert repo.get(j.fingerprint).reposts == 1  # type: ignore[union-attr]
+    # first seen on another site: not a repost
+    j3 = j2.model_copy(update={"sources": [*j2.sources, "greenhouse:9", "manual:abc"]})
+    repo.upsert(j3)
+    session.commit()
+    assert repo.get(j.fingerprint).reposts == 1  # type: ignore[union-attr]
+    # closed, then back
+    repo.mark_inactive_except(set())
+    session.commit()
+    repo.upsert(j3.model_copy(update={"active": True}))
+    session.commit()
+    got = repo.get(j.fingerprint)
+    assert got and got.reposts == 2
+    # the posting date jumps 3 weeks
+    repo.upsert(j3.model_copy(update={"posted_at": datetime(2026, 10, 22, tzinfo=UTC)}))
+    session.commit()
+    got = repo.get(j.fingerprint)
+    assert got and got.reposts == 3
+    u = urgency(got, datetime(2026, 12, 3, tzinfo=UTC))
+    assert u and u.reposts == 3 and u.label.startswith("Reposted 3\u00d7, open ")
+    # the filter: reposted 3x
+    fresh = _job("Fresh B", None, None, None)
+    repo.upsert(fresh)
+    session.commit()
+    titles = {x.title for x in repo.search(JobFilter(hard_to_fill=True))[0]}
+    assert titles == {"Head A"}
+    assert urgency(fresh, utcnow()) is None
+
+
+def test_open_long_counts_only_against_what_is_usual() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from jobradar_core.models import company_key, urgency, usual_open_weeks
+
+    now = datetime(2026, 12, 3, tzinfo=UTC)
+    j = _job("Lead", None, None, None).model_copy(update={"posted_at": now - timedelta(weeks=14)})
+    # the company keeps every role open ~13 weeks: 14 weeks is normal there
+    assert urgency(j, now, usual_weeks=13) is None
+    # its roles usually close in ~4 weeks: 14 is long
+    u = urgency(j, now, usual_weeks=4)
+    assert u and u.label == "Open 14 weeks (usually 4)"
+    assert urgency(j.model_copy(update={"posted_at": now - timedelta(weeks=7)}), now, 2) is None
+    rows = [(company_key("OKX"), now - timedelta(weeks=w)) for w in (20, 25, 30)]
+    rows += [(company_key("Solo"), now - timedelta(weeks=30)), ("x", now - timedelta(weeks=1))]
+    usual = usual_open_weeks(rows, now)
+    assert usual["okx"] == 25 and usual["solo"] == usual[""] == 25  # few jobs: the market's

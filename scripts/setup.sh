@@ -99,13 +99,20 @@ fi
 
 profile=()
 case "$mode" in
-  1) set_env JOBRADAR_WEB_BIND 127.0.0.1 ;;
-  2) set_env JOBRADAR_WEB_BIND 0.0.0.0 ;;
+  1)
+    set_env JOBRADAR_WEB_BIND 127.0.0.1
+    set_env JOBRADAR_PUBLIC_URL http://localhost:3000
+    ;;
+  2)
+    set_env JOBRADAR_WEB_BIND 0.0.0.0
+    set_env JOBRADAR_PUBLIC_URL http://localhost:3000
+    ;;
   3)
     set_env JOBRADAR_WEB_BIND 127.0.0.1
     domain="$(ask "Domain name (its DNS must point to this server)" "$(get_env JOBRADAR_DOMAIN)")"
     [ -n "$domain" ] || die "A domain name is needed for HTTPS."
     set_env JOBRADAR_DOMAIN "$domain"
+    set_env JOBRADAR_PUBLIC_URL "https://$domain"
     profile=(--profile https)
     ;;
 esac

@@ -418,7 +418,15 @@ def call_prep_route(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> CallPrep
         market_band=_market_band(s, job.country.value, job.level.value),
         notes=notes.get("text", ""),
         notes_updated=notes.get("at"),
+        usual_weeks=_usual_weeks(s, job.company),
     )
+
+
+def _usual_weeks(s: SessionDep, company: str) -> float | None:
+    from jobradar_core.models import company_key, utcnow
+
+    usual = JobRepo(s).usual_weeks(utcnow())
+    return usual.get(company_key(company), usual.get(""))
 
 
 @router.put("/call/{fingerprint}/notes")

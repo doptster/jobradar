@@ -25,6 +25,7 @@ GROUPS = {
     "response_predictor": "jobradar.response_predictors",
     "career_matcher": "jobradar.career_matchers",
     "llm": "jobradar.llm_providers",
+    "notifier": "jobradar.notifiers",
 }
 
 _manual: dict[str, dict[str, Any]] = {}

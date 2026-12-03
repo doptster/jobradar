@@ -307,3 +307,16 @@ export async function findCompanyBoard(key: string): Promise<{ ats: string; boar
   const res = await apiFetch(`/companies/${encodeURIComponent(key)}/find-board`, { method: "POST" });
   return res.ok ? res.json() : null;
 }
+
+/** Save the weekly digest settings (only the notify section changes). */
+export async function saveNotify(notify: Prefs["notify"]): Promise<{ error?: string }> {
+  const cur = (await api<PrefsOut>("/preferences")).preferences;
+  return savePreferences({ ...cur, notify });
+}
+
+/** Send the digest now to check the settings; it doesn't count as this week's. */
+export async function sendTestDigest(): Promise<{ sent: boolean; reason: string }> {
+  const res = await apiFetch(`/notify/test`, { method: "POST" });
+  if (!res.ok) return { sent: false, reason: `couldn't send (${res.status})` };
+  return res.json();
+}
