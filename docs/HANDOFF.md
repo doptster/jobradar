@@ -1,3 +1,25 @@
+# Run #11, Phase B2: 3 Dec 2026 (what's new since your last visit)
+
+- **Jobs page, at the top:** "Since your last visit (2 days ago): 77 new jobs · 2 at your
+  Apply-now fit · 1 new to apply to now · 1 saved job closed · 1 salary added or changed".
+  Under **Details** it lists which saved job closed and each salary as before → after.
+- **New** pill on jobs first found after your last visit, and a **New since last visit** filter
+  chip. The "77 new jobs" link turns that filter on.
+- **What counts as a visit:** a gap of more than 10 minutes between page views starts a new
+  visit. Reloading or clicking around doesn't reset what's "new". It's stored in two cookies
+  (`jr_seen`, `jr_last_visit`).
+- **Under the hood:**
+  - `JobRepo.upsert` now remembers a job's previous listed salary and when it changed, and a
+    crawl records when a job closed (`Job.prev_salary`, `salary_changed_at`, `closed_at`).
+  - API: `GET /jobs/summary?since=`, and `new_since` on `/jobs` and `/jobs/top-picks`.
+  - Logic: `packages/analytics/src/jobradar_analytics/news.py`.
+- **Preview:** the snapshot never changes, so it shows only what you added since your last
+  visit (jobs and salaries), and it says so.
+- Small fix: the Jobs filter form now resets when a link changes the filters. Before, a chip
+  could show the old state after clicking a link.
+
+---
+
 # Run #11, Phase B1: 3 Dec 2026 (contacts, timeline, follow-ups, reminders)
 
 - **Application page** (Tracker → "Details" on any card, `/tracker/<id>`):
