@@ -1,3 +1,46 @@
+# Run #11, Phase D: 3 Dec 2026 (run JobRadar yourself)
+
+- **Start here:** [docs/SELF_HOSTING.md](SELF_HOSTING.md). In short: install Docker, clone,
+  run `./scripts/setup.sh` (Windows: `scripts\setup.ps1`).
+- **What the setup asks:**
+  - where it runs: this PC only, your home network too (phone on Wi-Fi), or a server with a
+    domain over HTTPS (Caddy gets the certificate)
+  - a password: required for the last two
+  - your Anthropic key and Gmail app password: optional, typed hidden, written to `.env`
+    only
+  - then it builds, starts, waits until JobRadar answers and prints the address.
+
+  Running it again keeps everything, so it is also how you update after `git pull`.
+- **Password (`JOBRADAR_PASSWORD`):**
+  - The browser asks once; any user name works.
+  - The dashboard's server passes the password to the API. Without it the API answers 401,
+    except `/health`.
+  - Unset, nothing changes; that's fine for "this PC only".
+- **Safer defaults:** the API (8000) and dashboard (3000) now listen on the computer itself
+  only. Before, both were open to the network with no password.
+- **Backups:** `./scripts/backup.sh` (a database dump, keeps 14); restore steps are in the
+  guide.
+- **Two crawl-schedule fixes found while writing the PC instructions:**
+  - **Missed crawls run on the next start.** A weekly crawl due while the PC was off used to
+    be skipped. Now it runs a minute after JobRadar next starts, and one due during sleep
+    runs on wake.
+  - **The weekly crawl ran a day late.** The scheduler library numbers weekdays from Monday,
+    so "Monday 02:17" ran on Tuesdays. Fixed and tested.
+- **Checked:**
+  - Live with a password (including non-ASCII characters): no password gives 401; the
+    correct one shows the Jobs page; a form save works through it.
+  - The setup script, with a stand-in for Docker: `.env` values with `$ # = & \` survive,
+    secrets never print, and options 2 and 3 refuse to continue without a password.
+  - Compose reads the values correctly.
+- **Not checked here:**
+  - A real `docker compose up`: this container has no Docker engine. CI builds all three
+    images.
+  - `setup.ps1` running on Windows. CI checks that it parses and passes PSScriptAnalyzer.
+- **Preview:** About now has a "Run your own" paragraph, and says your preview data can't be
+  moved across (it lives only in that browser).
+
+---
+
 # Run #11, Phase C2: 3 Dec 2026 (company pages)
 
 - **Click any company name** (in the job list or on a job page) to open its page:
