@@ -1,3 +1,28 @@
+# Run #11, Phase C1: 3 Dec 2026 (better Malaysian salary estimates)
+
+- **Where Malaysia stands:** the snapshot has 209 listed Singapore salaries (mostly
+  MyCareersFuture) and 1 Malaysian one, the salary you entered on the Head of Engineering
+  job. Estimates need 20 per market, so Malaysian jobs have none yet.
+- **New sources of Malaysian salaries:**
+  - **Alert emails:** the pay line on a JobStreet or LinkedIn alert card ("RM 15,000 – RM
+    20,000 per month") is now read, so those jobs arrive with a listed salary.
+  - **Salaries you know** (Settings → Salary data): an offer, a recruiter's budget, a friend's
+    pay. These are used only to train estimates and never shown as a job. Adding or removing
+    one re-estimates every job in the background.
+  - **Salaries you enter on jobs you added** already counted.
+- **Settings → Salary data** shows each market's count against the 20 needed, and whether
+  estimates are on. The "no estimate" text on a job page links there.
+- **A bias fix I found while testing:** with 20 Malaysian rows against 209 Singapore rows, the
+  model put Malaysian jobs at Singapore-like pay (MYR 34–66k for roles whose real numbers were
+  MYR 12–30k). The cause: Malaysian rows from emails and data points have no job description,
+  so the model learned skills only from Singapore jobs.
+  - Now a market with fewer than 60 rows is estimated from its own salaries only (medians by
+    level), always marked low confidence. In the same test that gave MYR 20.5–27.5k.
+  - `salary-estimator` 0.2.0.
+- **Preview:** Analytics has a "Salary data" card with the same counts from the snapshot.
+
+---
+
 # Run #11, Phase B2: 3 Dec 2026 (what's new since your last visit)
 
 - **Jobs page, at the top:** "Since your last visit (2 days ago): 77 new jobs · 2 at your
