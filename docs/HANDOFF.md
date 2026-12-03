@@ -1,3 +1,26 @@
+# Run #11, Phase A: 3 Dec 2026 (recruiter-call prep, resume gaps)
+
+- **Before the recruiter call** (job page; open by default for recruiter posts and jobs you
+  added):
+  - **Questions to ask,** picked from what the post leaves out: who the client is, the budget,
+    visa sponsorship, team size and reporting line, how hands-on the role is, office or remote.
+    There are also three that are always worth asking (why it's open, the interview steps,
+    what success looks like).
+  - **A salary script** in the job's currency, from the posted range, JobRadar's estimate or
+    market bands, and never below your minimum. When there's no market data it says to ask for
+    their budget first.
+  - **What to lead with** from your resume.
+  - **A notes box** for the call.
+
+  Rules: `packages/prep/src/jobradar_prep/callprep.yaml`.
+- **What your top jobs ask for that your resume doesn't show** (Analytics, and the Resume page):
+  across your 30 best matches, the responsibilities and skills that keep coming up as gaps,
+  e.g. "architecture and technical direction: 15 of 30". Each comes with an example from a job
+  and the resume bullet closest to it to strengthen.
+- Both work in the preview too, with exact JS/Python parity on every snapshot job.
+
+---
+
 # Run #9: 3 Dec 2026 (add a job by hand, and why the crawl missed it)
 
 You got a recruiter DM for a LinkedIn job (Head of Engineering, KL, an unnamed InsurTech client)
