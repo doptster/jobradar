@@ -7,6 +7,7 @@ from jobradar_core import __version__
 from .routers import (
     analytics,
     career,
+    companies,
     documents,
     inbox,
     jobs,
@@ -31,3 +32,4 @@ app.include_router(prep.router)
 app.include_router(career.router)
 app.include_router(tuning.router)
 app.include_router(salary.router)
+app.include_router(companies.router)

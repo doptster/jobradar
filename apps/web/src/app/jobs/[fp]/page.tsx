@@ -6,7 +6,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { trackJob } from "@/lib/actions";
-import { api, maybe, since, type CallPrep, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type PrepBrief } from "@/lib/api";
+import { api, maybe, since, type CallPrep, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type PrepBrief, companyHref } from "@/lib/api";
 import { RoleMatchPanel } from "@/components/RoleMatchPanel";
 import { PrepBriefPanel } from "@/components/PrepBriefPanel";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
@@ -46,7 +46,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold">{job.title}</h1>
           <p className="text-fg-muted">
-            {job.company} · {job.location ?? job.country} · {job.level} · posted {since(job.posted_at ?? job.first_seen)}
+            <Link href={companyHref(job.company)} className="hover:text-accent">{job.company}</Link> · {job.location ?? job.country} · {job.level} · posted {since(job.posted_at ?? job.first_seen)}
           </p>
           <p className="mt-1"><SalaryText job={job} detail />{manual && <SalaryEditor job={job} />}</p>
           {job.fit?.work_auth && (

@@ -106,6 +106,14 @@ export const chancePct = (f: Fit | null | undefined) => (f?.chance == null ? nul
 export type TopPick = { job: Job; why: string };
 export type SalaryData = { enabled: boolean; countries: Record<string, { rows: number; from_you: number; needed: number; estimates_on: boolean; low_confidence_below: number }> };
 export type SalaryPoint = { id: string; title: string; country: string; min: number | null; max: number | null; currency: string; period: "monthly" | "annual"; note: string; added_at: string };
+export type Company = {
+  key: string; name: string; countries: string[]; open_jobs: string[]; closed: number;
+  weekly: { week: string; new: number }[]; visa: { label: string; jobs: number; quote: string }[]; visa_of: number;
+  domains: string[]; watched: boolean;
+  recruiter_posts: { fingerprint: string; title: string; company: string; score: number; reasons: string[] }[];
+  jobs: Job[]; applications: { id: string; fingerprint: string; title: string; status: Status }[];
+};
+export const companyHref = (name: string) => `/companies/${encodeURIComponent(name)}`;
 export type JobRef = { fingerprint: string; title: string; company: string };
 export type WhatsNew = {
   since: string; new_matches: number; new_strong: number; new_picks: TopPick[];

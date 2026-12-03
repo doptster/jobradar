@@ -192,3 +192,12 @@ def test_reestimate_runs_are_coalesced(monkeypatch: pytest.MonkeyPatch) -> None:
     gate.set()
     first.join(3)
     assert len(runs) == 2  # the first run, then one pass for everything that came in
+
+
+def test_company_page(client: TestClient) -> None:
+    c = client.get("/companies/Acme").json()
+    assert c["name"] == "Acme" and len(c["jobs"]) == 2 and c["closed"] == 0
+    assert [j["fit"]["score"] for j in c["jobs"]] == [88.0, 60.0]  # best fit first
+    assert len(c["weekly"]) == 12 and c["recruiter_posts"] == []
+    assert client.get("/companies/ACME%20Pte.%20Ltd.").json()["key"] == "acme"  # names work too
+    assert client.get("/companies/nobody").status_code == 404

@@ -181,7 +181,7 @@ export async function saveTuning(patch: { tuning: Tuning; search: Partial<Prefs[
 export async function searchReviews(formData: FormData) {
   const q = new URLSearchParams({ company: String(formData.get("company")), country: String(formData.get("country") ?? "") });
   await fetch(`${API_URL}/prep/reviews?${q}`, { method: "POST" });
-  revalidatePath(`/jobs/${formData.get("fp")}`);
+  revalidatePath("/", "layout"); // the job page and the company page both show it
 }
 
 export type ManualFields = { title: string; company: string; location: string; country: string | null };
@@ -278,4 +278,9 @@ export async function addSalaryPoint(formData: FormData) {
 export async function deleteSalaryPoint(formData: FormData) {
   await api(`/salary/points/${text(formData, "id")}`, { method: "DELETE" });
   revalidatePath("/", "layout");
+}
+
+export async function findCompanyBoard(key: string): Promise<{ ats: string; board: string; jobs: number } | null> {
+  const res = await fetch(`${API_URL}/companies/${encodeURIComponent(key)}/find-board`, { method: "POST" });
+  return res.ok ? res.json() : null;
 }

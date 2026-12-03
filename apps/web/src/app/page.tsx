@@ -7,7 +7,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { crawlNow, trackJob } from "@/lib/actions";
-import { api, salaryOf, since, type JobPage, type PrefsOut, type SalaryRange, type Stats, type TopPick, type WhatsNew } from "@/lib/api";
+import { api, companyHref, salaryOf, since, type JobPage, type PrefsOut, type SalaryRange, type Stats, type TopPick, type WhatsNew } from "@/lib/api";
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -180,7 +180,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               <Link href={`/jobs/${j.fingerprint}`} className="font-medium hover:text-accent">{j.title}</Link>
               {lastMs && Date.parse(j.first_seen) > lastMs && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-[11px] font-medium text-white">New</span>}
               <div className="text-sm text-fg-muted">
-                {j.company} · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
+                <Link href={companyHref(j.company)} className="hover:text-accent">{j.company}</Link> · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} />{j.sources.some((x) => x.startsWith("manual:")) && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">Added by you</span>}</div>
               {why ? (
