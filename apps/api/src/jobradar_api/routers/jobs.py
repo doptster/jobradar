@@ -5,7 +5,14 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from jobradar_core.fx import convert
 from jobradar_core.models import Country, Level
-from jobradar_orchestrator.manual import Diagnosis, Parsed, diagnose, manual_raw, parse_text
+from jobradar_orchestrator.manual import (
+    BoardHit,
+    Diagnosis,
+    Parsed,
+    diagnose,
+    manual_raw,
+    parse_text,
+)
 from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFilter, JobRepo
 from pydantic import BaseModel
 
@@ -256,3 +263,46 @@ def get_diagnosis(fingerprint: str, s: SessionDep) -> Diagnosis:
     if data is None:
         raise HTTPException(404, "no diagnosis for this job")
     return Diagnosis.model_validate(data)
+
+
+class SalaryIn(BaseModel):
+    salary_min: float | None = None
+    salary_max: float | None = None
+    salary_currency: str | None = None
+
+
+@router.patch("/{fingerprint}/salary", response_model=JobOut)
+def set_manual_salary(fingerprint: str, body: SalaryIn, s: SessionDep, cfg: ConfigDep) -> JobOut:
+    """Add, change or clear (all null) the monthly salary of a job you added yourself, e.g.
+    after the recruiter tells you. The job is re-scored and its diagnosis refreshed."""
+    from jobradar_orchestrator import CrawlPipeline
+
+    if (body.salary_min is not None or body.salary_max is not None) and not body.salary_currency:
+        raise HTTPException(422, "pick the salary's currency")
+    pipe = CrawlPipeline(cfg, s)
+    try:
+        job, fit = pipe.update_manual_salary(
+            fingerprint, body.salary_min, body.salary_max, body.salary_currency
+        )
+    except KeyError:
+        raise HTTPException(404, "job not found") from None
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    docs = DocumentRepo(s)
+    prev = docs.latest("manual_diagnosis", fingerprint)
+    diag = diagnose(
+        cfg, job, fit, pipe.why_not(job), bool(prev and prev.get("in_list")), probe=False
+    )
+    if prev and prev.get("board"):  # keep the board found when the job was added
+        diag = diag.model_copy(update={"board": BoardHit.model_validate(prev["board"])})
+    docs.save("manual_diagnosis", diag.model_dump(), job_fingerprint=fingerprint)
+    s.commit()
+    a = ApplicationRepo(s).for_job(fingerprint)
+    return JobOut.model_validate(
+        {
+            **job.model_dump(),
+            "fit": fit,
+            "application_id": a.id if a else None,
+            "application_status": a.status if a else None,
+        }
+    )

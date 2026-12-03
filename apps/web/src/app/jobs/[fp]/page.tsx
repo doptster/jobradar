@@ -11,6 +11,7 @@ import { RoleMatchPanel } from "@/components/RoleMatchPanel";
 import { PrepBriefPanel } from "@/components/PrepBriefPanel";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
 import { DiagnosisPanel } from "@/components/DiagnosisPanel";
+import { SalaryEditor } from "@/components/SalaryEditor";
 
 type ChanceInfo = { probability: number; model: string; trained_on: number };
 
@@ -45,7 +46,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
           <p className="text-fg-muted">
             {job.company} · {job.location ?? job.country} · {job.level} · posted {since(job.posted_at ?? job.first_seen)}
           </p>
-          <p className="mt-1"><SalaryText job={job} detail /></p>
+          <p className="mt-1"><SalaryText job={job} detail />{manual && <SalaryEditor job={job} />}</p>
           {job.fit?.work_auth && (
             <p className="mt-2 text-sm"><WorkAuthBadge wa={job.fit.work_auth} country={job.country} /> <span className="text-fg-muted">The job says: “{job.fit.work_auth.quote}”</span></p>
           )}

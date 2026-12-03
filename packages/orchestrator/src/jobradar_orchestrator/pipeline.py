@@ -34,6 +34,7 @@ from jobradar_core.models import (
     Level,
     Profile,
     RawJob,
+    SalaryPeriod,
     SalaryRange,
     SearchQuery,
     company_key,
@@ -400,6 +401,40 @@ class CrawlPipeline:
         FitScoreRepo(self.s).upsert(job.fingerprint, fs)
         self.s.commit()
         return job, fs, twin is not None
+
+    def update_manual_salary(
+        self, fp: str, lo: float | None, hi: float | None, currency: str | None
+    ) -> tuple[Job, FitScore]:
+        """Set, change or clear (all None) the monthly salary of a job you added yourself,
+        then re-score it. The range goes through the normalizer like a listed salary."""
+        repo = JobRepo(self.s)
+        job = repo.get(fp)
+        if job is None:
+            raise KeyError(fp)
+        if not any(src.startswith("manual:") for src in job.sources):
+            raise ValueError("only jobs you added yourself can be edited")
+        salary = None
+        if lo is not None or hi is not None:
+            raw = RawJob(
+                source="manual",
+                external_id="salary",
+                url=job.url,
+                title=job.title,
+                company=job.company,
+                location=job.location,
+                country_hint=job.country,
+                salary_min=lo,
+                salary_max=hi,
+                salary_currency=currency,
+                salary_period=SalaryPeriod.MONTHLY,
+            )
+            salary = self.normalizer.normalize(raw).salary
+        job = job.model_copy(update={"salary": salary, "last_seen": utcnow()})
+        repo.upsert(job)
+        fs = self.score_jobs([job])[0][1]
+        FitScoreRepo(self.s).upsert(job.fingerprint, fs)
+        self.s.commit()
+        return job, fs
 
     def active_jobs(self) -> list[Job]:
         repo, jobs, offset = JobRepo(self.s), [], 0

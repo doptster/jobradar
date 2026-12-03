@@ -213,3 +213,15 @@ export async function watchBoard(formData: FormData) {
   await savePreferences({ ...cur, sources: { ...cur.sources, [ats]: { ...src, enabled: true, boards } } });
   revalidatePath(`/jobs/${formData.get("fp")}`);
 }
+
+/** Add, change or clear (nulls) the salary of a job you added yourself. */
+export async function setManualSalary(fp: string, body: { salary_min: number | null; salary_max: number | null; salary_currency: string | null }): Promise<{ error?: string }> {
+  const res = await fetch(`${API_URL}/jobs/${fp}/salary`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const b = await res.json().catch(() => ({}));
+    return { error: typeof b.detail === "string" ? b.detail : `couldn't save (${res.status})` };
+  }
+  revalidatePath(`/jobs/${fp}`);
+  revalidatePath("/", "layout");
+  return {};
+}
