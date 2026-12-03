@@ -380,3 +380,58 @@ def test_salary_data_points_turn_on_estimates(session: Session) -> None:
     assert my.salary_estimate and my.salary_estimate.source == "estimated"
     sg = next(j for j in pipe.active_jobs() if j.country is Country.SG)
     assert sg.salary_estimate is None  # SG still has no data
+
+
+# ---- "Add to JobRadar" button ----
+
+_LINKEDIN_PAGE = """Home\nMy Network\nJobs\nMessaging\nHead of Engineering\nInsureCo · Kuala Lumpur
+About the job
+We are hiring a Head of Engineering to lead and grow a team of 25 engineers across three squads.
+You will own the technical roadmap, hire senior engineers and managers, and partner with product
+on delivery. 10+ years of experience, 4+ managing managers. Kuala Lumpur, hybrid.
+Set alert for similar jobs
+People also viewed\nStaff Engineer\n"""
+
+
+def test_parse_page_linkedin_titles() -> None:
+    from jobradar_orchestrator.manual import parse_page
+
+    p, body = parse_page(
+        "(3) InsureCo hiring Head of Engineering in Kuala Lumpur, Federal Territory of Kuala "
+        "Lumpur, Malaysia | LinkedIn",
+        "https://www.linkedin.com/jobs/view/123",
+        _LINKEDIN_PAGE,
+    )
+    assert (p.title, p.company, p.location, p.country) == (
+        "Head of Engineering",
+        "InsureCo",
+        "Kuala Lumpur, Malaysia",
+        "MY",
+    )
+    assert body.startswith("About the job") and "People also viewed" not in body
+    assert "Messaging" not in body
+    p2, _ = parse_page("Head of Engineering | InsureCo | LinkedIn", "", _LINKEDIN_PAGE)
+    assert (p2.title, p2.company) == ("Head of Engineering", "InsureCo")
+
+
+def test_parse_page_jobstreet_and_careers_titles() -> None:
+    from jobradar_orchestrator.manual import parse_page
+
+    p, _ = parse_page(
+        "Senior Software Engineer Job in Petaling Jaya, Selangor - Jobstreet", "", _LINKEDIN_PAGE
+    )
+    assert (p.title, p.location, p.country) == (
+        "Senior Software Engineer",
+        "Petaling Jaya, Malaysia",
+        "MY",
+    )
+    p2, _ = parse_page("Staff Engineer at Acme Pte Ltd - Careers", "", _LINKEDIN_PAGE)
+    assert (p2.title, p2.company) == ("Staff Engineer", "Acme Pte Ltd")
+    p3, _ = parse_page("Life at Acme | Blog", "", _LINKEDIN_PAGE)  # not a job title
+    assert p3.title == "Head of Engineering"  # from the page text instead
+
+
+def test_clean_page_text_keeps_short_pages_whole() -> None:
+    from jobradar_orchestrator.manual import clean_page_text
+
+    assert clean_page_text("About the job\nshort") == "About the job\nshort"

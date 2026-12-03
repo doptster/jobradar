@@ -50,6 +50,9 @@ def _run_crawl() -> None:
     with session_factory()() as s:
         res = CrawlPipeline(load_effective_config(s, get_config()), s).run()
     log.info("crawl finished: %s", res)
+    from .boards import refresh_boards
+
+    refresh_boards()
 
 
 @router.post("/crawl", status_code=202)

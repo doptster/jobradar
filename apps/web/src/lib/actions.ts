@@ -192,6 +192,14 @@ export async function parseManual(text: string): Promise<ManualFields | { error:
   return res.ok ? res.json() : { error: `couldn't read the text (${res.status})` };
 }
 
+export type Captured = ManualFields & { description: string; url: string };
+
+/** Fill the Add-a-job form from a page sent by the "Add to JobRadar" button (saves nothing). */
+export async function captureManual(body: { page_title: string; url: string; text: string }): Promise<Captured | { error: string }> {
+  const res = await apiFetch(`/jobs/manual/capture`, json(body));
+  return res.ok ? res.json() : { error: `couldn't read that page (${res.status})` };
+}
+
 /** Add a job you found yourself; on success, go to its page (which explains the miss). */
 export async function addManual(body: Record<string, unknown>): Promise<{ error?: string; fingerprint?: string }> {
   const res = await apiFetch(`/jobs/manual`, json(body));
@@ -212,6 +220,21 @@ export async function watchBoard(formData: FormData) {
   const boards = Array.from(new Set([...(src.boards ?? []), board]));
   await savePreferences({ ...cur, sources: { ...cur.sources, [ats]: { ...src, enabled: true, boards } } });
   revalidatePath(`/jobs/${formData.get("fp")}`);
+}
+
+/** Watch a board JobRadar found for a company you've seen. */
+export async function watchSuggestedBoard(formData: FormData) {
+  const ats = String(formData.get("ats")), board = String(formData.get("board"));
+  const cur = (await api<PrefsOut>("/preferences")).preferences;
+  const src = cur.sources[ats] ?? { enabled: true, boards: [] };
+  const boards = Array.from(new Set([...(src.boards ?? []), board]));
+  await savePreferences({ ...cur, sources: { ...cur.sources, [ats]: { ...src, enabled: true, boards } } });
+  revalidatePath("/", "layout");
+}
+
+export async function dismissSuggestedBoard(formData: FormData) {
+  await apiFetch(`/boards/suggestions/${encodeURIComponent(String(formData.get("key")))}/dismiss`, { method: "POST" });
+  revalidatePath("/", "layout");
 }
 
 /** Add, change or clear (nulls) the salary of a job you added yourself. */

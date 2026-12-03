@@ -315,3 +315,71 @@ def parse_text(text: str) -> Parsed:
     return Parsed(
         title=title, company=company, location=loc, country=Country(country) if country else None
     )
+
+
+# ---- "Add to JobRadar" button: what you were looking at on a job site ----
+# The bookmark button sends the page title, link and visible text from your own browser.
+# Page titles name the job far more reliably than the body, so they're read first.
+
+_PAGE_TITLES = [
+    # "Acme hiring Head of Engineering in Kuala Lumpur, Malaysia | LinkedIn"
+    re.compile(r"^(?P<company>.+?) hiring (?P<title>.+?) in (?P<loc>.+?) \| LinkedIn$", re.I),
+    # "Head of Engineering | Acme | LinkedIn"
+    re.compile(r"^(?P<title>.+?) \| (?P<company>.+?) \| LinkedIn$", re.I),
+    # "Head of Engineering Job in Kuala Lumpur, Selangor - Jobstreet"
+    re.compile(r"^(?P<title>.+?) Job in (?P<loc>.+?) - Jobstreet\b.*$", re.I),
+    # "Head of Engineering at Acme - Careers" / "Head of Engineering at Acme | Greenhouse"
+    re.compile(r"^(?P<title>.+?) at (?P<company>[^|]+?)(?: [|\-\u2013] .*)?$", re.I),
+]
+_COUNT = re.compile(r"^\(\d+\+?\)\s*")  # "(3) " unread-notification prefix
+_STARTS = ("About the job", "Job description", "Job Description", "Job summary")
+_ENDS = (
+    "Set alert for similar jobs",
+    "Report this job",
+    "People also viewed",
+    "Similar jobs",
+    "More jobs like this",
+    "Show more jobs",
+)
+
+
+def clean_page_text(text: str) -> str:
+    """A job page's visible text, without the site's menus before and after the post."""
+    text = text.replace("\r", "")
+    starts = [i for i in (text.find(m) for m in _STARTS) if i >= 0]
+    start = min(starts) if starts else 0
+    ends = [i for i in (text.find(m, start + 1) for m in _ENDS) if i > start]
+    end = min(ends) if ends else len(text)
+    out = re.sub(r"\n{3,}", "\n\n", text[start:end]).strip()
+    return out if len(out) >= 200 else text.strip()  # too little left: keep everything
+
+
+def _place(loc: str) -> tuple[str, Country | None]:
+    for rx, city, cc in _PLACES:
+        if rx.search(loc):
+            return (city or loc.split(",")[0].strip()), Country(cc)
+    return loc.split(",")[0].strip(), None
+
+
+def parse_page(page_title: str, url: str, text: str) -> tuple[Parsed, str]:
+    """Title, company and location from a job page, plus its cleaned text."""
+    body = clean_page_text(text)
+    guess = parse_text(body)
+    t = _COUNT.sub("", page_title.strip())
+    for rx in _PAGE_TITLES:
+        m = rx.match(t)
+        if not m:
+            continue
+        g = m.groupdict()
+        title = (g.get("title") or "").strip()
+        if not _ROLE.search(title) and "linkedin" not in t.lower() and "jobstreet" not in t.lower():
+            continue  # the generic "X at Y" pattern only counts when X reads like a role
+        company = (g.get("company") or "").strip() or guess.company
+        location, country = guess.location, guess.country
+        if g.get("loc"):
+            city, cc = _place(g["loc"])
+            cname = _COUNTRY_NAME.get(cc.value if cc else "", "")
+            location = ", ".join(dict.fromkeys(x for x in (city, cname) if x))  # no "SG, SG"
+            country = cc or guess.country
+        return Parsed(title=title, company=company, location=location, country=country), body
+    return guess, body

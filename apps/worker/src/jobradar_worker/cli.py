@@ -55,8 +55,23 @@ def crawl(config: ConfigOpt = None) -> None:
     with make_session_factory(make_engine(base.storage.database_url))() as s:
         res = CrawlPipeline(load_effective_config(s, base), s).run()
     typer.echo(json.dumps(res.__dict__, indent=2, default=str))
+    _suggest_boards(base)
     if res.errors:
         raise typer.Exit(code=1 if not (res.discovered or res.updated) else 0)
+
+
+def _suggest_boards(base: AppConfig) -> None:
+    """Check companies seen in alert emails / added jobs for their own job board."""
+    from jobradar_orchestrator import suggest_boards
+    from jobradar_storage import load_effective_config, make_engine, make_session_factory
+
+    try:
+        with make_session_factory(make_engine(base.storage.database_url))() as s:
+            found = suggest_boards(load_effective_config(s, base), s)
+        if found:
+            typer.echo(f"job boards found for {len(found)} companies you've seen (see Settings)")
+    except Exception as e:  # never fail a crawl or sync over this
+        typer.echo(f"board check failed: {e}")
 
 
 @app.command("sync-email")
@@ -73,6 +88,7 @@ def sync_email(config: ConfigOpt = None) -> None:
             return
         res = sync_mailbox(cfg, s, llm=_llm(cfg))
     typer.echo(json.dumps(res.__dict__))
+    _suggest_boards(base)
 
 
 def _llm(cfg: AppConfig) -> object | None:

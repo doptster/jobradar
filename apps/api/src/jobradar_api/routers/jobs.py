@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from jobradar_analytics import JobRef, SalaryChange
 from jobradar_core.fx import convert
 from jobradar_core.models import Country, Level
@@ -13,13 +13,15 @@ from jobradar_orchestrator.manual import (
     Parsed,
     diagnose,
     manual_raw,
+    parse_page,
     parse_text,
 )
 from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFilter, JobRepo
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..deps import ConfigDep, LLMDep, SessionDep, fit_impl
 from ..schemas import JobOut, JobPage
+from .boards import refresh_boards
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -220,6 +222,19 @@ class ParseIn(BaseModel):
     text: str
 
 
+class CaptureIn(BaseModel):
+    """What the "Add to JobRadar" button read from the page you were viewing."""
+
+    page_title: str = Field(default="", max_length=500)
+    url: str = Field(default="", max_length=2000)
+    text: str = Field(max_length=40_000)
+
+
+class CaptureOut(Parsed):
+    description: str
+    url: str
+
+
 class ManualIn(BaseModel):
     title: str
     description: str
@@ -286,8 +301,16 @@ def parse_manual(body: ParseIn, llm: LLMDep) -> Parsed:
         return guess
 
 
+@router.post("/manual/capture", response_model=CaptureOut)
+def capture(body: CaptureIn) -> CaptureOut:
+    """Fill the Add-a-job form from a page you sent with the bookmark button. Nothing is
+    saved until you press Add."""
+    parsed, description = parse_page(body.page_title, body.url, body.text)
+    return CaptureOut(**parsed.model_dump(), description=description, url=body.url.strip())
+
+
 @router.post("/manual", response_model=ManualOut, status_code=201)
-def add_manual(body: ManualIn, s: SessionDep, cfg: ConfigDep) -> ManualOut:
+def add_manual(body: ManualIn, s: SessionDep, cfg: ConfigDep, bg: BackgroundTasks) -> ManualOut:
     """Add a job you found yourself. It's scored like any other job, and the reply says why
     the crawl didn't show it (and how to catch jobs like it next time)."""
     from jobradar_orchestrator import CrawlPipeline
@@ -300,6 +323,7 @@ def add_manual(body: ManualIn, s: SessionDep, cfg: ConfigDep) -> ManualOut:
     diag = diagnose(cfg, job, fit, pipe.why_not(job), in_list)
     DocumentRepo(s).save("manual_diagnosis", diag.model_dump(), job_fingerprint=job.fingerprint)
     s.commit()
+    bg.add_task(refresh_boards)
     return ManualOut(fingerprint=job.fingerprint, diagnosis=diag)
 
 

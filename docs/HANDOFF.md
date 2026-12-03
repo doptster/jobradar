@@ -1,3 +1,41 @@
+# Run #12, Phase E: 4 Dec 2026 (more jobs in: the bookmark button, boards found for you)
+
+- **"Add to JobRadar" button** (Settings → *Add to JobRadar button*):
+  - Drag "+ JobRadar" to your bookmarks bar. On a job page (LinkedIn, JobStreet, a careers
+    site), click it.
+  - JobRadar opens with the Add-a-job form already filled in: title, company, location,
+    country, link and the job text. You check it, then press *Add and score it*.
+  - **The title is read from the page title**, which is more reliable than the body, e.g.
+    "Acme hiring Head of Engineering in Kuala Lumpur | LinkedIn" or
+    "… Job in Petaling Jaya - Jobstreet".
+  - **The site's menus and "People also viewed" are cut off** the text.
+  - **What it sends:** what your own browser shows you, only to your JobRadar address.
+    JobRadar never visits LinkedIn. If a page is busy, select the job text first; the button
+    sends your selection instead.
+  - **Phones:** bookmarklets are clumsy there, so the card points to *Add a job* (paste)
+    instead.
+- **Job boards found for companies you've seen:**
+  - **What's checked:** companies whose jobs reached you through alert emails or that you
+    added, and that you don't watch and aren't recruiters. Each is checked once for its own
+    board on Greenhouse, Lever, Ashby or SmartRecruiters.
+  - **When:** after each crawl, email sync and added job.
+  - **Limits:** at most 10 companies a run. A company with no board is re-checked after 30
+    days.
+  - **Where it shows:** Settings lists the boards found, each with **Watch** or **Not
+    interested**. The Jobs page links there when there are any. Nothing is added without your
+    click.
+- **Checked live:**
+  - On a stand-in LinkedIn page for a Wise job: the button filled the form correctly; adding
+    it found Wise's real Greenhouse board (19 jobs); *Watch* added `wise` to your Greenhouse
+    boards.
+  - Stripe, already on the watchlist, was correctly not suggested.
+- **Code:**
+  - `orchestrator/manual.py` (`parse_page`, `clean_page_text`) and `orchestrator/boards.py`
+  - API: `POST /jobs/manual/capture`, `GET /boards/suggestions`
+  - Web: `components/CaptureButton.tsx`, `app/jobs/capture`, `components/BoardSuggestions.tsx`
+
+---
+
 # Run #11, Phase D: 3 Dec 2026 (run JobRadar yourself)
 
 - **Start here:** [docs/SELF_HOSTING.md](SELF_HOSTING.md). In short: install Docker, clone,

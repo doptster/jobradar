@@ -7,6 +7,7 @@ from jobradar_core import __version__
 from .auth import require_password
 from .routers import (
     analytics,
+    boards,
     career,
     companies,
     documents,
@@ -35,3 +36,4 @@ app.include_router(career.router)
 app.include_router(tuning.router)
 app.include_router(salary.router)
 app.include_router(companies.router)
+app.include_router(boards.router)

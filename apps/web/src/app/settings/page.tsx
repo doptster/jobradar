@@ -1,13 +1,16 @@
+import { BoardSuggestions } from "@/components/BoardSuggestions";
+import { CaptureButton } from "@/components/CaptureButton";
 import { PrefsEditor } from "@/components/PrefsEditor";
 import { SalaryDataCard } from "@/components/SalaryDataCard";
-import { api, maybe, type KnownBoards, type PrefsOut, type Resume, type SalaryData, type SalaryPoint } from "@/lib/api";
+import { api, maybe, type KnownBoards, type PrefsOut, type Resume, type BoardSuggestion, type SalaryData, type SalaryPoint } from "@/lib/api";
 
 type Modules = Record<string, { active: string | null; available: string[] }>;
 
 export default async function SettingsPage() {
-  const [prefs, known, modules, salData, points] = await Promise.all([
+  const [prefs, known, modules, salData, points, boards] = await Promise.all([
     api<PrefsOut>("/preferences"), api<KnownBoards>("/boards/known"), api<Modules>("/modules").catch(() => ({} as Modules)),
     api<SalaryData>("/salary/data").catch(() => null), api<SalaryPoint[]>("/salary/points").catch(() => [] as SalaryPoint[]),
+    api<BoardSuggestion[]>("/boards/suggestions").catch(() => [] as BoardSuggestion[]),
   ]);
   return (
     <section className="max-w-3xl space-y-4">
@@ -15,7 +18,9 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-semibold">Settings</h1>
         <p className="mt-1 text-sm text-fg-muted">Your search preferences. Saving recalculates every job&apos;s fit score; new sources take effect at the next crawl.</p>
       </div>
+      <BoardSuggestions items={boards} />
       <PrefsEditor hasResume={!!(await maybe<Resume>("/resume").catch(() => null))} initial={prefs.preferences} known={known} mode="settings" />
+      <CaptureButton />
       {salData && <SalaryDataCard data={salData} points={points} />}
       <details className="rounded-lg border border-border bg-surface p-4 text-sm">
         <summary className="cursor-pointer font-medium">Installed modules (set in config.yaml)</summary>

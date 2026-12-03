@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from jobradar_orchestrator import accept_suggestion, dismiss_suggestion, sync_mailbox
 from jobradar_orchestrator.email_sync import mailbox_from_config
 from jobradar_storage import DocumentRepo
@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from ..deps import ConfigDep, LLMDep, SessionDep
+from .boards import refresh_boards
 
 router = APIRouter(tags=["email"])
 
@@ -92,9 +93,12 @@ def email_test(cfg: ConfigDep) -> dict[str, object]:
 
 
 @router.post("/email/sync")
-def email_sync(s: SessionDep, cfg: ConfigDep, llm: LLMDep) -> dict[str, object]:
+def email_sync(
+    s: SessionDep, cfg: ConfigDep, llm: LLMDep, bg: BackgroundTasks
+) -> dict[str, object]:
     try:
         r = sync_mailbox(cfg, s, llm=llm)
     except Exception as e:
         raise HTTPException(400, f"{type(e).__name__}: {e}"[:300]) from e
+    bg.add_task(refresh_boards)
     return r.__dict__

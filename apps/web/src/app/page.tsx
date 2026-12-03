@@ -69,6 +69,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let stats: Stats | null = null;
   let picks: TopPick[] = [];
   let onboarded = true;
+  let boardsFound = 0;
   let prefsCur: string | null = null;
   let error: string | null = null;
   try {
@@ -80,6 +81,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     if (offset === 0) picks = await api<TopPick[]>(`/jobs/top-picks?${qs(sp, { include_estimated: sp.est === "0" ? "false" : null, est: null, sort: null, offset: null, new: null, new_since: onlyNew ? lastVisit : null })}`).catch(() => []);
     if (lastVisit) news = await api<WhatsNew>(`/jobs/summary?since=${encodeURIComponent(lastVisit)}`).catch(() => null);
     const prefs = await api<PrefsOut>("/preferences").catch(() => null);
+    boardsFound = (await api<unknown[]>("/boards/suggestions").catch(() => [])).length;
     onboarded = prefs?.onboarded ?? true;
     prefsCur = prefs?.preferences.search.salary.currency ?? null;
   } catch (e) {
@@ -116,6 +118,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         </div>
       )}
       {news && <NewsLine news={news} sp={sp} />}
+      {boardsFound > 0 && (
+        <p className="mt-3 text-sm">
+          <Link href="/settings#boards-found" className="text-accent underline">Job boards found for {boardsFound} compan{boardsFound === 1 ? "y" : "ies"} you&apos;ve seen</Link>
+          <span className="text-fg-muted">: watch them to get all their jobs.</span>
+        </p>
+      )}
       {sp.welcome && stats?.last_crawl && !stats.last_crawl.finished_at && (
         <p className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm">Your first crawl is running. It takes about 3 minutes; refresh to see new jobs.</p>
       )}

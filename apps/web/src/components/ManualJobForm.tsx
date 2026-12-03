@@ -7,10 +7,12 @@ import { input } from "./PrefsEditor";
 
 const label = "block text-sm";
 
-export function ManualJobForm() {
+export type ManualInitial = { url?: string; title?: string; company?: string; location?: string; country?: string; description?: string };
+
+export function ManualJobForm({ initial, note }: { initial?: ManualInitial; note?: string } = {}) {
   const router = useRouter();
-  const [f, setF] = useState({ url: "", title: "", company: "", location: "", country: "", description: "", salary_min: "", salary_max: "", salary_currency: "SGD" });
-  const [msg, setMsg] = useState<string | null>(null);
+  const [f, setF] = useState({ url: "", title: "", company: "", location: "", country: "", description: "", salary_min: "", salary_max: "", salary_currency: "SGD", ...initial });
+  const [msg, setMsg] = useState<string | null>(note ?? null);
   const [busy, start] = useTransition();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 

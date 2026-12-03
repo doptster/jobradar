@@ -125,3 +125,43 @@ def test_call_prep_for_the_dm_job_and_notes(client: TestClient) -> None:
     )
     assert c.get(f"/prep/call/{fp}").json()["notes"].startswith("Client: Acme")
     assert c.get("/prep/call/nope").status_code == 404
+
+
+def test_board_suggestions_after_adding_a_named_company(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from jobradar_orchestrator.manual import BoardHit
+
+    monkeypatch.setattr(
+        "jobradar_orchestrator.boards.find_board",
+        lambda name: BoardHit(ats="ashby", board="nomadlabs", jobs=4) if "Nomad" in name else None,
+    )
+    monkeypatch.setattr("jobradar_orchestrator.manual.find_board", lambda name: None)
+    body = {
+        "title": "Staff Engineer",
+        "company": "Nomad Labs",
+        "description": "Build the platform. " * 10,
+        "location": "Kuala Lumpur",
+        "country": "MY",
+    }
+    assert client.post("/jobs/manual", json=body).status_code == 201
+    sugg = client.get("/boards/suggestions").json()
+    assert [(b["company"], b["ats"], b["board"]) for b in sugg] == [
+        ("Nomad Labs", "ashby", "nomadlabs")
+    ]
+    assert client.post(f"/boards/suggestions/{sugg[0]['key']}/dismiss").status_code == 204
+    assert client.get("/boards/suggestions").json() == []
+    assert client.post("/boards/suggestions/nobody/dismiss").status_code == 404
+
+
+def test_capture_fills_the_form_from_a_linkedin_page(client: TestClient) -> None:
+    r = client.post(
+        "/jobs/manual/capture",
+        json={
+            "page_title": "InsureCo hiring Head of Engineering in Kuala Lumpur, Malaysia | LinkedIn",
+            "url": "https://www.linkedin.com/jobs/view/1/",
+            "text": "Jobs\nMessaging\nAbout the job\n" + DM + "\nSet alert for similar jobs",
+        },
+    ).json()
+    assert (r["title"], r["company"], r["country"]) == ("Head of Engineering", "InsureCo", "MY")
+    assert r["description"].startswith("About the job") and "Messaging" not in r["description"]

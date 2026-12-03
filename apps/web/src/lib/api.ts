@@ -276,3 +276,5 @@ export type DeepCompare = {
   summary: string; overall: "strong" | "good" | "stretch" | "weak";
   requirements: { requirement: string; verdict: "strong" | "partial" | "missing"; evidence: string; advice: string }[];
 };
+
+export type BoardSuggestion = { key: string; company: string; ats: string; board: string; jobs: number; seen: number };
