@@ -184,6 +184,12 @@ export async function searchReviews(formData: FormData) {
   revalidatePath("/", "layout"); // the job page and the company page both show it
 }
 
+export async function searchAbout(formData: FormData) {
+  const q = new URLSearchParams({ company: String(formData.get("company")), country: String(formData.get("country") ?? ""), fp: String(formData.get("fp") ?? "") });
+  await apiFetch(`/prep/about?${q}`, { method: "POST" });
+  revalidatePath("/", "layout"); // every job at this company, and its company page
+}
+
 export type ManualFields = { title: string; company: string; location: string; country: string | null };
 
 /** Best guess at title / company / location from pasted job text (heuristic, or the LLM). */

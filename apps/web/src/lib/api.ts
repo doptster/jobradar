@@ -170,6 +170,12 @@ export type CompanyReviews = {
   company: string; links: { site: string; url: string }[]; at: string | null; can_search: boolean;
   reviews: { company: string; found: boolean; overall: string; ratings: string[]; pros: string[]; cons: string[]; engineering: string; sources: { title: string; url: string }[] } | null;
 };
+export type CompanyAbout = {
+  company: string; recruiter: boolean; at: string | null; can_search: boolean;
+  known: { key: string; open_jobs: number; closed: number; countries: string[]; domains: string[]; hard_to_fill: number;
+    visa: { label: string; jobs: number; quote: string }[]; visa_of: number; watched: boolean; applications: number } | null;
+  about: { company: string; found: boolean; summary: string; facts: string[]; news: string[]; tech: string; sources: { title: string; url: string }[] } | null;
+};
 export type Diagnosis = {
   in_list: boolean; fit: number | null; hidden: string | null; apply_now: boolean;
   reasons: { code: string; text: string; fix: string | null; fix_href: string | null }[];

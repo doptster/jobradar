@@ -6,14 +6,12 @@ JobRadar doesn't scrape Glassdoor, Indeed or other review sites (their terms for
 
 from __future__ import annotations
 
-import json
-import re
 from typing import Any
 from urllib.parse import quote_plus
 
 from pydantic import BaseModel, Field
 
-from .generate import Source, _norm
+from .generate import Source, grounded_sources, search_json
 
 
 class ReviewLink(BaseModel):
@@ -69,29 +67,8 @@ Only cite URLs that appeared in your search results. If you find no employee rev
 def summarise_reviews(company: str, client: Any, model: str, country: str | None = None) -> Reviews:
     """`client`: an anthropic.Anthropic. Uses the web search tool; ungrounded links dropped."""
     where = f" (in {country})" if country else ""
-    tool = {"type": "web_search_20260209", "name": "web_search", "max_uses": 6}
-    messages: list[dict[str, Any]] = [
-        {"role": "user", "content": PROMPT.format(company=company, where=where)}
-    ]
-    seen: set[str] = set()
-    text = ""
-    for _ in range(3):
-        resp = client.messages.create(model=model, max_tokens=8000, messages=messages, tools=[tool])
-        for b in resp.content:
-            if b.type == "web_search_tool_result" and isinstance(b.content, list):
-                seen |= {_norm(r.url) for r in b.content if getattr(r, "url", None)}
-            elif b.type == "text":
-                text += b.text
-        if resp.stop_reason != "pause_turn":
-            break
-        messages.append({"role": "assistant", "content": resp.content})
-    m = re.search(r"\{.*\}", text, re.S)
-    data = json.loads(m.group(0)) if m else {}
-    sources = [
-        Source(**s)
-        for s in data.get("sources", [])
-        if isinstance(s, dict) and s.get("url") and _norm(s["url"]) in seen
-    ]
+    data, seen = search_json(client, model, PROMPT.format(company=company, where=where), 6)
+    sources = grounded_sources(data, seen)
     found = bool(data.get("found")) and bool(sources)  # no grounded source: don't trust it
     return Reviews(
         company=company,

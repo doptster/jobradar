@@ -12,9 +12,11 @@ from fastapi.responses import PlainTextResponse
 from jobradar_core.events import StatusChanged, bus
 from jobradar_core.models import ApplicationStatus, Level, Track, utcnow
 from jobradar_llm import LLMError
+from jobradar_orchestrator.companies import VisaSignal
 from jobradar_prep import (
     DEFAULT_ROUTINE,
     QA,
+    About,
     Band,
     BankItem,
     CallPrep,
@@ -26,6 +28,7 @@ from jobradar_prep import (
     ReviewLink,
     Reviews,
     RoutineSlot,
+    about_company,
     band_for,
     build_dossier,
     build_plan,
@@ -389,6 +392,110 @@ def search_reviews(
     return ReviewsOut(
         company=company, links=review_links(company), reviews=r, at=at, can_search=True
     )
+
+
+# ---- about the company: what JobRadar knows, plus a web summary on request ----
+
+
+class Known(BaseModel):
+    """What JobRadar can say from the jobs it has stored, with no key."""
+
+    key: str
+    open_jobs: int
+    closed: int
+    countries: list[str]
+    domains: list[str]
+    hard_to_fill: int
+    visa: list[VisaSignal]
+    visa_of: int
+    watched: bool
+    applications: int
+
+
+class AboutOut(BaseModel):
+    company: str
+    recruiter: bool  # posted by a recruiter for a client it doesn't name: nothing to look up
+    known: Known | None
+    about: About | None  # last web summary, if you asked for one
+    at: str | None = None
+    can_search: bool
+
+
+def _known(s: Session, cfg: Any, company: str) -> Known | None:
+    from jobradar_core.models import company_key
+    from jobradar_orchestrator.companies import company_view
+    from jobradar_orchestrator.manual import watched_companies
+
+    key = company_key(company)
+    view = company_view(key, JobRepo(s).all(), {}, watched_companies(cfg), utcnow())
+    if view is None:
+        return None
+    from jobradar_career_match.rules import load_rules
+
+    labels = {k: str(v.get("label", k)) for k, v in load_rules().get("domains", {}).items()}
+    fps = set(view.open_jobs)
+    mine = {j.fingerprint for j in JobRepo(s).all() if company_key(j.company) == key}
+    return Known(
+        key=key,
+        open_jobs=len(fps),
+        closed=view.closed,
+        countries=view.countries,
+        domains=[labels.get(d, d.replace("_", " ")) for d in view.domains],
+        hard_to_fill=view.hard_to_fill,
+        visa=view.visa,
+        visa_of=view.visa_of,
+        watched=view.watched,
+        applications=sum(1 for a in ApplicationRepo(s).list() if a.job_fingerprint in mine),
+    )
+
+
+def _about_out(s: Session, cfg: Any, company: str, fp: str | None) -> AboutOut:
+    from jobradar_orchestrator.manual import is_recruiter
+
+    job = JobRepo(s).get(fp) if fp else None
+    data = DocumentRepo(s).latest("company_about", _company_key(company))
+    return AboutOut(
+        company=company,
+        recruiter=bool(job and is_recruiter(job)),
+        known=_known(s, cfg, company),
+        about=About.model_validate(data["about"]) if data else None,
+        at=data.get("at") if data else None,
+        can_search=_search_client(cfg) is not None,
+    )
+
+
+@router.get("/about", response_model=AboutOut)
+def get_about(company: str, s: SessionDep, cfg: ConfigDep, fp: str | None = None) -> AboutOut:
+    """`fp`: the job you're looking at, so recruiter posts can say there's no company to
+    look up."""
+    return _about_out(s, cfg, company, fp)
+
+
+@router.post("/about", response_model=AboutOut)
+def search_about(
+    company: str,
+    s: SessionDep,
+    cfg: ConfigDep,
+    country: str | None = None,
+    fp: str | None = None,
+) -> AboutOut:
+    """Build the company summary with Claude web search (on demand; one search run)."""
+    client = _search_client(cfg)
+    if client is None:
+        raise HTTPException(503, "add a Claude API key to look the company up")
+    out = _about_out(s, cfg, company, fp)
+    if out.recruiter:
+        raise HTTPException(422, "this job is posted by a recruiter; the client isn't named")
+    try:
+        a = about_company(company, client, cfg.llm.model or "claude-opus-5-5", country)
+    except Exception as e:
+        raise HTTPException(502, f"company search failed: {e}") from e
+    at = utcnow().isoformat()
+    DocumentRepo(s).save(
+        "company_about", {"about": a.model_dump(), "at": at}, job_fingerprint=_company_key(company)
+    )
+    s.commit()
+    return out.model_copy(update={"about": a, "at": at})
 
 
 # ---- before the recruiter call: questions, salary anchor, notes ----

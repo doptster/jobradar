@@ -1,3 +1,4 @@
+from .about import About, about_company
 from .bank import CATEGORIES, MIX, Band, BankItem, band_for, load_bank
 from .brief import Focus, PrepBrief, prep_brief
 from .callprep import CallPrep, Question, SalaryAnchor, call_prep
@@ -27,6 +28,7 @@ __all__ = [
     "DEFAULT_ROUTINE",
     "MIX",
     "QA",
+    "About",
     "Band",
     "BankItem",
     "CallPrep",
@@ -43,6 +45,7 @@ __all__ = [
     "RoutineSlot",
     "SalaryAnchor",
     "Session",
+    "about_company",
     "band_for",
     "build_dossier",
     "build_plan",

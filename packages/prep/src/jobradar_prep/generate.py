@@ -116,36 +116,52 @@ def _norm(u: str) -> str:
     return f"{p.netloc.lower().removeprefix('www.')}{p.path.rstrip('/')}"
 
 
+def search_json(
+    client: Any, model: str, prompt: str, max_uses: int = 5
+) -> tuple[dict[str, Any], set[str]]:
+    """Ask Claude with the web search tool for a JSON reply.
+
+    Returns the parsed JSON and the normalised URLs that really came back from the searches,
+    so callers keep only cited links that were seen.
+    """
+    tool = {"type": "web_search_20260209", "name": "web_search", "max_uses": max_uses}
+    messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
+    seen: set[str] = set()
+    text = ""
+    for _ in range(3):
+        resp = client.messages.create(model=model, max_tokens=8000, messages=messages, tools=[tool])
+        for b in resp.content:
+            if b.type == "web_search_tool_result" and isinstance(b.content, list):
+                seen |= {_norm(r.url) for r in b.content if getattr(r, "url", None)}
+            elif b.type == "text":
+                text += b.text
+        if resp.stop_reason != "pause_turn":
+            break
+        messages.append({"role": "assistant", "content": resp.content})
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        data = json.loads(m.group(0)) if m else {}
+    except json.JSONDecodeError:
+        data = {}
+    return (data if isinstance(data, dict) else {}), seen
+
+
+def grounded_sources(data: dict[str, Any], seen: set[str]) -> list[Source]:
+    return [
+        Source(title=str(s.get("title") or s["url"]), url=s["url"])
+        for s in data.get("sources", [])
+        if isinstance(s, dict) and s.get("url") and _norm(s["url"]) in seen
+    ]
+
+
 def build_dossier(
     job: Job, client: Any = None, llm: LLMProvider | None = None, model: str = "claude-opus-5-5"
 ) -> Dossier:
     """`client`: an anthropic.Anthropic (web search). Falls back to `llm` on the JD only."""
     if client is not None:
-        tool = {"type": "web_search_20260209", "name": "web_search", "max_uses": 5}
-        messages: list[dict[str, Any]] = [
-            {"role": "user", "content": DOSSIER_PROMPT.format(company=job.company, title=job.title)}
-        ]
-        seen: set[str] = set()
-        text = ""
-        for _ in range(3):
-            resp = client.messages.create(
-                model=model, max_tokens=8000, messages=messages, tools=[tool]
-            )
-            for b in resp.content:
-                if b.type == "web_search_tool_result" and isinstance(b.content, list):
-                    seen |= {_norm(r.url) for r in b.content if getattr(r, "url", None)}
-                elif b.type == "text":
-                    text += b.text
-            if resp.stop_reason != "pause_turn":
-                break
-            messages.append({"role": "assistant", "content": resp.content})
-        m = re.search(r"\{.*\}", text, re.S)
-        data = json.loads(m.group(0)) if m else {}
-        sources = [
-            Source(**s)
-            for s in data.get("sources", [])
-            if isinstance(s, dict) and s.get("url") and _norm(s["url"]) in seen
-        ]
+        prompt = DOSSIER_PROMPT.format(company=job.company, title=job.title)
+        data, seen = search_json(client, model, prompt, 5)
+        sources = grounded_sources(data, seen)
         return Dossier(
             company=job.company,
             summary=data.get("summary", ""),

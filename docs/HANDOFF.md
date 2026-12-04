@@ -1,3 +1,37 @@
+# 4 Dec 2026: "About the company" on every job
+
+- **Where:** the job page (above "What employees say") and the company page.
+- **Without a key:** it shows what JobRadar already knows from its own jobs:
+  - open and closed roles, and the countries
+  - the company's domains (payments, fintech…)
+  - roles reposted or open a long time
+  - visa limits ("no sponsorship on 2 of 9 jobs")
+  - your applications there, and whether you watch its board
+- **With your key:** a "Look up the company" button asks Claude to search the web. It
+  returns:
+  - what the company does
+  - short facts (founded, HQ, size, funding)
+  - up to 5 recent news items, and the tech stack
+  - a link for every source
+- **Grounding:** only links that really came back in the search are kept. With none, the
+  whole profile is dropped and it says "nothing reliable found".
+- **Saved once per company**, so every job there shares it. "Look up again" refreshes it.
+- **Recruiter posts for an unnamed client** say there's no company to look up yet, and the
+  reviews panel is hidden for them.
+- **Checked live:** with a scripted stand-in for the search (there's no key here), on desktop
+  and 390px, with no console errors.
+- **Needs you:** with your key, look up one company and judge the summary.
+- **Preview:** shows the snapshot facts and a link to the company page. The web summary is
+  app-only.
+- **Code:**
+  - `prep/about.py`
+  - a shared web-search helper in `prep/generate.py`, now also used by the reviews and
+    dossier code
+  - API: `GET/POST /prep/about?company=&fp=`
+  - Web: `components/AboutCompanyPanel.tsx`
+
+---
+
 # Run #12, Phase H: 4 Dec 2026 (choosing well: offer comparison, which resume works)
 
 - **Offer comparison** (nav → *Offers*; from a tracker card in Offer, *Record this offer and

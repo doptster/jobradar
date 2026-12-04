@@ -306,3 +306,29 @@ def test_call_prep_asks_about_a_hard_to_fill_role() -> None:
     assert not conditions(fresh, None, False, [], now=datetime(2026, 12, 3, tzinfo=UTC))[
         "hard_to_fill"
     ]
+
+
+def test_about_company_grounded_or_nothing() -> None:
+    from jobradar_prep import about_company
+
+    ok = json.dumps(
+        {
+            "found": True,
+            "summary": "Acme Pay runs card payments for merchants in Southeast Asia.",
+            "facts": ["Founded 2015", "HQ: Singapore"],
+            "news": ["Mar 2026: raised a Series C"],
+            "tech": "Go and Kafka, per its engineering blog.",
+            "sources": [
+                {"title": "Acme Pay: About", "url": "https://acmepay.com/about/"},
+                {"title": "made up", "url": "https://fake.example/acme"},
+            ],
+        }
+    )
+    a = about_company("Acme Pay", _client(ok, ["https://www.acmepay.com/about"]), "m", "SG")
+    assert a.found and a.facts == ["Founded 2015", "HQ: Singapore"]
+    assert [s.url for s in a.sources] == ["https://acmepay.com/about/"]
+    # nothing the search actually returned backs it up: drop the whole profile
+    a2 = about_company("Acme Pay", _client(ok, []), "m")
+    assert not a2.found and a2.summary == "" and a2.facts == []
+    # a reply that isn't JSON is "nothing found", not a crash
+    assert not about_company("Acme Pay", _client("sorry, no idea", []), "m").found

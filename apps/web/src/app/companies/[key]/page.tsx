@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { FindBoard } from "@/components/FindBoard";
 import { FitBadge } from "@/components/FitBadge";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
+import { AboutCompanyPanel } from "@/components/AboutCompanyPanel";
 import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
-import { maybe, since, type Company, type CompanyReviews, type Job } from "@/lib/api";
+import { maybe, since, type Company, type CompanyAbout, type CompanyReviews, type Job } from "@/lib/api";
 
 function Card({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
@@ -21,7 +22,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ key: s
   const { key } = await params;
   const c = await maybe<Company>(`/companies/${encodeURIComponent(decodeURIComponent(key))}`);
   if (!c) notFound();
-  const reviews = await maybe<CompanyReviews>(`/prep/reviews?company=${encodeURIComponent(c.name)}`).catch(() => null);
+  const [about, reviews] = await Promise.all([
+    maybe<CompanyAbout>(`/prep/about?${new URLSearchParams({ company: c.name })}`).catch(() => null),
+    maybe<CompanyReviews>(`/prep/reviews?company=${encodeURIComponent(c.name)}`).catch(() => null),
+  ]);
   const max = Math.max(1, ...c.weekly.map((w) => w.new));
 
   return (
@@ -93,6 +97,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ key: s
           )}
         </div>
       </div>
+      {about && <AboutCompanyPanel data={{ ...about, known: null }} fp={c.open_jobs[0] ?? ""} country={c.countries[0] ?? ""} companyPage={false} />}
       {reviews && <ReviewsPanel data={reviews} fp={c.open_jobs[0] ?? ""} country={c.countries[0] ?? ""} />}
     </section>
   );

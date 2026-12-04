@@ -7,10 +7,11 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { trackJob } from "@/lib/actions";
-import { api, maybe, since, type CallPrep, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type OutreachKindInfo, type PrepBrief, companyHref } from "@/lib/api";
+import { api, maybe, since, type CallPrep, type CompanyAbout, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type OutreachKindInfo, type PrepBrief, companyHref } from "@/lib/api";
 import { RoleMatchPanel } from "@/components/RoleMatchPanel";
 import { PrepBriefPanel } from "@/components/PrepBriefPanel";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
+import { AboutCompanyPanel } from "@/components/AboutCompanyPanel";
 import { DiagnosisPanel } from "@/components/DiagnosisPanel";
 import { SalaryEditor } from "@/components/SalaryEditor";
 import { CallPrepPanel } from "@/components/CallPrepPanel";
@@ -36,8 +37,9 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
   const manual = job.sources.some((s) => s.startsWith("manual:"));
   const diagnosis = manual ? await maybe<Diagnosis>(`/jobs/${fp}/diagnosis`).catch(() => null) : null;
   const callPrep = await maybe<CallPrep>(`/prep/call/${fp}`).catch(() => null);
-  const [brief, reviews, outreachKinds] = await Promise.all([
+  const [brief, about, reviews, outreachKinds] = await Promise.all([
     maybe<PrepBrief>(`/prep/brief/${fp}`).catch(() => null),
+    maybe<CompanyAbout>(`/prep/about?${new URLSearchParams({ company: job.company, fp })}`).catch(() => null),
     maybe<CompanyReviews>(`/prep/reviews?company=${encodeURIComponent(job.company)}`).catch(() => null),
     api<OutreachKindInfo[]>("/outreach/kinds").catch(() => [] as OutreachKindInfo[]),
   ]);
@@ -127,7 +129,8 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
           initialKind={callPrep?.questions.some((q) => q.id === "client") ? "recruiter_reply" : job.application_status && job.application_status !== "saved" ? "follow_up" : "referral"} />
       )}
       {brief && <PrepBriefPanel brief={brief} tracked={!!job.application_status} />}
-      {reviews && <ReviewsPanel data={reviews} fp={job.fingerprint} country={job.country} />}
+      {about && <AboutCompanyPanel data={about} fp={job.fingerprint} country={job.country} />}
+      {reviews && !about?.recruiter && <ReviewsPanel data={reviews} fp={job.fingerprint} country={job.country} />}
 
       <section className="mt-6">
         <h2 className="font-medium">Description</h2>

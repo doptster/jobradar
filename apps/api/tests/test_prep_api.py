@@ -153,3 +153,45 @@ def test_mock_interview_round_trip(client: tuple[TestClient, str]) -> None:
     assert c.get("/prep/routine").json()["focus"] == [m["questions"][0]["category"]]
     app.dependency_overrides[deps.get_llm] = lambda: None
     assert c.post(f"/prep/mock/{app_id}").status_code == 503
+
+
+def test_about_the_company(client, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    c = client[0] if isinstance(client, tuple) else client
+    job = c.get("/jobs").json()["items"][0]
+    fp, company = job["fingerprint"], job["company"]
+    a = c.get("/prep/about", params={"company": company, "fp": fp}).json()
+    assert a["about"] is None and a["can_search"] is False and a["recruiter"] is False
+    assert a["known"]["open_jobs"] >= 1 and a["known"]["applications"] == 0
+    assert c.get("/prep/about", params={"company": "Nobody Ltd"}).json()["known"] is None
+    assert c.post("/prep/about", params={"company": company}).status_code == 503
+
+    from jobradar_api.routers import prep as r
+    from jobradar_prep import About
+
+    calls: list[str] = []
+
+    def fake(company: str, client: object, model: str, country: str | None = None) -> About:
+        calls.append(company)
+        return About(company=company, found=True, summary="Payments.", facts=["HQ: Singapore"])
+
+    monkeypatch.setattr(r, "_search_client", lambda cfg: object())
+    monkeypatch.setattr(r, "about_company", fake)
+    out = c.post("/prep/about", params={"company": company, "country": "SG", "fp": fp}).json()
+    assert out["about"]["facts"] == ["HQ: Singapore"] and out["at"]
+    # saved once per company: any job there shows it
+    again = c.get("/prep/about", params={"company": company}).json()
+    assert again["about"]["summary"] == "Payments." and calls == [company]
+
+    # a recruiter post for an unnamed client has nothing to look up
+    m = c.post(
+        "/jobs/manual",
+        json={
+            "title": "Head of Engineering",
+            "company": "",
+            "location": "Kuala Lumpur",
+            "description": "Our client, an award-winning InsurTech, is hiring a Head of Engineering.",
+        },
+    ).json()
+    rec = c.get("/prep/about", params={"company": "x", "fp": m["fingerprint"]}).json()
+    assert rec["recruiter"] is True
+    assert c.post("/prep/about", params={"company": "x", "fp": m["fingerprint"]}).status_code == 422
