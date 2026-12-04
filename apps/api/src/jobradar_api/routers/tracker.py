@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from datetime import date
-from typing import Literal
+from datetime import date, datetime
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from jobradar_core.models import Application, Contact, LogEntry, utcnow
@@ -152,6 +152,46 @@ def add_log(app_id: str, body: LogIn, s: SessionDep, cfg: ConfigDep) -> Applicat
         raise HTTPException(404, "application not found") from e
     s.commit()
     a = repo.get(app_id)
+    assert a is not None
+    return _out(a, s, fit_impl(cfg))
+
+
+class LogEditIn(LogIn):
+    at: datetime  # when the entry was logged, as you saw it (guards against editing the wrong one)
+
+
+def _edit_log(app_id: str, index: int, at: datetime, entry: LogEntry | None, s: Any) -> None:
+    try:
+        ApplicationRepo(s).edit_log(app_id, index, at, entry)
+    except KeyError as e:
+        raise HTTPException(404, "application not found") from e
+    except IndexError as e:
+        raise HTTPException(404, "no such timeline entry") from e
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    s.commit()
+
+
+@router.put("/applications/{app_id}/log/{index}", response_model=ApplicationOut)
+def edit_log(
+    app_id: str, index: int, body: LogEditIn, s: SessionDep, cfg: ConfigDep
+) -> ApplicationOut:
+    """Change an entry you logged. It keeps its place in the timeline (when you logged it)."""
+    entry = LogEntry(
+        kind=body.kind, text=body.text[:5000], on=body.on, at=body.at, edited_at=utcnow()
+    )
+    _edit_log(app_id, index, body.at, entry, s)
+    a = ApplicationRepo(s).get(app_id)
+    assert a is not None
+    return _out(a, s, fit_impl(cfg))
+
+
+@router.delete("/applications/{app_id}/log/{index}", response_model=ApplicationOut)
+def delete_log(
+    app_id: str, index: int, at: datetime, s: SessionDep, cfg: ConfigDep
+) -> ApplicationOut:
+    _edit_log(app_id, index, at, None, s)
+    a = ApplicationRepo(s).get(app_id)
     assert a is not None
     return _out(a, s, fit_impl(cfg))
 

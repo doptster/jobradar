@@ -1,3 +1,22 @@
+# 4 Dec 2026: edit what you logged on a tracker card
+
+- **Where:** each entry you logged on a card's timeline (Tracker → card) has an **Edit**
+  link. You can change the kind, the date and the text, then **Save**, or **Delete** the
+  entry.
+- **Ordering:** an edited entry keeps its place in the timeline and shows "edited". A
+  changed date feeds the reminders (e.g. "Interview tomorrow").
+- **Status changes** (Applied → Screening…) can't be edited; they're the record of when the
+  card moved.
+- **Safety check:** each change is checked against when the entry was logged. If the
+  timeline changed in another tab meanwhile, nothing is changed and you're asked to reload
+  (409).
+- **Preview:** the same edit and delete on its tracker cards (kept in this browser).
+- **Code:** `ApplicationRepo.edit_log`; API: `PUT` and `DELETE
+  /applications/{id}/log/{index}` (`at` is required); `LogEntry.edited_at`; web:
+  `editLogEntry` and `deleteLogEntry` in `lib/actions.ts`, used by `app/tracker/[id]`.
+
+---
+
 # 4 Dec 2026: "About the company" on every job
 
 - **Where:** the job page (above "What employees say") and the company page.

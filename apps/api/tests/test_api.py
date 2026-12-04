@@ -131,6 +131,43 @@ def test_contacts_log_and_reminders(client: TestClient) -> None:
     assert client.patch("/applications/nope/details", json={}).status_code == 404
 
 
+def test_edit_and_delete_a_timeline_entry(client: TestClient) -> None:
+    fp = client.get("/jobs").json()["items"][0]["fingerprint"]
+    aid = client.post("/applications", json={"job_fingerprint": fp, "status": "applied"}).json()[
+        "id"
+    ]
+    client.post(f"/applications/{aid}/log", json={"kind": "note", "text": "first"})
+    log = client.post(
+        f"/applications/{aid}/log", json={"kind": "call", "text": "Call with Mei: budget TBC"}
+    ).json()["log"]
+    at = log[1]["at"]
+    r = client.put(
+        f"/applications/{aid}/log/1",
+        json={
+            "kind": "interview",
+            "text": "Call with Mei: budget SGD 20-24k",
+            "on": "2026-12-08",
+            "at": at,
+        },
+    )
+    assert r.status_code == 200
+    e = r.json()["log"][1]
+    assert e["kind"] == "interview" and e["text"].endswith("20-24k") and e["on"] == "2026-12-08"
+    assert e["at"] == at and e["edited_at"]  # keeps its place in the timeline
+    assert r.json()["log"][0]["text"] == "first"  # the other entry is untouched
+    # the edited date feeds reminders like any other entry
+    rem = client.get("/tracker/reminders", params={"today": "2026-12-07"}).json()
+    assert any(x["kind"] == "interview" for x in rem)
+    # a stale view (wrong `at`) or a missing entry changes nothing
+    first_at = log[0]["at"]
+    stale = {"kind": "note", "text": "x", "at": first_at}
+    assert client.put(f"/applications/{aid}/log/1", json=stale).status_code == 409
+    assert client.put(f"/applications/{aid}/log/7", json=stale).status_code == 404
+    assert client.put("/applications/nope/log/0", json=stale).status_code == 404
+    d = client.delete(f"/applications/{aid}/log/0", params={"at": first_at})
+    assert d.status_code == 200 and [x["kind"] for x in d.json()["log"]] == ["interview"]
+
+
 def test_whats_new_summary(client: TestClient) -> None:
     first = client.get("/jobs").json()["items"]
     long_ago = "2020-01-01T00:00:00Z"

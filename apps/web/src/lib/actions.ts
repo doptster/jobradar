@@ -296,6 +296,21 @@ export async function addLogEntry(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** Change one entry you logged on a card's timeline (it keeps its place). */
+export async function editLogEntry(formData: FormData) {
+  const id = text(formData, "id"), index = text(formData, "index"), at = text(formData, "at"), body = text(formData, "text");
+  if (!body) return;
+  await api(`/applications/${id}/log/${index}`, { ...json({ kind: text(formData, "kind") || "note", text: body, on: text(formData, "on") || null, at }), method: "PUT" });
+  revalidatePath("/", "layout");
+}
+
+/** Remove one entry you logged (the Delete button in the same form). */
+export async function deleteLogEntry(formData: FormData) {
+  const id = text(formData, "id"), index = text(formData, "index"), at = text(formData, "at");
+  await api(`/applications/${id}/log/${index}?${new URLSearchParams({ at })}`, { method: "DELETE" });
+  revalidatePath("/", "layout");
+}
+
 export async function addSalaryPoint(formData: FormData) {
   const num = (k: string) => { const v = text(formData, k).replace(/[^\d.]/g, ""); return v ? Number(v) : null; };
   const min = num("min"), max = num("max");

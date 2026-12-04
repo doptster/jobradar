@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FitBadge } from "@/components/FitBadge";
 import { OutreachPanel } from "@/components/OutreachPanel";
-import { addLogEntry, moveApplication, saveContacts, saveNotes, setFollowUp } from "@/lib/actions";
-import { api, maybe, since, STATUS_LABEL, type Application, type CallPrep, type LLMStatus, type LogKind, type OutreachKind, type OutreachKindInfo, type Reminder } from "@/lib/api";
+import { addLogEntry, deleteLogEntry, editLogEntry, moveApplication, saveContacts, saveNotes, setFollowUp } from "@/lib/actions";
+import { api, maybe, since, STATUS_LABEL, type Application, type CallPrep, type LLMStatus, type LogEntry, type LogKind, type OutreachKind, type OutreachKindInfo, type Reminder } from "@/lib/api";
 
 const KIND_LABEL: Record<LogKind, string> = { call: "Call", email: "Email", interview: "Interview", note: "Note" };
 const field = "rounded-md border border-border bg-bg px-2 py-1.5 text-sm";
@@ -19,7 +19,7 @@ function Card({ title, sub, children }: { title: string; sub?: string; children:
   );
 }
 
-type Event = { at: string; label: string; text: string; on: string | null };
+type Event = { at: string; label: string; text: string; on: string | null; entry?: LogEntry; index?: number };
 
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -37,7 +37,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   // One timeline: status moves and your log entries, newest first.
   const events: Event[] = [
     ...a.history.map((h) => ({ at: h.at, label: "Status", text: `${h.from_status ? `${STATUS_LABEL[h.from_status]} → ` : ""}${STATUS_LABEL[h.to_status]}${h.note ? ` · ${h.note}` : ""}`, on: null })),
-    ...a.log.map((e) => ({ at: e.at, label: KIND_LABEL[e.kind], text: e.text, on: e.on })),
+    ...a.log.map((e, index) => ({ at: e.at, label: KIND_LABEL[e.kind], text: e.text, on: e.on, entry: e, index })),
   ].sort((x, y) => y.at.localeCompare(x.at));
 
   return (
@@ -66,7 +66,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Timeline" sub="Status changes and what you logged, newest first.">
+        <Card title="Timeline" sub="Status changes and what you logged, newest first. Edit anything you logged; status changes are kept as they happened.">
           <form action={addLogEntry} className="mb-3 grid grid-cols-2 gap-2">
             <input type="hidden" name="id" value={a.id} />
             <select name="kind" aria-label="Kind" className={field} defaultValue="note">
@@ -79,8 +79,25 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           <ol className="space-y-2 text-sm">
             {events.map((e, i) => (
               <li key={i} className="border-l-2 border-border pl-3">
-                <p className="text-xs text-fg-muted">{e.label} · {since(e.at)}{e.on && ` · on ${e.on}`}</p>
+                <p className="text-xs text-fg-muted">{e.label} · {since(e.at)}{e.on && ` · on ${e.on}`}{e.entry?.edited_at && " · edited"}</p>
                 <p className="whitespace-pre-wrap">{e.text}</p>
+                {e.entry && (
+                  <details className="mt-1" data-log-edit={e.index}>
+                    <summary className="cursor-pointer text-xs text-accent">Edit</summary>
+                    <form action={editLogEntry} className="mt-2 grid grid-cols-2 gap-2">
+                      <input type="hidden" name="id" value={a.id} />
+                      <input type="hidden" name="index" value={e.index} />
+                      <input type="hidden" name="at" value={e.entry.at} />
+                      <select name="kind" aria-label="Kind" className={field} defaultValue={e.entry.kind}>
+                        {(Object.keys(KIND_LABEL) as LogKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+                      </select>
+                      <input type="date" name="on" aria-label="Date (optional)" defaultValue={e.entry.on ?? ""} className={field} />
+                      <textarea name="text" required aria-label="What happened" rows={3} defaultValue={e.entry.text} className={`${field} col-span-2 min-w-0`} />
+                      <button className={btn}>Save</button>
+                      <button formAction={deleteLogEntry} formNoValidate className={`${btn} text-red-500`}>Delete</button>
+                    </form>
+                  </details>
+                )}
               </li>
             ))}
           </ol>

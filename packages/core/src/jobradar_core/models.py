@@ -301,6 +301,7 @@ class LogEntry(BaseModel):
     text: str = ""
     at: datetime = Field(default_factory=utcnow)  # when you logged it
     on: date | None = None  # when it happens / happened (e.g. the interview date)
+    edited_at: datetime | None = None  # set when you change it later
 
 
 class Application(BaseModel):

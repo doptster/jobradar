@@ -78,7 +78,7 @@ export type Application = {
 
 export type Contact = { name: string; role: string; email: string; phone: string; link: string };
 export type LogKind = "call" | "email" | "interview" | "note";
-export type LogEntry = { kind: LogKind; text: string; at: string; on: string | null };
+export type LogEntry = { kind: LogKind; text: string; at: string; on: string | null; edited_at?: string | null };
 export type Reminder = { application_id: string; kind: "interview" | "follow_up_due" | "no_reply" | "ghosted"; text: string; due: string; suggest_status: Status | null };
 
 export type Board = { columns: { status: Status; items: Application[] }[] };

@@ -408,6 +408,26 @@ class ApplicationRepo:
             raise KeyError(app_id)
         row.log = [*(row.log or []), entry.model_dump(mode="json")]
 
+    def edit_log(self, app_id: str, index: int, at: datetime, entry: LogEntry | None) -> None:
+        """Replace (or with `entry=None`, remove) one log entry.
+
+        `at` is when the entry was logged, as you last saw it: if it no longer matches the
+        entry at `index` (it was removed or changed meanwhile), nothing is changed.
+        """
+        row = self.s.get(ApplicationRow, app_id)
+        if row is None:
+            raise KeyError(app_id)
+        log = list(row.log or [])
+        if not 0 <= index < len(log):
+            raise IndexError(index)
+        if LogEntry.model_validate(log[index]).at != at:
+            raise ValueError("the timeline changed; reload and try again")
+        if entry is None:
+            del log[index]
+        else:
+            log[index] = entry.model_dump(mode="json")
+        row.log = log
+
     def set_notes(self, app_id: str, notes: str) -> None:
         row = self.s.get(ApplicationRow, app_id)
         if row is None:
