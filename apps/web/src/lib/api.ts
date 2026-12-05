@@ -268,6 +268,8 @@ export type Suggestions = {
   skills: string[]; titles: string[]; selected: string[]; levels: string[];
 };
 export type KnownBoards = Record<string, Record<string, string>>;
+export type Employer = { name: string; ats: string; board: string; countries: string[]; group: string; open: number | null; watched: boolean };
+export type StarterList = { checked: string; groups: Record<string, string>; employers: Employer[] };
 
 export type InboxItem = {
   id: number; received_at: string; sender: string; subject: string; kind: string;

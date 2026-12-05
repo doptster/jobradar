@@ -44,6 +44,13 @@ sources:
     names: { DeliveryHero: foodpanda (Delivery Hero), BoschGroup: Bosch, WesternDigital: Western Digital }
     countries: [my, sg]                # only these countries are listed
     functions: [engineering, information_technology]  # full ads fetched for these only
+  # Big employers on Workday / SuccessFactors (Settings -> Companies has a starter list of
+  # ~55 MY/SG employers to tick). Workday is slow on purpose: it rate-limits hard.
+  # workday:                           # <tenant>.<wdN>.myworkdayjobs.com/<site> -> tenant/wdN/site
+  #   boards: [intel/wd1/External, hp/wd5/ExternalCareerSite]
+  #   countries: [my, sg]
+  # successfactors:                    # career sites like careers.<company>.com/job/...
+  #   boards: [careers.alliancebank.com.my]
   web_search: { enabled: false, max_queries: 6 }  # Claude web search; needs ANTHROPIC_API_KEY
   email_alerts: { enabled: false }     # jobs from LinkedIn/JobStreet alert emails (see email:)
   # Opt-in scrapers (LinkedIn/Indeed via python-jobspy). These sites' Terms of Service

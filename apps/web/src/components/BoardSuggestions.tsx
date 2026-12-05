@@ -1,7 +1,7 @@
 import { dismissSuggestedBoard, watchSuggestedBoard } from "@/lib/actions";
 import type { BoardSuggestion } from "@/lib/api";
 
-const ATS: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", smartrecruiters: "SmartRecruiters" };
+const ATS: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", smartrecruiters: "SmartRecruiters", workday: "Workday", successfactors: "SuccessFactors" };
 
 /** Boards found for companies whose jobs reached you by email or that you added. */
 export function BoardSuggestions({ items }: { items: BoardSuggestion[] }) {

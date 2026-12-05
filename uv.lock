@@ -1013,6 +1013,7 @@ dependencies = [
     { name = "jobradar-orchestrator" },
     { name = "jobradar-prep" },
     { name = "jobradar-resume" },
+    { name = "jobradar-sources-ats" },
     { name = "jobradar-storage" },
     { name = "jobradar-tracker" },
     { name = "python-multipart" },
@@ -1036,6 +1037,7 @@ requires-dist = [
     { name = "jobradar-orchestrator", editable = "packages/orchestrator" },
     { name = "jobradar-prep", editable = "packages/prep" },
     { name = "jobradar-resume", editable = "packages/resume" },
+    { name = "jobradar-sources-ats", editable = "packages/sources/sources-ats" },
     { name = "jobradar-storage", editable = "packages/storage" },
     { name = "jobradar-tracker", editable = "packages/tracker" },
     { name = "python-multipart", specifier = ">=0.0.12" },
@@ -1221,6 +1223,7 @@ dependencies = [
     { name = "jobradar-notify" },
     { name = "jobradar-storage" },
     { name = "jobradar-tracker" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -1232,6 +1235,7 @@ requires-dist = [
     { name = "jobradar-notify", editable = "packages/notify" },
     { name = "jobradar-storage", editable = "packages/storage" },
     { name = "jobradar-tracker", editable = "packages/tracker" },
+    { name = "pyyaml", specifier = ">=6" },
 ]
 
 [[package]]
@@ -1318,7 +1322,7 @@ requires-dist = [{ name = "jobradar-core", editable = "packages/core" }]
 
 [[package]]
 name = "jobradar-sources-ats"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/sources/sources-ats" }
 dependencies = [
     { name = "httpx" },

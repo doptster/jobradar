@@ -83,6 +83,7 @@ def test_verify_board(client: TestClient) -> None:
         "ok": True,
         "jobs": 1,
         "error": None,
+        "board": "acme",
     }
     assert (
         client.get("/boards/verify", params={"ats": "greenhouse", "board": "nope"}).json()["ok"]
@@ -93,6 +94,39 @@ def test_verify_board(client: TestClient) -> None:
         is False
     )
     assert "stripe" in client.get("/boards/known").json()["greenhouse"]
+    assert client.get("/boards/known").json()["workday"]["intel/wd1/External"] == "Intel"
+    # a pasted Workday careers URL is turned into the board name to save
+    respx.post("https://intel.wd1.myworkdayjobs.com/wday/cxs/intel/External/jobs").respond(
+        json={
+            "total": 9,
+            "jobPostings": [],
+            "facets": [
+                {
+                    "facetParameter": "locationCountry",
+                    "values": [
+                        {"descriptor": "Malaysia", "id": "m", "count": 150},
+                        {"descriptor": "India", "id": "i", "count": 300},
+                    ],
+                }
+            ],
+        }
+    )
+    wd = client.get(
+        "/boards/verify",
+        params={"ats": "workday", "board": "https://intel.wd1.myworkdayjobs.com/en-US/External"},
+    ).json()
+    assert wd == {"ok": True, "jobs": 150, "error": None, "board": "intel/wd1/External"}
+
+
+def test_starter_list(client: TestClient) -> None:
+    st = client.get("/boards/starter").json()
+    assert st["checked"] and "hardware" in st["groups"]
+    names = {e["name"]: e for e in st["employers"]}
+    assert names["Intel"]["ats"] == "workday" and names["Intel"]["countries"] == ["my"]
+    assert all(e["group"] in st["groups"] for e in st["employers"])
+    assert len({(e["ats"], e["board"].lower()) for e in st["employers"]}) == len(st["employers"])
+    # watched follows your config's watchlist
+    assert names["Stripe"]["watched"] in (True, False)
 
 
 def test_digest_preview_and_test_send(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

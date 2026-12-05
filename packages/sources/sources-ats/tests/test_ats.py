@@ -11,6 +11,8 @@ from jobradar_sources_ats import (
     GreenhouseSource,
     LeverSource,
     SmartRecruitersSource,
+    SuccessFactorsSource,
+    WorkdaySource,
 )
 from jobradar_sources_ats._http import PoliteClient
 
@@ -114,3 +116,107 @@ def test_smartrecruiters_country_paging_and_functions() -> None:
     assert j.posted_at is not None and j.external_id.startswith("Grab:")
     every = SmartRecruitersSource(boards=["Grab"], functions=[], client=fast())
     assert len(list(every.search(None))) == 3  # type: ignore[arg-type]
+
+
+WD = "https://hp.wd5.myworkdayjobs.com/wday/cxs/hp/ExternalCareerSite"
+
+
+@respx.mock
+def test_workday_country_facet_title_filter_and_detail() -> None:
+    from jobradar_sources_ats.workday import parse_board
+
+    assert parse_board("hp/wd5/ExternalCareerSite") == ("hp", "wd5", "ExternalCareerSite")
+    assert parse_board("https://intel.wd1.myworkdayjobs.com/en-US/External") == (
+        "intel",
+        "wd1",
+        "External",
+    )
+    with pytest.raises(ValueError):
+        parse_board("hp")
+    listing = load("workday_hp_list.json")
+    bodies: list[dict[str, object]] = []
+
+    def jobs(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=listing)
+
+    respx.post(f"{WD}/jobs").mock(side_effect=jobs)
+    detail = respx.get(url__startswith=f"{WD}/job/").respond(json=load("workday_hp_detail.json"))
+    src = WorkdaySource(boards=["hp/wd5/ExternalCareerSite"], client=fast())
+    out = check_job_source(src)
+    # the second request filters on the site's own country facet: Malaysia + Singapore only
+    assert bodies[1]["appliedFacets"] == {
+        "Location_Country": ["80938777cac5440fab50d729f9634969", "972dc4ba8d454bc0b893ff84b1529077"]
+    }
+    # "Supply Planner 3" isn't a tech title, so its ad is never fetched
+    assert detail.call_count == 2 and len(out) == 2
+    j = out[0]
+    assert j.company == "Hp" and j.title == "MEMS Wafer Fab G5 KKM Process Engineer"
+    assert j.location == "Singapore, South West, Singapore" and j.employment_type == "Full time"
+    assert j.posted_at is not None and j.posted_at.date().isoformat() == "2026-12-03"
+    assert j.external_id == "hp:3169917-2" and j.url.startswith("https://hp.wd5.myworkdayjobs.com/")
+    assert len(j.description) > 200
+    named = WorkdaySource(
+        boards=["hp/wd5/ExternalCareerSite"],
+        names={"hp/wd5/ExternalCareerSite": "HP"},
+        client=fast(),
+    )
+    assert named.company_name("hp/wd5/ExternalCareerSite") == "HP"
+    assert src.count("hp/wd5/ExternalCareerSite") == 103  # SG 65 + MY 38, from one request
+
+
+def test_workday_posted_text() -> None:
+    from datetime import date
+
+    from jobradar_sources_ats.workday import _posted
+
+    today = date(2026, 12, 5)
+    assert _posted("Posted Today", today).date() == today  # type: ignore[union-attr]
+    assert _posted("Posted Yesterday", today).date().day == 4  # type: ignore[union-attr]
+    assert _posted("Posted 30+ Days Ago", today).date().isoformat() == "2026-11-05"  # type: ignore[union-attr]
+    assert _posted("", today) is None
+
+
+SF = "https://careers.alliancebank.com.my"
+
+
+@respx.mock
+def test_successfactors_sitemap_and_job_page() -> None:
+    respx.get(f"{SF}/sitemap.xml").respond(text=(FX / "successfactors_sitemap.xml").read_text())
+    page = respx.get(url__startswith=f"{SF}/job/").respond(
+        text=(FX / "successfactors_job.html").read_text()
+    )
+    src = SuccessFactorsSource(boards=["careers.alliancebank.com.my"], client=fast())
+    out = check_job_source(src)
+    # the sales job is skipped from its URL alone; the About Us page isn't a job
+    assert page.call_count == 1 and len(out) == 1
+    j = out[0]
+    assert j.title == "Senior Executive, Provision & Impairment Analytics"
+    assert j.location == "Kuala Lumpur, MY, 50450" and j.company == "Alliancebank"
+    assert "&amp;" not in j.url and j.external_id == "careers.alliancebank.com.my:50937944"
+    assert j.posted_at is not None and j.posted_at.date().isoformat() == "2026-11-21"
+    assert "Job Responsibilities" in j.description
+    assert src.count("https://careers.alliancebank.com.my/") == 2
+
+
+def test_successfactors_country_check() -> None:
+    src = SuccessFactorsSource(boards=["x.example.com"], client=fast())
+    assert src._country_ok("Kuala Lumpur, MY, 50450") and src._country_ok("Singapore, SG")
+    assert not src._country_ok("Jakarta, ID") and not src._country_ok("London, England")
+    assert src._country_ok("")  # no location: keep
+
+
+@respx.mock
+def test_workday_lists_jobs_even_when_ads_are_rate_limited() -> None:
+    respx.post(f"{WD}/jobs").respond(json=load("workday_hp_list.json"))
+    respx.get(url__startswith=f"{WD}/job/").respond(429)
+    client = PoliteClient(min_interval=0, retries=0)
+    src = WorkdaySource(boards=["hp/wd5/ExternalCareerSite"], client=client)
+    out = list(src.search(None))  # type: ignore[arg-type]
+    assert [j.title for j in out] == [
+        "MEMS Wafer Fab G5 KKM Process Engineer",
+        "Product Technical Marketing Engineer",
+    ]
+    assert out[0].description == "" and out[0].payload["ad"] is False
+    assert out[0].location == "Singapore, South West, Singapore" and out[0].posted_at is not None
+    assert "rate-limited" in src.board_errors["hp/wd5/ExternalCareerSite"]

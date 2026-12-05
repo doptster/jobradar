@@ -1,3 +1,46 @@
+# Run #13, Phase I: 5 Dec 2026 (more Malaysian employers: Workday, SuccessFactors, a starter list)
+
+- **Two new kinds of company job board.** Many big employers in Malaysia (Intel, HP, Micron,
+  PayPal, Salesforce, Dyson, Razer and others) post on Workday or SAP SuccessFactors, which
+  JobRadar couldn't read before.
+  - **Workday:** reads the same public job list the careers site uses, filtered to Malaysia
+    and Singapore. It then fetches each matching ad (up to 300 per board).
+  - **SuccessFactors:** reads the career site's public sitemap and each job page.
+  - **Workday rate-limits hard.** JobRadar waits 4 seconds between requests and backs off on a
+    "too many requests" reply. If ads keep failing, it still lists the jobs (title, place,
+    link) without the full ad rather than nothing. Dell and NVIDIA blocked or refused from
+    this cloud machine, so they're left out; from a home connection they may work.
+- **Starter list** (Settings → Companies, and the welcome wizard):
+  - **About 55 employers** hiring tech roles in MY/SG, grouped by industry: fintech, crypto,
+    big tech, data and AI, e-commerce, hardware, enterprise and banks.
+  - **Each chip** shows the countries it hires in and its open MY/SG job count from the last
+    check. Tick to watch; "Tick all hiring in Malaysia" ticks everyone hiring there.
+  - **Every board was checked live** on 5 Dec. The list is in
+    `packages/orchestrator/src/jobradar_orchestrator/employers.yaml`.
+  - **To refresh the counts:** `uv run python scripts/check_employers.py --write`. It sends
+    one request per board and reports any that have gone.
+  - **Add your own:** "Add a board" now takes Workday and SuccessFactors too. You can paste
+    the careers page address, e.g. `https://intel.wd1.myworkdayjobs.com/en-US/External`, and
+    it's turned into the board name.
+  - **"Watch this board"** on a job you added also knows the starter list, with no network
+    call.
+- **Checked live:**
+  - Razer on Workday: 96 MY/SG jobs counted, 6 full ads read.
+  - Alliance Bank on SuccessFactors: KL jobs with dates and descriptions.
+  - Settings at desktop and 390px, no console errors.
+- **Known gap:** a Workday job posted in several countries can include a non-MY/SG place
+  (one Chengdu job came through Razer's Singapore filter). Your region filter still drops it
+  from the list.
+- **Preview:** unchanged; it's a snapshot and can't crawl.
+- **Code:**
+  - Sources: `sources-ats/workday.py` and `successfactors.py`; `_http.py` gains POST and
+    back-off.
+  - Starter list: `orchestrator/employers.py` and `employers.yaml`.
+  - API: `GET /boards/starter`; `/boards/verify` accepts the two new kinds.
+  - Web: the starter list in `components/PrefsEditor.tsx`.
+
+---
+
 # 4 Dec 2026: edit what you logged on a tracker card
 
 - **Where:** each entry you logged on a card's timeline (Tracker → card) has an **Edit**

@@ -1,0 +1,64 @@
+{
+ "total": 3,
+ "jobPostings": [
+  {
+   "title": "MEMS Wafer Fab G5 KKM Process Engineer",
+   "externalPath": "/job/Singapore-South-West-Singapore/MEMS-Wafer-Fab-G5-KKM-Process-Engineer_3169917-2",
+   "locationsText": "Singapore, South West, Singapore",
+   "postedOn": "Posted 2 Days Ago",
+   "bulletFields": [
+    "3169917"
+   ]
+  },
+  {
+   "title": "Supply Planner 3",
+   "externalPath": "/job/Singapore-South-West-Singapore/Customer-Test-Program-Manager_3171174-1",
+   "locationsText": "Singapore, South West, Singapore",
+   "postedOn": "Posted 4 Days Ago",
+   "bulletFields": [
+    "3171174"
+   ]
+  },
+  {
+   "title": "Product Technical Marketing Engineer",
+   "externalPath": "/job/Singapore-South-West-Singapore/Product-Technical-Marketing-Engineer_3170205-1",
+   "locationsText": "Singapore, South West, Singapore",
+   "postedOn": "Posted 4 Days Ago",
+   "bulletFields": [
+    "3170205"
+   ]
+  }
+ ],
+ "facets": [
+  {
+   "facetParameter": "jobFamilyGroup",
+   "values": [
+    {
+     "descriptor": "Engineering",
+     "id": "aaa",
+     "count": 40
+    }
+   ]
+  },
+  {
+   "facetParameter": "Location_Country",
+   "values": [
+    {
+     "descriptor": "Singapore",
+     "id": "80938777cac5440fab50d729f9634969",
+     "count": 65
+    },
+    {
+     "descriptor": "Malaysia",
+     "id": "972dc4ba8d454bc0b893ff84b1529077",
+     "count": 38
+    },
+    {
+     "descriptor": "China",
+     "id": "ccc",
+     "count": 200
+    }
+   ]
+  }
+ ]
+}

@@ -265,6 +265,13 @@ class CrawlPipeline:
                     "folder": e.folder,
                     **{k: v for k, v in opts.items() if v},
                 }
+            if "boards" in opts:  # starter-list companies get their proper names
+                from .employers import known_boards
+
+                opts["names"] = {
+                    **known_boards().get(sc.impl or key, {}),
+                    **(opts.get("names") or {}),
+                }
             out[key] = registry.create("sources", sc.impl or key, **opts)
         return out
 

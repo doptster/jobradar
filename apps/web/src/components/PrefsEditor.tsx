@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { getTitleFits, savePreferences, startFirstCrawl, suggestFromResume, syncEmail, testEmail, verifyBoard } from "@/lib/actions";
-import type { KnownBoards, Prefs, Region, Suggestions, TitleFit } from "@/lib/api";
+import type { KnownBoards, Prefs, Region, StarterList, Suggestions, TitleFit } from "@/lib/api";
 import { UploadResume } from "./UploadResume";
 
 const LEVELS = ["senior", "lead", "staff", "principal", "manager", "senior_manager", "head", "director", "vp"];
@@ -60,7 +60,7 @@ function cronToUi(cron: string): { day: number; hour: number } {
   return { day: Number.isFinite(+dow) ? +dow : 1, hour: Number.isFinite(+h) ? +h : 2 };
 }
 
-export function PrefsEditor({ initial, known, mode, hasResume = false }: { initial: Prefs; known: KnownBoards; mode: "wizard" | "settings"; hasResume?: boolean }) {
+export function PrefsEditor({ initial, known, starter, mode, hasResume = false }: { initial: Prefs; known: KnownBoards; starter?: StarterList; mode: "wizard" | "settings"; hasResume?: boolean }) {
   const router = useRouter();
   const [p, setP] = useState<Prefs>(initial);
   const [sugg, setSugg] = useState<Suggestions | null>(null);
@@ -270,16 +270,56 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
       key: "watch", label: "Companies",
       node: (
         <Section title="Company watchlist" hint="JobRadar checks these companies' own job boards every crawl. MyCareersFuture covers the wider Singapore market.">
-          {Object.entries(known).map(([ats, list]) => (
-            <div key={ats}>
-              <p className="text-xs uppercase text-fg-muted">{ats}</p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {[...new Set([...Object.keys(list), ...boards(ats)])].map((b) => (
-                  <button type="button" key={b} className={chipCls(boards(ats).includes(b))} onClick={() => toggleBoard(ats, b)}>{list[b] ?? b}</button>
-                ))}
-              </div>
+          {starter && (
+            <div className="space-y-3" id="starter-list">
+              <p className="text-sm text-fg-muted">
+                Employers hiring tech roles in Malaysia and Singapore, each with a job board JobRadar can read (checked {starter.checked}; the number is their open MY/SG jobs then).
+                Tick the ones you want.
+                <span className="ml-2 inline-flex gap-2">
+                  {(["my", "sg"] as const).map((c) => (
+                    <button type="button" key={c} className="text-accent hover:underline" onClick={() => set((d) => {
+                      for (const e of starter.employers.filter((x) => x.countries.includes(c))) {
+                        const cur = d.sources[e.ats] ?? { enabled: true, boards: [] };
+                        cur.boards = [...new Set([...(cur.boards ?? []), e.board])]; cur.enabled = true; d.sources[e.ats] = cur;
+                      }
+                    })}>Tick all hiring in {c === "my" ? "Malaysia" : "Singapore"}</button>
+                  ))}
+                </span>
+              </p>
+              {Object.entries(starter.groups).map(([g, label]) => {
+                const list = starter.employers.filter((e) => e.group === g);
+                if (!list.length) return null;
+                return (
+                  <div key={g}>
+                    <p className="text-xs uppercase text-fg-muted">{label}</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {list.map((e) => (
+                        <button type="button" key={e.ats + e.board} className={chipCls(boards(e.ats).includes(e.board))} onClick={() => toggleBoard(e.ats, e.board)}
+                          title={`${e.ats} · ${e.board}`} data-employer={e.name} aria-pressed={boards(e.ats).includes(e.board)}>
+                          {e.name} <span className="text-[11px] opacity-70">{e.countries.map((c) => c.toUpperCase()).join("·")}{e.open ? ` · ${e.open}` : ""}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ))}
+          )}
+          {(() => {
+            const inStarter = new Set((starter?.employers ?? []).map((e) => `${e.ats}:${e.board}`));
+            const other = Object.keys(known).flatMap((ats) => [...new Set([...(starter ? [] : Object.keys(known[ats])), ...boards(ats)])]
+              .filter((b) => !inStarter.has(`${ats}:${b}`)).map((b) => ({ ats, b, name: known[ats][b] ?? b })));
+            return other.length > 0 && (
+              <div>
+                <p className="text-xs uppercase text-fg-muted">{starter ? "Other boards you added" : "Boards"}</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {other.map(({ ats, b, name }) => (
+                    <button type="button" key={ats + b} className={chipCls(boards(ats).includes(b))} onClick={() => toggleBoard(ats, b)} title={ats}>{name}</button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={p.sources.web_search?.enabled ?? false} onChange={(e) => set((d) => { d.sources.web_search = { max_queries: 6, ...(d.sources.web_search ?? {}), enabled: e.target.checked }; })} />
             <span>Also search the web with Claude for postings on company career pages <span className="block text-xs text-fg-muted">Needs an Anthropic API key on the server. Up to {Number(p.sources.web_search?.max_queries ?? 6)} searches per crawl, roughly US$0.02–0.05 each. Only links Claude actually found in search results are kept.</span></span></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sources.mycareersfuture?.enabled ?? false} onChange={(e) => set((d) => { d.sources.mycareersfuture = { ...(d.sources.mycareersfuture ?? {}), enabled: e.target.checked }; })} /> MyCareersFuture (Singapore job board)</label>
@@ -290,12 +330,15 @@ export function PrefsEditor({ initial, known, mode, hasResume = false }: { initi
             <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2" disabled={!custom.board || pending}
               onClick={() => start(async () => {
                 const r = await verifyBoard(custom.ats, custom.board);
-                if (r.ok) { if (!boards(custom.ats).includes(custom.board)) toggleBoard(custom.ats, custom.board); setCustom({ ...custom, board: "", status: `Added (${r.jobs} open jobs).` }); }
+                if (r.ok) { const b = r.board ?? custom.board; if (!boards(custom.ats).includes(b)) toggleBoard(custom.ats, b); setCustom({ ...custom, board: "", status: `Added (${r.jobs} open jobs in MY/SG).` }); }
                 else setCustom({ ...custom, status: r.error ?? "Not found" });
               })}>Check &amp; add</button>
             {custom.status && <span className="text-sm text-fg-muted">{custom.status}</span>}
           </div>
-          <p className="text-xs text-fg-muted">The board name is the last part of the company&apos;s careers URL, e.g. boards.greenhouse.io/<b>stripe</b> or jobs.smartrecruiters.com/<b>Grab</b>.</p>
+          <p className="text-xs text-fg-muted">
+            The board name comes from the company&apos;s careers URL: boards.greenhouse.io/<b>stripe</b>, jobs.smartrecruiters.com/<b>Grab</b>,
+            for Workday <b>intel/wd1/External</b> (from intel.wd1.myworkdayjobs.com/External, or paste the whole URL), and for SuccessFactors career sites the site address, e.g. <b>careers.alliancebank.com.my</b>.
+          </p>
         </Section>
       ),
     },

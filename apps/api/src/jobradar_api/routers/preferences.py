@@ -19,38 +19,6 @@ from ..deps import ConfigDep, SessionDep, get_config, session_factory
 router = APIRouter(tags=["preferences"])
 log = logging.getLogger(__name__)
 
-#: Boards verified to carry MY/SG/APAC roles (Nov 2026). Shown as watchlist checkboxes.
-KNOWN_BOARDS: dict[str, dict[str, str]] = {
-    "greenhouse": {
-        "bybit": "Bybit",
-        "stripe": "Stripe",
-        "binance": "Binance",
-        "okx": "OKX",
-        "xendit": "Xendit",
-        "thunes": "Thunes",
-        "agoda": "Agoda",
-        "airbnb": "Airbnb",
-        "coinbase": "Coinbase",
-        "datadog": "Datadog",
-        "twilio": "Twilio",
-        "okta": "Okta",
-        "mongodb": "MongoDB",
-        "elastic": "Elastic",
-        "gitlab": "GitLab",
-    },
-    "lever": {"ninjavan": "Ninja Van", "crypto": "Crypto.com", "nium": "Nium"},
-    "ashby": {"airwallex": "Airwallex", "notion": "Notion"},
-    # Malaysian hiring is largely on SmartRecruiters (verified 2 Dec 2026: MY openings)
-    "smartrecruiters": {
-        "Grab": "Grab",
-        "DeliveryHero": "foodpanda (Delivery Hero)",
-        "Experian": "Experian",
-        "BoschGroup": "Bosch",
-        "WesternDigital": "Western Digital",
-        "Continental": "Continental",
-    },
-}
-
 
 class PreferencesOut(BaseModel):
     onboarded: bool
@@ -155,28 +123,56 @@ def suggest(s: SessionDep, cfg: ConfigDep) -> Suggestions:
 
 @router.get("/boards/known")
 def known_boards() -> dict[str, dict[str, str]]:
-    return KNOWN_BOARDS
+    """ats -> board -> company name (the starter list, for watchlist checkboxes)."""
+    from jobradar_orchestrator.employers import known_boards as kb
+
+    return kb()
+
+
+@router.get("/boards/starter")
+def starter(cfg: ConfigDep) -> Any:
+    """Employers hiring tech roles in MY/SG, grouped, with whether you already watch each."""
+    from jobradar_orchestrator.employers import starter_list
+
+    return starter_list(cfg).model_dump()
 
 
 class BoardCheck(BaseModel):
     ok: bool
     jobs: int = 0
     error: str | None = None
+    board: str | None = None  # the board name to save (a pasted URL is turned into one)
 
 
 @router.get("/boards/verify", response_model=BoardCheck)
 def verify_board(
-    ats: Literal["greenhouse", "lever", "ashby", "smartrecruiters"], board: str
+    ats: Literal["greenhouse", "lever", "ashby", "smartrecruiters", "workday", "successfactors"],
+    board: str,
 ) -> BoardCheck:
     """Check a company board token exists before adding it to the watchlist."""
-    if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", board):
+    pattern = (
+        r"[A-Za-z0-9._/:-]{1,160}"
+        if ats in ("workday", "successfactors")
+        else r"[A-Za-z0-9._-]{1,80}"
+    )
+    if not re.fullmatch(pattern, board):
         return BoardCheck(ok=False, error="invalid board name")
     try:
+        if ats == "workday":
+            from jobradar_sources_ats.workday import parse_board
+
+            board = "/".join(parse_board(board))
+        elif ats == "successfactors":
+            from jobradar_sources_ats.successfactors import parse_host
+
+            board = parse_host(board)
         src = registry.create("sources", ats, boards=[board])
         if ats == "smartrecruiters":  # count listings only: full ads cost a request each
             n = sum(1 for c in src.countries for _ in src._list(board, c))
+        elif ats in ("workday", "successfactors"):  # one cheap request, no full ads
+            n = src.count(board)
         else:
             n = sum(1 for _ in src.fetch_board(board))
     except Exception as e:  # network or 404
         return BoardCheck(ok=False, error=f"not found on {ats} ({type(e).__name__})")
-    return BoardCheck(ok=True, jobs=n)
+    return BoardCheck(ok=True, jobs=n, board=board)

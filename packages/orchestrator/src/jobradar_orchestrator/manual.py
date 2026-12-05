@@ -109,17 +109,26 @@ def _uncrawled_site(url: str) -> str | None:
 
 def watched_companies(cfg: AppConfig) -> set[str]:
     """company_key of every company on your board watchlists."""
+    from .employers import known_boards
+
+    known = known_boards()
     out: set[str] = set()
-    for sc in cfg.sources.values():
+    for key, sc in cfg.sources.items():
         opts: dict[str, Any] = sc.model_dump()
-        names: dict[str, str] = opts.get("names") or {}
+        names: dict[str, str] = {**known.get(sc.impl or key, {}), **(opts.get("names") or {})}
         for b in opts.get("boards") or []:
             out.add(company_key(names.get(b) or b.replace("-", " ")))
     return out
 
 
 def find_board(company: str) -> BoardHit | None:
-    """Try the company's name as a board on each ATS (one request each, at most 4)."""
+    """The starter list first (no request); else try the company's name as a board on each
+    ATS (one request each, at most 4)."""
+    from .employers import starter_by_company
+
+    known = starter_by_company().get(company_key(company))
+    if known is not None:
+        return BoardHit(ats=known.ats, board=known.board, jobs=known.open or 0)
     slug = re.sub(r"[^a-z0-9]+", "", company_key(company))
     if not slug:
         return None

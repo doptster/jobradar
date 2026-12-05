@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
+import respx
 from jobradar_core import registry
 from jobradar_core.config import AppConfig, ModuleChoice
 from jobradar_core.contracts import TitleInfo
@@ -435,3 +436,17 @@ def test_clean_page_text_keeps_short_pages_whole() -> None:
     from jobradar_orchestrator.manual import clean_page_text
 
     assert clean_page_text("About the job\nshort") == "About the job\nshort"
+
+
+@respx.mock(assert_all_called=False)
+def test_starter_list_answers_find_board_without_network() -> None:
+    from jobradar_orchestrator.employers import known_boards, starter_list
+    from jobradar_orchestrator.manual import find_board
+
+    hit = find_board("Intel")  # respx would fail any real request
+    assert hit is not None and hit.ats == "workday" and hit.board == "intel/wd1/External"
+    assert (
+        known_boards()["successfactors"]["careers.alliancebank.com.my"] == "Alliance Bank Malaysia"
+    )
+    st = starter_list()
+    assert {e.group for e in st.employers} <= set(st.groups)

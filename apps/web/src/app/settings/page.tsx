@@ -3,13 +3,13 @@ import { CaptureButton } from "@/components/CaptureButton";
 import { DigestCard } from "@/components/DigestCard";
 import { PrefsEditor } from "@/components/PrefsEditor";
 import { SalaryDataCard } from "@/components/SalaryDataCard";
-import { api, maybe, type KnownBoards, type PrefsOut, type Resume, type BoardSuggestion, type DigestPreview, type SalaryData, type SalaryPoint } from "@/lib/api";
+import { api, maybe, type KnownBoards, type PrefsOut, type StarterList, type Resume, type BoardSuggestion, type DigestPreview, type SalaryData, type SalaryPoint } from "@/lib/api";
 
 type Modules = Record<string, { active: string | null; available: string[] }>;
 
 export default async function SettingsPage() {
-  const [prefs, known, modules, salData, points, boards, digest] = await Promise.all([
-    api<PrefsOut>("/preferences"), api<KnownBoards>("/boards/known"), api<Modules>("/modules").catch(() => ({} as Modules)),
+  const [prefs, known, starter, modules, salData, points, boards, digest] = await Promise.all([
+    api<PrefsOut>("/preferences"), api<KnownBoards>("/boards/known"), api<StarterList>("/boards/starter").catch(() => undefined), api<Modules>("/modules").catch(() => ({} as Modules)),
     api<SalaryData>("/salary/data").catch(() => null), api<SalaryPoint[]>("/salary/points").catch(() => [] as SalaryPoint[]),
     api<BoardSuggestion[]>("/boards/suggestions").catch(() => [] as BoardSuggestion[]),
     api<DigestPreview>("/notify/digest").catch(() => null),
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
         <p className="mt-1 text-sm text-fg-muted">Your search preferences. Saving recalculates every job&apos;s fit score; new sources take effect at the next crawl.</p>
       </div>
       <BoardSuggestions items={boards} />
-      <PrefsEditor hasResume={!!(await maybe<Resume>("/resume").catch(() => null))} initial={prefs.preferences} known={known} mode="settings" />
+      <PrefsEditor hasResume={!!(await maybe<Resume>("/resume").catch(() => null))} initial={prefs.preferences} known={known} starter={starter} mode="settings" />
       <CaptureButton />
       <DigestCard initial={prefs.preferences.notify} preview={digest} />
       {salData && <SalaryDataCard data={salData} points={points} />}

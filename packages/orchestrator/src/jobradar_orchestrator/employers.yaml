@@ -1,0 +1,76 @@
+# Starter list: employers hiring tech roles in Malaysia and/or Singapore, each with a job
+# board JobRadar can read. Every board was checked live; `open` is the number of MY/SG jobs
+# it listed then (all functions, not only tech). Refresh with scripts/check_employers.py.
+# Settings -> Companies shows these as checkboxes; ticking one adds it to your watchlist.
+checked: "2026-12-05"
+groups:
+  fintech: Fintech and payments
+  crypto: Crypto and web3
+  bigtech: Big tech, cloud and SaaS
+  data_ai: Data and AI
+  commerce: E-commerce, delivery and travel
+  hardware: Semiconductors and hardware (Penang, Johor, SG)
+  enterprise: Enterprise tech and banks
+employers:
+  # ---- fintech and payments
+  - {name: Airwallex, ats: ashby, board: airwallex, countries: [my, sg], group: fintech, open: 130}
+  - {name: Stripe, ats: greenhouse, board: stripe, countries: [sg], group: fintech, open: 52}
+  - {name: Xendit, ats: greenhouse, board: xendit, countries: [my, sg], group: fintech, open: 13}
+  - {name: Nium, ats: lever, board: nium, countries: [my, sg], group: fintech, open: 7}
+  - {name: Thunes, ats: greenhouse, board: thunes, countries: [sg], group: fintech, open: 6}
+  - {name: Adyen, ats: greenhouse, board: adyen, countries: [my, sg], group: fintech, open: 12}
+  - {name: Wise, ats: smartrecruiters, board: Wise, countries: [my, sg], group: fintech, open: 40}
+  - {name: PayPal, ats: workday, board: paypal/wd1/jobs, countries: [sg], group: fintech, open: 36}
+  - {name: Mastercard, ats: workday, board: mastercard/wd1/CorporateCareers, countries: [sg], group: fintech, open: 33}
+  - {name: Swift, ats: workday, board: swift/wd3/Join-Swift, countries: [my], group: fintech, open: 16}
+  - {name: Experian, ats: smartrecruiters, board: Experian, countries: [my, sg], group: fintech, open: 42}
+  - {name: Payoneer, ats: greenhouse, board: payoneer, countries: [sg], group: fintech, open: 1}
+  # ---- crypto and web3
+  - {name: OKX, ats: greenhouse, board: okx, countries: [my, sg], group: crypto, open: 181}
+  - {name: Binance, ats: greenhouse, board: binance, countries: [my, sg], group: crypto, open: 109}
+  - {name: Bybit, ats: greenhouse, board: bybit, countries: [my, sg], group: crypto, open: 74}
+  - {name: Crypto.com, ats: lever, board: crypto, countries: [my, sg], group: crypto, open: null}
+  - {name: Coinbase, ats: greenhouse, board: coinbase, countries: [sg], group: crypto, open: 12}
+  - {name: Ripple, ats: greenhouse, board: ripple, countries: [sg], group: crypto, open: 6}
+  - {name: CoinGecko, ats: lever, board: coingecko, countries: [my], group: crypto, open: 6}
+  - {name: Luno, ats: greenhouse, board: luno, countries: [my, sg], group: crypto, open: 2}
+  # ---- big tech, cloud and SaaS
+  - {name: Salesforce, ats: workday, board: salesforce/wd12/External_Career_Site, countries: [my, sg], group: bigtech, open: 42}
+  - {name: Workday, ats: workday, board: workday/wd5/Workday, countries: [my, sg], group: bigtech, open: 9}
+  - {name: Red Hat, ats: workday, board: redhat/wd5/jobs, countries: [my, sg], group: bigtech, open: 13}
+  - {name: Equinix, ats: workday, board: equinix/wd1/External, countries: [my, sg], group: bigtech, open: 21}
+  - {name: Canva, ats: smartrecruiters, board: Canva, countries: [sg], group: bigtech, open: 2}
+  - {name: Cloudflare, ats: greenhouse, board: cloudflare, countries: [sg], group: bigtech, open: 1}
+  - {name: Datadog, ats: greenhouse, board: datadog, countries: [sg], group: bigtech, open: null}
+  - {name: MongoDB, ats: greenhouse, board: mongodb, countries: [sg], group: bigtech, open: null}
+  - {name: Elastic, ats: greenhouse, board: elastic, countries: [sg], group: bigtech, open: null}
+  - {name: GitLab, ats: greenhouse, board: gitlab, countries: [sg], group: bigtech, open: null}
+  - {name: Okta, ats: greenhouse, board: okta, countries: [sg], group: bigtech, open: null}
+  - {name: Twilio, ats: greenhouse, board: twilio, countries: [sg], group: bigtech, open: null}
+  - {name: Notion, ats: ashby, board: notion, countries: [sg], group: bigtech, open: null}
+  - {name: Endava, ats: smartrecruiters, board: Endava, countries: [my], group: bigtech, open: 2}
+  # ---- data and AI
+  - {name: Databricks, ats: greenhouse, board: databricks, countries: [sg], group: data_ai, open: 35}
+  - {name: OpenAI, ats: ashby, board: openai, countries: [sg], group: data_ai, open: 42}
+  - {name: Anthropic, ats: greenhouse, board: anthropic, countries: [sg], group: data_ai, open: 10}
+  - {name: Snowflake, ats: ashby, board: snowflake, countries: [sg], group: data_ai, open: 8}
+  # ---- e-commerce, delivery and travel
+  - {name: Grab, ats: smartrecruiters, board: Grab, countries: [my, sg], group: commerce, open: 220}
+  - {name: foodpanda (Delivery Hero), ats: smartrecruiters, board: DeliveryHero, countries: [my, sg], group: commerce, open: 110}
+  - {name: Ninja Van, ats: lever, board: ninjavan, countries: [my, sg], group: commerce, open: 87}
+  - {name: Agoda, ats: greenhouse, board: agoda, countries: [my, sg], group: commerce, open: 32}
+  - {name: Airbnb, ats: greenhouse, board: airbnb, countries: [sg], group: commerce, open: null}
+  # ---- semiconductors and hardware
+  - {name: Intel, ats: workday, board: intel/wd1/External, countries: [my], group: hardware, open: 150}
+  - {name: Micron, ats: workday, board: micron/wd1/External, countries: [my, sg], group: hardware, open: null}
+  - {name: HP, ats: workday, board: hp/wd5/ExternalCareerSite, countries: [my, sg], group: hardware, open: 103}
+  - {name: Motorola Solutions, ats: workday, board: motorolasolutions/wd5/Careers, countries: [my, sg], group: hardware, open: 103}
+  - {name: Western Digital, ats: smartrecruiters, board: WesternDigital, countries: [my, sg], group: hardware, open: 155}
+  - {name: Bosch, ats: smartrecruiters, board: BoschGroup, countries: [my, sg], group: hardware, open: 159}
+  - {name: Continental, ats: smartrecruiters, board: Continental, countries: [my], group: hardware, open: 60}
+  - {name: Dyson, ats: workday, board: dyson/wd3/dyson_careers, countries: [my, sg], group: hardware, open: 141}
+  - {name: Razer, ats: workday, board: razer/wd3/Careers, countries: [my, sg], group: hardware, open: 98}
+  # ---- enterprise tech and banks
+  - {name: AVEVA, ats: workday, board: aveva/wd3/AVEVA_careers, countries: [my, sg], group: enterprise, open: 18}
+  - {name: Wolters Kluwer, ats: workday, board: wk/wd3/External, countries: [my, sg], group: enterprise, open: 10}
+  - {name: Alliance Bank Malaysia, ats: successfactors, board: careers.alliancebank.com.my, countries: [my], group: enterprise, open: 37}

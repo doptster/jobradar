@@ -84,7 +84,7 @@ export async function suggestFromResume(): Promise<Suggestions | null> {
   return res.ok ? res.json() : null;
 }
 
-export async function verifyBoard(ats: string, board: string): Promise<{ ok: boolean; jobs: number; error: string | null }> {
+export async function verifyBoard(ats: string, board: string): Promise<{ ok: boolean; jobs: number; error: string | null; board?: string }> {
   const q = new URLSearchParams({ ats, board });
   const res = await apiFetch(`/boards/verify?${q}`, { cache: "no-store" });
   return res.ok ? res.json() : { ok: false, jobs: 0, error: `check failed (${res.status})` };
