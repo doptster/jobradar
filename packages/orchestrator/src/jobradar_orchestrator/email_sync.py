@@ -31,7 +31,8 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class SyncResult:
-    fetched: int = 0
+    checked: int = 0  # emails whose sender and subject were looked at
+    fetched: int = 0  # emails opened (looked job-related)
     new: int = 0
     suggestions: int = 0
     alerts: int = 0
@@ -49,16 +50,23 @@ def mailbox_from_config(cfg: AppConfig) -> Any:
 
 
 def sync_mailbox(cfg: AppConfig, s: Session, mailbox: Any = None, llm: Any = None) -> SyncResult:
-    from jobradar_email import EmailKind, classify, suggest
+    from jobradar_email import EmailKind, classify, looks_job_related, suggest
 
     res = SyncResult()
     mailbox = mailbox or mailbox_from_config(cfg)
     docs = DocumentRepo(s)
     since_uid = int((docs.latest("email_checkpoint") or {}).get("uid", 0))
-    msgs = mailbox.fetch(since_uid=since_uid, since_days=cfg.email.since_days)
-    res.fetched = len(msgs)
     apps = ApplicationRepo(s).list()
     jobs = JobRepo(s).get_many([a.job_fingerprint for a in apps])
+    companies = sorted({j.company for j in jobs.values()})
+    wanted = (
+        (lambda n, a, subj: looks_job_related(n, a, subj, companies))
+        if cfg.email.job_mail_only
+        else None
+    )
+    msgs = mailbox.fetch(since_uid=since_uid, since_days=cfg.email.since_days, wanted=wanted)
+    res.fetched = len(msgs)
+    res.checked = int(getattr(mailbox, "checked", 0) or len(msgs))
     seen = set(
         s.scalars(
             select(EmailEventRow.message_id).where(
@@ -94,8 +102,9 @@ def sync_mailbox(cfg: AppConfig, s: Session, mailbox: Any = None, llm: Any = Non
                 state=state,
             )
         )
-    if msgs:
-        docs.save("email_checkpoint", {"uid": max(m.uid for m in msgs), "at": utcnow().isoformat()})
+    last = max([m.uid for m in msgs] + [int(getattr(mailbox, "last_uid", 0) or 0)])
+    if last > since_uid:
+        docs.save("email_checkpoint", {"uid": last, "at": utcnow().isoformat()})
     s.commit()
     return res
 

@@ -205,6 +205,7 @@ def test_llm_fallback_only_for_job_related_unknowns() -> None:
 class FakeIMAP:
     def __init__(self, messages: dict[int, bytes]) -> None:
         self.messages, self.selected_readonly = messages, None
+        self.header_fetches, self.bodies = 0, 0
 
     def login(self, u: str, p: str) -> tuple[str, list[bytes]]:
         return "OK", [b""]
@@ -216,6 +217,21 @@ class FakeIMAP:
     def uid(self, cmd: str, *args: object) -> tuple[str, list[object]]:
         if cmd == "SEARCH":
             return "OK", [" ".join(map(str, self.messages)).encode()]
+        a = args
+        if "HEADER.FIELDS" in str(a[1]):  # sender + subject only; UID after the literal
+            out: list[object] = []
+            for u in str(a[0]).split(","):
+                head = self.messages[int(u)].replace(b"\r\n", b"\n").split(b"\n\n")[0]
+                keep = b"\n".join(
+                    x for x in head.split(b"\n") if x.lower().startswith((b"from:", b"subject:"))
+                )
+                out += [
+                    (b"1 (BODY[HEADER.FIELDS (FROM SUBJECT)] {9}", keep + b"\n\n"),
+                    f" UID {u})".encode(),
+                ]
+            self.header_fetches += 1
+            return "OK", out
+        self.bodies += 1
         uid = int(str(args[0]))
         return "OK", [(b"1 (BODY[] {n}", self.messages[uid]), b")"]
 
@@ -321,3 +337,59 @@ def test_indeed_alert_urls_keep_only_the_job_key() -> None:
         "https://malaysia.indeed.com/viewjob?jk=1a2b3c4d5e6f7a8b",
         "https://malaysia.indeed.com/viewjob?jk=9f8e7d6c5b4a3921",
     ]
+
+
+@pytest.mark.parametrize(
+    ("sender", "subject", "companies", "expected"),
+    [
+        ("LinkedIn <jobalerts-noreply@linkedin.com>", "Lead Engineer jobs in KL", (), True),
+        ("Acme <no-reply@greenhouse.io>", "Thanks!", (), True),  # hiring system
+        ("Acme <no-reply@us.greenhouse-mail.io>", "Update", (), True),
+        ("Acme Careers <careers@acme.com>", "Hello", (), True),  # careers@ mailbox
+        ("Jane Tan <jane@zeta.io>", "Next steps for the Staff role", (), True),
+        ("Jane Tan <jane@zeta.io>", "Interview availability", (), True),
+        ("Jane Tan <jane@zeta.io>", "Catch up Thursday", ["Zeta Pte. Ltd."], True),  # applied there
+        ("Mum <mum@gmail.com>", "Dinner on Sunday?", ["Zeta Pte. Ltd."], False),
+        ("Bank <alerts@mybank.com>", "Your statement is ready", (), False),
+        ("Shop <news@shop.com>", "Weekend sale", (), False),
+    ],
+)
+def test_looks_job_related(
+    sender: str, subject: str, companies: tuple[str, ...], expected: bool
+) -> None:
+    from email.utils import parseaddr
+
+    from jobradar_email import looks_job_related
+
+    name, addr = parseaddr(sender)
+    assert looks_job_related(name, addr.lower(), subject, companies) is expected
+
+
+def test_header_first_fetch_never_downloads_private_mail() -> None:
+    from jobradar_email.imap import _headers
+
+    private = eml("Mum <mum@gmail.com>", "Dinner on Sunday?", "See you at 7")
+    invite = eml(*CASES[1][:3])
+    fake = FakeIMAP({3: private, 4: invite})
+    box = ImapMailbox("h", "u", "p", connect=lambda h, p: fake)  # type: ignore[arg-type,return-value]
+    from jobradar_email import looks_job_related
+
+    msgs = box.fetch(wanted=lambda n, a, s: looks_job_related(n, a, s))
+    assert [m.uid for m in msgs] == [4] and fake.bodies == 1 and fake.header_fetches == 1
+    assert (box.checked, box.last_uid) == (2, 4)  # the checkpoint moves past the skipped one
+    # servers differ on where the UID goes: before the header literal works too
+    heads = _headers(
+        [
+            (
+                b"1 (UID 7 BODY[HEADER.FIELDS (FROM SUBJECT)] {40}",
+                b"From: A <a@b.co>\r\nSubject: Hi\r\n\r\n",
+            ),
+            b")",
+        ]
+    )
+    assert heads == {7: ("A", "a@b.co", "Hi")}
+
+
+def test_gmail_app_password_spaces_are_ignored() -> None:
+    assert ImapMailbox("imap.gmail.com", "me", "abcd efgh ijkl mnop").password == "abcdefghijklmnop"
+    assert ImapMailbox("imap.example.com", "me", "pass word").password == "pass word"

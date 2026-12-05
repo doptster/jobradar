@@ -115,7 +115,7 @@ export async function syncEmail(): Promise<{ ok: boolean; text: string }> {
   const body = await res.json().catch(() => ({}));
   revalidatePath("/tracker");
   return res.ok
-    ? { ok: true, text: `Read ${body.fetched} emails: ${body.suggestions} suggested updates, ${body.alerts} job alerts.` }
+    ? { ok: true, text: `Checked ${body.checked ?? body.fetched} new emails, opened ${body.fetched} that look job-related: ${body.suggestions} suggested updates, ${body.alerts} job alerts.` }
     : { ok: false, text: String(body.detail ?? res.status) };
 }
 

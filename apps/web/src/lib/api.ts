@@ -235,7 +235,7 @@ export type Prefs = {
   };
   sources: Record<string, { enabled: boolean; boards?: string[]; names?: Record<string, string>; [k: string]: unknown }>;
   schedule: { crawl_cron: string; timezone: string };
-  email: { enabled: boolean; host: string; username: string; password_env: string; folder: string; since_days: number; use_llm: boolean };
+  email: { enabled: boolean; host: string; username: string; password_env: string; folder: string; since_days: number; use_llm: boolean; job_mail_only?: boolean };
   fit_weights: Record<string, number> | null;
   tuning: Tuning;
   notify: NotifyPrefs;

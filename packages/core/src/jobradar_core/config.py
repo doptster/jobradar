@@ -165,6 +165,8 @@ class EmailConfig(BaseModel):
     folder: str = "INBOX"
     since_days: int = 30
     use_llm: bool = True  # classify ambiguous job-related mail with the LLM
+    # Read sender + subject first; download only emails that look job-related
+    job_mail_only: bool = True
 
 
 class StorageConfig(BaseModel):

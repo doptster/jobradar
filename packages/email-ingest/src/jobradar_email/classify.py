@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from typing import Any
 
 from jobradar_core.contracts import LLMMessage, LLMProvider
+from jobradar_core.models import company_key
 
 from .alerts import JOB_URL
 from .models import Classification, EmailKind, EmailMessage
@@ -29,6 +31,41 @@ ALERT_SUBJECT = re.compile(
     r"\bjob recommendations?\b|is hiring|are hiring",
     _I,
 )
+
+# Header-only screen: which emails are worth opening at all. Generous on purpose (a
+# false "yes" only means the body is read locally and then ignored).
+HIRING_SENDERS = re.compile(
+    r"@([a-z0-9-]+\.)*(greenhouse(-mail)?\.io|lever\.co|ashbyhq\.com|myworkday(jobs|site)?\.com|"
+    r"workday\.com|smartrecruiters\.com|successfactors\.(com|eu)|workable(mail)?\.com|"
+    r"icims\.com|jobvite\.com|bamboohr\.com|teamtailor(-mail)?\.com|recruitee\.com|"
+    r"personio\.(de|com)|breezy\.hr|jazzhr\.com|taleo\.net|hirevue\.com|codility\.com|"
+    r"hackerrank\.com|testgorilla\.com|calendly\.com)$|"
+    r"^(careers?|jobs?|recruit(ing|ment|er)?s?|talent|hr|hiring|people|ta)[-._+@]",
+    _I,
+)
+JOB_SUBJECT = re.compile(
+    r"\b(applica\w*|applied|applying|candida\w*|position|role|recruit\w*|hiring|"
+    r"interview\w*|assessment|offer|opportunit\w*|jobs?|vacanc\w*|talent|careers?|"
+    r"shortlist\w*|next steps?|unsuccessful|regret|headhunt\w*)\b",
+    _I,
+)
+
+
+def looks_job_related(
+    from_name: str, from_addr: str, subject: str, companies: Iterable[str] = ()
+) -> bool:
+    """From the sender and subject only: is this email worth downloading?"""
+    if ALERT_SENDERS.search(from_addr) or HIRING_SENDERS.search(from_addr):
+        return True
+    if JOB_SUBJECT.search(subject):
+        return True
+    hay = re.sub(r"[^a-z0-9]", "", f"{from_name} {from_addr} {subject}".lower())
+    for c in companies:
+        k = re.sub(r"[^a-z0-9]", "", company_key(c))
+        if len(k) >= 3 and k in hay:
+            return True
+    return False
+
 
 RULES: list[tuple[EmailKind, float, re.Pattern[str]]] = [
     (

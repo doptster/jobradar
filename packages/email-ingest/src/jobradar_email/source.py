@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from jobradar_core.models import RawJob, SearchQuery
 
 from .alerts import parse_alert
-from .classify import classify_rules
+from .classify import ALERT_SENDERS, classify_rules
 from .imap import ImapMailbox
 from .models import EmailKind
 
@@ -45,6 +45,8 @@ class EmailAlertSource:
         self.mailbox = mailbox
 
     def search(self, query: SearchQuery) -> Iterator[RawJob]:
-        for m in self.mailbox.fetch(since_days=self.since_days):
+        # only alert senders are opened; nothing else in the mailbox is downloaded
+        alerts_only = lambda _n, addr, _s: bool(ALERT_SENDERS.search(addr))  # noqa: E731
+        for m in self.mailbox.fetch(since_days=self.since_days, wanted=alerts_only):
             if classify_rules(m).kind is EmailKind.JOB_ALERT:
                 yield from parse_alert(m)

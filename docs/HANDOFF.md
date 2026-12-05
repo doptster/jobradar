@@ -1,3 +1,27 @@
+# 5 Dec 2026, after Run #13: email reads only job mail; Gmail setup steps
+
+- **Only emails that look job-related are opened** (Settings → Email, on by default,
+  `email.job_mail_only`):
+  - JobRadar first reads just the sender and subject of new emails.
+  - It downloads an email only if it comes from a job site or hiring system (Greenhouse,
+    Lever, Workday, SuccessFactors…), from a careers/recruiting/HR address, mentions a job
+    word in the subject (application, interview, offer, role, next steps…), or names a
+    company you've applied to.
+  - Everything else (family, bank, shopping) is never downloaded. The job-alert import at
+    crawl time opens only alert senders.
+  - The sync message now says "Checked N new emails, opened M that look job-related".
+  - All 6 example emails in the tests are screened correctly: the 5 job emails are opened,
+    the newsletter isn't.
+  - **Risk:** a recruiter writing from a personal address with a vague subject ("Catch up
+    Thursday") about a company you haven't applied to would be skipped. Turn the setting off
+    if that happens.
+- **Gmail setup steps** in Settings → Email: 2-Step Verification, the app-password page link,
+  `.env`, then Test connection. Spaces in a Gmail app password are ignored.
+- **Not built yet, waiting for the user's choice:** reading email through Claude's Gmail
+  connector instead (needs JobRadar on a cloud server, uses the Claude plan).
+
+---
+
 # Run #13, Phase L: 5 Dec 2026 (the right job: "May not be active" flags, compare jobs)
 
 - **"May not be active" badge** on the list, the job page and the API (`ghost`):

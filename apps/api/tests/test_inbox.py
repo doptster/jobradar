@@ -23,7 +23,7 @@ def eml(frm: str, subject: str, text: str, n: int) -> bytes:
 
 class FakeIMAP:
     def __init__(self, msgs: dict[int, bytes]) -> None:
-        self.msgs = msgs
+        self.msgs, self.header_fetches, self.bodies = msgs, 0, 0
 
     def login(self, *a: object) -> None: ...
     def select(self, *a: object, **k: object) -> tuple[str, list[bytes]]:
@@ -32,6 +32,20 @@ class FakeIMAP:
     def uid(self, cmd: str, *a: object) -> tuple[str, list[object]]:
         if cmd == "SEARCH":
             return "OK", [" ".join(map(str, self.msgs)).encode()]
+        if "HEADER.FIELDS" in str(a[1]):  # sender + subject only; UID after the literal
+            out: list[object] = []
+            for u in str(a[0]).split(","):
+                head = self.msgs[int(u)].replace(b"\r\n", b"\n").split(b"\n\n")[0]
+                keep = b"\n".join(
+                    x for x in head.split(b"\n") if x.lower().startswith((b"from:", b"subject:"))
+                )
+                out += [
+                    (b"1 (BODY[HEADER.FIELDS (FROM SUBJECT)] {9}", keep + b"\n\n"),
+                    f" UID {u})".encode(),
+                ]
+            self.header_fetches += 1
+            return "OK", out
+        self.bodies += 1
         return "OK", [(b"x", self.msgs[int(str(a[0]))])]
 
     def logout(self) -> None: ...
@@ -76,7 +90,8 @@ def test_sync_then_accept_and_dismiss(tmp_path: Path, monkeypatch: pytest.Monkey
         r = sync_mailbox(
             load_config(), s, mailbox=ImapMailbox("h", "u", "p", connect=lambda h, p: fake)
         )  # type: ignore[arg-type,return-value]
-    assert (r.fetched, r.new, r.suggestions) == (3, 2, 2)
+    # the newsletter is screened out by sender/subject and never downloaded
+    assert (r.checked, r.fetched, r.new, r.suggestions) == (3, 2, 2, 2) and fake.bodies == 2
     with sf() as s:  # re-sync: checkpoint + message-id dedupe
         assert (
             sync_mailbox(
