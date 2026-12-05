@@ -292,6 +292,7 @@ def _fit(row: FitScoreRow | None) -> FitScore | None:
         specialty=row.specialty,
         hidden=row.hidden,
         work_auth=row.work_auth,
+        dealbreakers=row.dealbreakers or [],
     )
 
 
@@ -307,6 +308,7 @@ class FitScoreRepo:
         row.chance = fs.chance
         row.matched, row.gaps, row.role = fs.matched, fs.gaps, fs.role
         row.specialty, row.hidden, row.work_auth = fs.specialty, fs.hidden, fs.work_auth
+        row.dealbreakers = fs.dealbreakers
         row.computed_at = utcnow()
         self.s.add(row)
 

@@ -160,3 +160,34 @@ work_auth:
       pattern: '\b(not|unable\s+to|cannot|can''t|won''t|will\s+not|does\s+not|do\s+not|doesn''t|don''t|no)\b[^.]{0,40}\b(sponsor\w*|employment\s+pass(es)?|work\s+pass(es)?)\b|\bsponsorship\s+(is\s+)?(not|un)available\b|\bwithout\s+(employer\s+)?sponsorship\b'
       unless: '$^'
   strictness: [citizen_pr_only, no_sponsorship, prefers_local]
+
+# Things that rule a job out for some people. Tuning sets each to ignore, score lower or hide.
+# `title` (optional) also matches the job title; `unless` cancels a hit in the same sentence.
+# Visa limits live in `work_auth` above (Tuning → visa).
+dealbreakers:
+  contract:
+    label: Contract / fixed-term
+    title: '\b(contract(or)?|fixed[- ]term|temp(orary)?|freelance|\d+[- ]months?)\b'
+    pattern: '\b(fixed[- ]term|contract (role|position|basis|of \d+|for \d+)|\d+[- ]months? (contract|assignment|engagement)|(initial|renewable) contract|contract(-| )to(-| )perm|temporary (role|position)|freelance (role|basis))\b'
+    unless: '\b(permanent|full[- ]time employee|contract(s)? with (our )?(customers|clients|vendors))\b'
+  onsite_only:
+    label: On-site only
+    title: '\bon-?site\b(?!.*\b(hybrid|remote)\b)'
+    pattern: '\b(fully|100%|strictly|only) (on-?site|in[- ]office|office[- ]based)\b|\b(on-?site|in[- ]office) only\b|\b5 days (a week )?(in|at) (the )?office\b|\bno (remote|work from home|wfh)\b|\b(remote|work from home|wfh) (is )?not (available|possible|an option)\b'
+    unless: '\bhybrid\b|\bflexible\b'
+  on_call:
+    label: On-call / shift work
+    pattern: '\bon-?call\b|\bpager ?duty\b|\b(rotating|night|weekend) shifts?\b|\bshift (work|basis|rotation)\b|\b24\s*[x/]\s*7 (support|operations|on-?call)\b'
+    unless: '\b(no|without|not) on-?call\b'
+  travel:
+    label: Travel above 30%
+    pattern: '\b(travel|travelling|traveling)[^.]{0,30}\b(3[1-9]|[4-9]\d|100)\s?%|\b(3[1-9]|[4-9]\d)\s?%[^.]{0,20}\btravel|\b(extensive|frequent|regular overseas|significant) travel'
+    unless: '\b(minimal|occasional|little|rare) travel\b'
+  startup:
+    label: Early-stage startup
+    pattern: '\b(pre-?seed|seed[- ](stage|funded|round)|series a\b|early[- ]stage (startup|company)|founding (engineer|team member)|first (engineering )?hire)\b'
+    unless: '$^'
+  large_corp:
+    label: Large corporate
+    pattern: '\b((a|an|our|is a) fortune (500|100|global 500)( company)?|(\d{2},\d{3}|\d{2,3}k)\+? (employees|staff|colleagues|people)|multinational corporation|global conglomerate)\b'
+    unless: '$^'

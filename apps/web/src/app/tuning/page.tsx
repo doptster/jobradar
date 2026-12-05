@@ -1,6 +1,7 @@
 import { TuningEditor } from "@/components/TuningEditor";
 import { DiscoverCard } from "@/components/DiscoverCard";
-import { api, type PrefsOut, type SimilarCompany, type TitleSuggestion, type TuningOut } from "@/lib/api";
+import { FeedbackCard } from "@/components/FeedbackCard";
+import { api, type FeedbackSummary, type PrefsOut, type SimilarCompany, type TitleSuggestion, type TuningOut } from "@/lib/api";
 
 export default async function TuningPage() {
   const [t, prefs, titles, companies] = await Promise.all([
@@ -9,6 +10,7 @@ export default async function TuningPage() {
     api<TitleSuggestion[]>("/discover/titles").catch(() => []),
     api<SimilarCompany[]>("/discover/companies").catch(() => []),
   ]);
+  const fb = await api<FeedbackSummary>("/feedback").catch(() => null);
   return (
     <section className="space-y-4">
       <div>
@@ -19,6 +21,7 @@ export default async function TuningPage() {
         </p>
       </div>
       <TuningEditor initial={t} search={prefs.preferences.search} />
+      {fb && <FeedbackCard f={fb} />}
       <DiscoverCard titles={titles} companies={companies} />
     </section>
   );

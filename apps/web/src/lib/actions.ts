@@ -396,3 +396,22 @@ export async function saveOffers(offers: Offer[]): Promise<OffersOut | { error: 
   revalidatePath("/offers");
   return res.json();
 }
+
+/** "Not for me" with a reason: hides the job (undo on its page). */
+export async function markNotForMe(formData: FormData) {
+  const fp = String(formData.get("fp"));
+  await apiFetch(`/jobs/${encodeURIComponent(fp)}/feedback`, json({ reason: String(formData.get("reason")), note: String(formData.get("note") ?? "") }));
+  revalidatePath("/", "layout");
+}
+
+export async function undoNotForMe(formData: FormData) {
+  const fp = String(formData.get("fp"));
+  await apiFetch(`/jobs/${encodeURIComponent(fp)}/feedback`, { method: "DELETE" });
+  revalidatePath("/", "layout");
+}
+
+/** Apply a Tuning change suggested by your repeated "Not for me" reasons. */
+export async function applyFeedbackSuggestion(formData: FormData) {
+  await apiFetch("/feedback/suggestions/apply", json({ id: String(formData.get("id")) }));
+  revalidatePath("/", "layout");
+}

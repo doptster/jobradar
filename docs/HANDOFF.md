@@ -1,3 +1,51 @@
+# Run #13, Phase K: 5 Dec 2026 (the right job: "Not for me", dealbreakers, learning your picks)
+
+- **"Not for me"**, on each job in the list and on the job page:
+  - **Pick a reason:** too junior, too senior, not my specialty, not my field, on-site only,
+    contract, recruitment agency post, pay too low, not this company, or other.
+  - **The job is hidden.** Its page says what you chose, with **Undo**.
+  - **Repeated reasons become suggestions** on Tuning ("Your Not for me choices"), e.g. "You
+    said on-site only 3 times: hide on-site only jobs?" or "Leave out Acme from now on?".
+    Nothing changes until you click **Yes, do it**.
+  - The reasons and thresholds are data, in `orchestrator/feedback.yaml`.
+- **Learning your picks:**
+  - **Starts after 30 choices:** jobs you saved or applied to, plus jobs marked Not for me,
+    with at least 5 of each.
+  - **What it does:** a small model on the fit's parts, work mode and dealbreakers nudges
+    each fit by up to ±10 points. Every nudged job says so ("Learned from your 34 choices…").
+  - **Before 30 choices, nothing changes.** Tuning shows how many more it needs, and you can
+    turn learning off there.
+- **Dealbreakers** (Tuning → Dealbreakers). Each can be ignored, scored lower (10 points by
+  default, adjustable) or hidden:
+  - contract / fixed-term
+  - on-site only
+  - on-call / shift work
+  - travel above 30%
+  - early-stage startup
+  - large corporate
+
+  JobRadar reads them from the title and description, and the job page quotes the line.
+  Visa limits stay in the Work visa card.
+  - **On the 321-job snapshot:** contract 3, on-site only 4, on-call 20, large corporate 5.
+    I read every quote; one false hit ("used by the Fortune 500", a customer, not the
+    employer) is fixed.
+  - The rules are in `career-match/rules.yaml` (`dealbreakers`).
+- **Checked live** on the snapshot app:
+  - Not for me hides the job, the banner shows, and Undo brings it back.
+  - Hiding on-call takes 20 jobs out of the live preview.
+  - Desktop and 390px, no console errors.
+- **Preview:** a Dealbreakers card in Tuning, the quotes on job pages, and Not for me kept in
+  this browser with Undo. Hits are computed by the app's rules at export, so they match. No
+  learning in the preview.
+- **Code:**
+  - `career-match/dealbreakers.py` and `orchestrator/feedback.py`
+  - the pipeline's Tuning step; `fit_scores.dealbreakers` column (migration `e5a7c9d1f3b2`)
+  - API: `POST/DELETE /jobs/{fp}/feedback`, `GET /feedback` and
+    `POST /feedback/suggestions/apply`
+  - web: `NotForMe.tsx` and `FeedbackCard.tsx`
+
+---
+
 # Run #13, Phase J: 5 Dec 2026 (more channels in: alert emails, remote jobs, similar companies, titles)
 
 - **More job-alert emails are read.** As well as LinkedIn and JobStreet, JobRadar now reads

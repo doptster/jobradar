@@ -34,6 +34,14 @@ class WorkAuthOut(BaseModel):
     example: str | None = None  # one JD sentence that says so
 
 
+class DealbreakerOut(BaseModel):
+    key: str
+    label: str
+    choice: Literal["ignore", "lower", "hide"]
+    jobs: int  # active jobs that have it
+    example: str | None = None
+
+
 class TitleToggle(BaseModel):
     title: str
     skipped: bool
@@ -50,6 +58,7 @@ class TuningOut(BaseModel):
     work_auth: list[WorkAuthOut]
     needs_visa_for: list[str]
     work_auth_countries: list[str]  # where the rules can read these limits
+    dealbreakers: list[DealbreakerOut] = Field(default_factory=list)
 
 
 def _resume_text(s: SessionDep) -> str:
@@ -91,6 +100,18 @@ def get_tuning(s: SessionDep, cfg: ConfigDep) -> TuningOut:
         if w:
             wa_count[w["flag"]] = wa_count.get(w["flag"], 0) + 1
             wa_example.setdefault(w["flag"], w["quote"])
+    db_count: dict[str, int] = {}
+    db_example: dict[str, str] = {}
+    for rows in s.scalars(
+        select(FitScoreRow.dealbreakers)
+        .join(JobRow, JobRow.fingerprint == FitScoreRow.job_fingerprint)
+        .where(FitScoreRow.impl == impl, JobRow.active, FitScoreRow.dealbreakers.is_not(None))
+    ).all():
+        for d in rows or []:
+            db_count[d["key"]] = db_count.get(d["key"], 0) + 1
+            db_example.setdefault(d["key"], d["quote"])
+    from jobradar_career_match import dealbreaker_labels
+
     pipe = CrawlPipeline(
         cfg.model_copy(update={"search": cfg.search.model_copy(update={"skip_titles": []})}), s
     )
@@ -126,6 +147,16 @@ def get_tuning(s: SessionDep, cfg: ConfigDep) -> TuningOut:
         ],
         needs_visa_for=[c.value for c in cfg.tuning.needs_visa_for],
         work_auth_countries=list(load_rules()["work_auth"]["countries"]),
+        dealbreakers=[
+            DealbreakerOut(
+                key=k,
+                label=label,
+                choice=cfg.tuning.dealbreakers.get(k, "ignore"),
+                jobs=db_count.get(k, 0),
+                example=db_example.get(k),
+            )
+            for k, label in dealbreaker_labels().items()
+        ],
     )
 
 

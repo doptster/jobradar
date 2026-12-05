@@ -1,0 +1,17 @@
+# "Not for me" reasons. `suggest` names the Tuning change JobRadar offers once you've given
+# the same reason `after` times (you confirm it; nothing changes on its own).
+reasons:
+  too_junior: {label: Too junior, suggest: drop_level, after: 3}
+  too_senior: {label: Too senior, suggest: drop_level, after: 3}
+  wrong_specialty: {label: Not my specialty, suggest: hide_specialty, after: 3}
+  wrong_domain: {label: Not my field / industry}
+  onsite_only: {label: On-site only, suggest: dealbreaker, dealbreaker: onsite_only, after: 3}
+  contract: {label: Contract / fixed-term, suggest: dealbreaker, dealbreaker: contract, after: 3}
+  agency: {label: Recruitment agency post, suggest: exclude_companies, after: 3}
+  low_pay: {label: Pay too low}
+  company: {label: Not this company, suggest: exclude_companies, after: 1}
+  other: {label: Other}
+learn:
+  min_labels: 30  # saved/applied (liked) plus "Not for me" (disliked) before it learns
+  min_each: 5  # ... with at least this many of each
+  max_points: 10  # the most it moves a fit score, up or down

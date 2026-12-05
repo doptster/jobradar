@@ -45,6 +45,8 @@ from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFil
 from jobradar_storage.db import CrawlRunRow
 from sqlalchemy.orm import Session
 
+from .feedback import Feedback, PersonalModel, active_feedback, hidden_reason, train
+
 log = logging.getLogger(__name__)
 
 # Remote roles outside the user's countries only count when open to the wider region.
@@ -150,6 +152,16 @@ class _Tuning:
         elif choice == "want":
             comp["specialty"] = 1.0
             reasons.insert(0, f"Your specialty: {label}")
+        from jobradar_career_match import dealbreakers
+
+        found = dealbreakers(job.title, job.description)
+        for d in found:
+            act = self.t.dealbreakers.get(d.key, "ignore")
+            if act == "hide":
+                hidden = hidden or f"{d.label} (hidden in Tuning)"
+            elif act == "lower" and self.t.dealbreaker_penalty:
+                score -= self.t.dealbreaker_penalty
+                reasons.insert(0, f"{d.label} (-{self.t.dealbreaker_penalty:g})")
         text = f"{job.title}\n{job.description}"
         boosts = [k for k, rx in self.boost if rx.search(text)]
         if boosts and self.t.boost_points:
@@ -163,6 +175,7 @@ class _Tuning:
                 "specialty": sp,
                 "hidden": hidden,
                 "work_auth": wa.model_dump() if wa else None,
+                "dealbreakers": [d.model_dump() for d in found],
             }
         )
 
@@ -534,10 +547,16 @@ class CrawlPipeline:
         predictor = self.response_predictor() if with_chance else None
         role = _RoleBlender(profile.resume_text, [j.description for j in jobs])
         tuning = _Tuning(self.cfg, profile.resume_text)
+        fb = active_feedback(self.s)
+        learned = self.personal_model(fb) if self.cfg.tuning.learn else None
         out = []
         for job in jobs:
             fs = role.blend(self.scorer.score(profile, self.cfg.search, job), job)
             fs = tuning.apply(fs, job)
+            if learned is not None:
+                fs = learned.adjust(job, fs)
+            if job.fingerprint in fb:
+                fs = fs.model_copy(update={"hidden": hidden_reason(fb[job.fingerprint])})
             if predictor is not None:
                 fs = fs.model_copy(update={"chance": predictor.predict(job, fs)})
             out.append((job, fs))
@@ -551,6 +570,24 @@ class CrawlPipeline:
             fits.upsert(job.fingerprint, fs)
         self.s.commit()
         return len(scored)
+
+    def labelled(self, fb: dict[str, Feedback] | None = None) -> list[tuple[Job, FitScore, int]]:
+        """Your choices so far: jobs you saved or applied to (1) and jobs marked Not for me
+        (0), each with its stored fit."""
+        fb = active_feedback(self.s) if fb is None else fb
+        impl = f"{self.scorer.name}@{self.scorer.version}"
+        liked = {a.job_fingerprint for a in ApplicationRepo(self.s).list()}
+        labels = {**{fp: 0 for fp in fb}, **{fp: 1 for fp in liked}}
+        jobs = JobRepo(self.s).get_many(list(labels))
+        fits = FitScoreRepo(self.s)
+        out = []
+        for fp, y in labels.items():
+            if fp in jobs and (f := fits.get(fp, impl)) is not None:
+                out.append((jobs[fp], f, y))
+        return out
+
+    def personal_model(self, fb: dict[str, Feedback] | None = None) -> PersonalModel | None:
+        return train(self.labelled(fb))
 
     def response_predictor(self) -> ResponsePredictor | None:
         """Configured predictor fitted on your tracker history; None if not installed."""

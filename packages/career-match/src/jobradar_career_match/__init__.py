@@ -1,3 +1,4 @@
+from .dealbreakers import Dealbreaker, dealbreaker_labels, dealbreakers
 from .deep import DeepCompare, deep_compare
 from .role import Demand, RoleMatch, compare, domains_in, fit_idf, role_settings, wording_ceiling
 from .rules import (
@@ -10,12 +11,15 @@ from .rules import (
 )
 
 __all__ = [
+    "Dealbreaker",
     "DeepCompare",
     "Demand",
     "Evidence",
     "RoleMatch",
     "RulesCareerMatcher",
     "compare",
+    "dealbreaker_labels",
+    "dealbreakers",
     "deep_compare",
     "domains_in",
     "extract_evidence",

@@ -239,6 +239,8 @@ class FitScore(BaseModel):
     hidden: str | None = None  # why your tuning hides this job; None = shown
     # who may apply, from the JD: {flag, label, quote} (career-match work_auth), None = no limit
     work_auth: dict[str, str] | None = None
+    # dealbreakers found in the job: [{key, label, quote}] (career-match), whatever your choice
+    dealbreakers: list[dict[str, str]] = Field(default_factory=list)
 
 
 class TitleFit(BaseModel):

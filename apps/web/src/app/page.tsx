@@ -8,7 +8,8 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { crawlNow, trackJob } from "@/lib/actions";
-import { api, companyHref, salaryOf, since, type JobPage, type PrefsOut, type SalaryRange, type Stats, type TopPick, type WhatsNew } from "@/lib/api";
+import { NotForMe } from "@/components/NotForMe";
+import { api, companyHref, salaryOf, since, type FeedbackSummary, type JobPage, type PrefsOut, type SalaryRange, type Stats, type TopPick, type WhatsNew } from "@/lib/api";
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -73,6 +74,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let boardsFound = 0;
   let learned = 0;
   let similar = 0;
+  let reasons: Record<string, string> = {};
   let prefsCur: string | null = null;
   let error: string | null = null;
   try {
@@ -87,6 +89,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     boardsFound = (await api<unknown[]>("/boards/suggestions").catch(() => [])).length;
     learned = (await api<unknown[]>("/discover/titles").catch(() => [])).length;
     similar = (await api<unknown[]>("/discover/companies").catch(() => [])).length;
+    reasons = (await api<FeedbackSummary>("/feedback").catch(() => null))?.reasons ?? {};
     onboarded = prefs?.onboarded ?? true;
     prefsCur = prefs?.preferences.search.salary.currency ?? null;
   } catch (e) {
@@ -207,14 +210,17 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                 <p className="mt-1 truncate text-xs text-fg-muted">{j.fit.reasons.slice(0, 2).join(" · ")}</p>
               )}
             </div>
-            <div className="shrink-0 self-center">
+            <div className="flex shrink-0 flex-col items-end gap-1 self-center">
               {j.application_status ? (
                 <StatusPill status={j.application_status} />
               ) : (
-                <form action={trackJob}>
-                  <input type="hidden" name="fingerprint" value={j.fingerprint} />
-                  <button className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Save</button>
-                </form>
+                <>
+                  <form action={trackJob}>
+                    <input type="hidden" name="fingerprint" value={j.fingerprint} />
+                    <button className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Save</button>
+                  </form>
+                  {Object.keys(reasons).length > 0 && <NotForMe fp={j.fingerprint} reasons={reasons} compact />}
+                </>
               )}
             </div>
           </li>

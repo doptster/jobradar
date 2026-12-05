@@ -108,6 +108,7 @@ class FitScoreRow(Base):
     specialty: Mapped[str | None] = mapped_column(String(32), nullable=True)
     hidden: Mapped[str | None] = mapped_column(Text, nullable=True)
     work_auth: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    dealbreakers: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True)
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

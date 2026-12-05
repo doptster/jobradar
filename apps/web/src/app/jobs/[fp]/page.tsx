@@ -7,7 +7,8 @@ import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { trackJob } from "@/lib/actions";
-import { api, maybe, since, type CallPrep, type CompanyAbout, type CompanyReviews, type DeepCompare, type Diagnosis, type Job, type LLMStatus, type OutreachKindInfo, type PrepBrief, companyHref } from "@/lib/api";
+import { NotForMe, NotForMeBanner } from "@/components/NotForMe";
+import { api, maybe, since, type CallPrep, type CompanyAbout, type CompanyReviews, type DeepCompare, type Diagnosis, type FeedbackSummary, type JobFeedback, type Job, type LLMStatus, type OutreachKindInfo, type PrepBrief, companyHref } from "@/lib/api";
 import { RoleMatchPanel } from "@/components/RoleMatchPanel";
 import { PrepBriefPanel } from "@/components/PrepBriefPanel";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
@@ -19,7 +20,7 @@ import { OutreachPanel } from "@/components/OutreachPanel";
 
 type ChanceInfo = { probability: number; model: string; trained_on: number };
 
-const LABELS: Record<string, string> = { level: "Level", skills: "Skills", experience: "Experience", salary: "Salary", location: "Location", recency: "Recency", responsibilities: "Responsibilities", nature: "Role nature", domain: "Domain", wording: "Wording" };
+const LABELS: Record<string, string> = { level: "Level", skills: "Skills", experience: "Experience", salary: "Salary", location: "Location", recency: "Recency", responsibilities: "Responsibilities", nature: "Role nature", domain: "Domain", wording: "Wording", specialty: "Specialty", learned: "Your picks" };
 
 export default async function JobPage({ params }: { params: Promise<{ fp: string }> }) {
   const { fp } = await params;
@@ -43,6 +44,11 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
     maybe<CompanyReviews>(`/prep/reviews?company=${encodeURIComponent(job.company)}`).catch(() => null),
     api<OutreachKindInfo[]>("/outreach/kinds").catch(() => [] as OutreachKindInfo[]),
   ]);
+  const [fb, fbSum] = await Promise.all([
+    maybe<JobFeedback>(`/jobs/${fp}/feedback`).catch(() => null),
+    maybe<FeedbackSummary>("/feedback").catch(() => null),
+  ]);
+  const reasons = fbSum?.reasons ?? {};
   return (
     <article className="max-w-3xl">
       <Link href="/" className="text-sm text-fg-muted hover:text-fg">← Jobs</Link>
@@ -58,10 +64,14 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
           {job.fit?.work_auth && (
             <p className="mt-2 text-sm"><WorkAuthBadge wa={job.fit.work_auth} country={job.country} /> <span className="text-fg-muted">The job says: “{job.fit.work_auth.quote}”</span></p>
           )}
-          {job.fit?.hidden && <p className="mt-1 text-sm text-fg-muted">Hidden from your list: {job.fit.hidden}. <a className="text-accent" href="/tuning">Change in Tuning</a></p>}
+          {job.fit?.dealbreakers?.map((d) => (
+            <p key={d.key} className="mt-1 text-sm" data-dealbreaker={d.key}><span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium">{d.label}</span> <span className="text-fg-muted">“{d.quote}”</span></p>
+          ))}
+          {job.fit?.hidden && !fb?.feedback && <p className="mt-1 text-sm text-fg-muted">Hidden from your list: {job.fit.hidden}. <a className="text-accent" href="/tuning">Change in Tuning</a></p>}
           <p className="mt-1 text-sm text-fg-muted"><Chance fit={job.fit} long />{chance && !chance.model.startsWith("heuristic") && ` · learned from your ${chance.trained_on} outcomes`}</p>
         </div>
       </header>
+      <NotForMeBanner fp={job.fingerprint} fb={fb?.feedback ?? null} reasons={reasons} />
       {diagnosis && <DiagnosisPanel d={diagnosis} fp={job.fingerprint} />}
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -75,6 +85,7 @@ export default async function JobPage({ params }: { params: Promise<{ fp: string
             <button className="rounded-md border border-border px-4 py-2 text-sm hover:bg-surface-2">Save to tracker</button>
           </form>
         )}
+        {!job.application_status && !fb?.feedback && Object.keys(reasons).length > 0 && <NotForMe fp={job.fingerprint} reasons={reasons} />}
       </div>
 
       {job.fit && (

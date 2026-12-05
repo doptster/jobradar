@@ -22,7 +22,7 @@ export type SalaryRange = {
   local_max: number | null;
 };
 
-export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[]; role: RoleMatch | null; specialty: string | null; hidden: string | null; work_auth: WorkAuth | null };
+export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[]; role: RoleMatch | null; specialty: string | null; hidden: string | null; work_auth: WorkAuth | null; dealbreakers?: Dealbreaker[] };
 export type WorkAuth = { flag: string; label: string; quote: string };
 
 export type Status =
@@ -250,13 +250,22 @@ export type OffersOut = { offers: Offer[]; comparison: Comparison };
 export type DigestPreview = { since: string; last_sent: string | null; subject: string; text: string; html: string; empty: boolean; secret_set: boolean; secret_env: string };
 export type Choice = "want" | "ok" | "hide";
 export type VisaChoice = "ignore" | "ok" | "hide";
-export type Tuning = { specialties: Record<string, Choice>; ok_penalty: number; boost_keywords: string[]; boost_points: number; needs_visa_for: string[]; work_auth: Record<string, VisaChoice> };
+export type Tuning = { specialties: Record<string, Choice>; ok_penalty: number; boost_keywords: string[]; boost_points: number; needs_visa_for: string[]; work_auth: Record<string, VisaChoice>; dealbreakers?: Record<string, DealChoice>; dealbreaker_penalty?: number; learn?: boolean };
+export type DealChoice = "ignore" | "lower" | "hide";
+export type Dealbreaker = { key: string; label: string; quote: string };
+export type FeedbackSummary = {
+  reasons: Record<string, string>; counts: Record<string, number>; on: boolean;
+  suggestions: { id: string; text: string; count: number }[];
+  learning: { liked: number; disliked: number; needed: number; active: boolean };
+};
+export type JobFeedback = { feedback: { reason: string; note: string; at: string } | null; hidden: string | null };
 export type TuningOut = {
   tuning: Tuning; exclude_keywords: string[]; unclear_jobs: number; expand_titles: boolean; hidden: number;
   specialties: { key: string; label: string; choice: Choice; default: Choice; jobs: number; yours: boolean; evidence: string | null }[];
   titles: { title: string; skipped: boolean }[];
   work_auth: { flag: string; label: string; choice: VisaChoice; jobs: number; example: string | null }[];
   needs_visa_for: string[]; work_auth_countries: string[];
+  dealbreakers: { key: string; label: string; choice: DealChoice; jobs: number; example: string | null }[];
 };
 export type TuningPreview = {
   top: { fingerprint: string; title: string; company: string; specialty: string | null; before: number | null; after: number; before_rank: number | null; rank: number; why: string | null }[];

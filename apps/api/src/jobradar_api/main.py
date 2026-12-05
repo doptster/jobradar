@@ -12,6 +12,7 @@ from .routers import (
     companies,
     discover,
     documents,
+    feedback,
     inbox,
     jobs,
     notify,
@@ -43,3 +44,4 @@ app.include_router(boards.router)
 app.include_router(notify.router)
 app.include_router(offers.router)
 app.include_router(discover.router)
+app.include_router(feedback.router)

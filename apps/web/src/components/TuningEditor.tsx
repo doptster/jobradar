@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { previewTuning, saveTuning } from "@/lib/actions";
-import type { Choice, Prefs, TuningOut, TuningPreview, VisaChoice } from "@/lib/api";
+import type { Choice, DealChoice, Prefs, TuningOut, TuningPreview, VisaChoice } from "@/lib/api";
 import { Tags, input } from "./PrefsEditor";
 
 const CHOICES: { v: Choice; label: string; hint: string }[] = [
@@ -18,6 +18,7 @@ const VISA: { v: VisaChoice; label: string; hint: string }[] = [
 ];
 const card = "rounded-lg border border-border bg-surface p-4";
 // same approximate rates as the server (jobradar_core.fx); display only
+const DEAL: { v: DealChoice; label: string }[] = [{ v: "ignore", label: "Ignore" }, { v: "lower", label: "Score lower" }, { v: "hide", label: "Hide" }];
 const FX: Record<string, number> = { USD: 1, SGD: 1.3, MYR: 4.25 };
 const convert = (v: number, from: string, to: string) => (v / (FX[from] ?? 1)) * (FX[to] ?? 1);
 
@@ -27,6 +28,7 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
   const [hideKw, setHideKw] = useState(initial.exclude_keywords);
   const [visaFor, setVisaFor] = useState(new Set(initial.needs_visa_for));
   const [visa, setVisa] = useState<Record<string, VisaChoice>>(Object.fromEntries(initial.work_auth.map((w) => [w.flag, w.choice])));
+  const [deal, setDeal] = useState<Record<string, DealChoice>>(Object.fromEntries((initial.dealbreakers ?? []).map((d) => [d.key, d.choice])));
   const [expand, setExpand] = useState(search.expand_titles);
   const [skip, setSkip] = useState(new Set(search.skip_titles.map((x) => x.toLowerCase())));
   const [days, setDays] = useState(search.posted_within_days);
@@ -38,7 +40,7 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
   const [saving, start] = useTransition();
   const seq = useRef(0);
 
-  const tuning = { ...t, specialties: choice, needs_visa_for: [...visaFor], work_auth: visa };
+  const tuning = { ...t, specialties: choice, needs_visa_for: [...visaFor], work_auth: visa, dealbreakers: deal };
   const key = JSON.stringify([tuning, hideKw]);
   useEffect(() => {
     const n = ++seq.current;
@@ -144,6 +146,34 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
             ))}
           </ul>
           {!visaFor.size && <p className="mt-1 text-xs text-fg-muted">Tick a country above to act on these. The job pages still show the label.</p>}
+        </section>
+
+        <section className={card} id="dealbreakers">
+          <h2 className="font-medium">Dealbreakers</h2>
+          <p className="mt-1 text-sm text-fg-muted">Read from each job&apos;s title and description; the job page quotes the line. Ignore, score lower, or hide.</p>
+          <ul className="mt-2 divide-y divide-border">
+            {(initial.dealbreakers ?? []).map((d) => (
+              <li key={d.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-dealbreaker={d.key}>
+                <div className="min-w-0 flex-1 basis-48">
+                  <span className="font-medium">{d.label}</span>
+                  <span className="ml-2 text-xs text-fg-muted">{d.jobs} {d.jobs === 1 ? "job" : "jobs"}</span>
+                  {d.example && <p className="truncate text-xs text-fg-muted" title={d.example}>e.g. “{d.example}”</p>}
+                </div>
+                <div role="radiogroup" aria-label={d.label} className="flex overflow-hidden rounded-md border border-border text-sm">
+                  {DEAL.map((c) => (
+                    <button key={c.v} type="button" role="radio" aria-checked={(deal[d.key] ?? "ignore") === c.v}
+                      onClick={() => setDeal({ ...deal, [d.key]: c.v })}
+                      className={`px-3 py-1 ${(deal[d.key] ?? "ignore") === c.v ? (c.v === "hide" ? "bg-red-500 text-white" : c.v === "lower" ? "bg-ok text-white" : "bg-accent text-white") : "hover:bg-surface-2"}`}>{c.label}</button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <label className="mt-2 flex items-center gap-3 text-sm">“Score lower” takes off
+            <input type="range" min={0} max={30} step={5} value={t.dealbreaker_penalty ?? 10} onChange={(e) => setT({ ...t, dealbreaker_penalty: +e.target.value })} aria-label="Dealbreaker penalty" />
+            <span className="tabular-nums">{t.dealbreaker_penalty ?? 10} points</span>
+          </label>
+          <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={t.learn ?? true} onChange={(e) => setT({ ...t, learn: e.target.checked })} /> Learn from my choices (after 30 saved / Not-for-me jobs, nudge fit by up to ±10)</label>
         </section>
 
         <section className={card}>

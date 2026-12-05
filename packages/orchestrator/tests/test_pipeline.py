@@ -450,3 +450,97 @@ def test_starter_list_answers_find_board_without_network() -> None:
     )
     st = starter_list()
     assert {e.group for e in st.employers} <= set(st.groups)
+
+
+def _jobs(session: Session, *descs: str) -> list[Job]:
+    jobs = [
+        Job(
+            title=f"Staff Engineer {i}",
+            company=f"Co{i}",
+            url=f"u{i}",
+            country=Country.SG,
+            level=Level.STAFF,
+            description=d,
+        )
+        for i, d in enumerate(descs)
+    ]
+    for j in jobs:
+        JobRepo(session).upsert(j)
+    session.commit()
+    return jobs
+
+
+def test_dealbreakers_ignore_lower_or_hide(session: Session) -> None:
+    onsite = "Build APIs in Python.\nThis role is fully onsite in our office."
+    (job,) = _jobs(session, onsite)
+    cfg = _cfg()
+    ((_, fs),) = CrawlPipeline(cfg, session).score_jobs([job], with_chance=False)
+    assert [d["key"] for d in fs.dealbreakers] == ["onsite_only"] and fs.hidden is None
+    base = fs.score
+    cfg.tuning.dealbreakers = {"onsite_only": "lower"}
+    ((_, fs),) = CrawlPipeline(cfg, session).score_jobs([job], with_chance=False)
+    assert fs.score == base - 10 and fs.reasons[0] == "On-site only (-10)"
+    cfg.tuning.dealbreakers = {"onsite_only": "hide"}
+    ((_, fs),) = CrawlPipeline(cfg, session).score_jobs([job], with_chance=False)
+    assert fs.hidden == "On-site only (hidden in Tuning)"
+
+
+def test_not_for_me_hides_undo_and_suggests(session: Session) -> None:
+    from jobradar_orchestrator.feedback import (
+        active_feedback,
+        apply_change,
+        clear_feedback,
+        save_feedback,
+        tuning_suggestions,
+    )
+
+    jobs = _jobs(session, "a", "b", "c", "d")
+    cfg = _cfg()
+    p = CrawlPipeline(cfg, session)
+    save_feedback(session, jobs[0].fingerprint, "onsite_only")
+    ((_, fs),) = p.score_jobs([jobs[0]], with_chance=False)
+    assert fs.hidden == "Not for me: on-site only"
+    clear_feedback(session, jobs[0].fingerprint)
+    ((_, fs),) = p.score_jobs([jobs[0]], with_chance=False)
+    assert fs.hidden is None and active_feedback(session) == {}
+    with pytest.raises(ValueError):
+        save_feedback(session, jobs[0].fingerprint, "nope")
+    for j in jobs[:3]:
+        save_feedback(session, j.fingerprint, "onsite_only")
+    save_feedback(session, jobs[3].fingerprint, "company")
+    fb = active_feedback(session)
+    by_fp = {j.fingerprint: j for j in jobs}
+    sug = {s.id: s for s in tuning_suggestions(fb, by_fp, {}, cfg)}
+    assert sug["dealbreaker:onsite_only"].count == 3
+    assert sug["exclude_companies:company"].change.values == ["Co3"]
+    prefs = apply_change(
+        {"search": {"exclude_companies": ["X"]}}, sug["exclude_companies:company"].change
+    )
+    prefs = apply_change(prefs, sug["dealbreaker:onsite_only"].change)
+    assert prefs["search"]["exclude_companies"] == ["X", "Co3"]
+    assert prefs["tuning"]["dealbreakers"] == {"onsite_only": "hide"}
+    cfg.tuning.dealbreakers = {"onsite_only": "hide"}
+    assert "dealbreaker:onsite_only" not in {s.id for s in tuning_suggestions(fb, by_fp, {}, cfg)}
+
+
+def test_personal_model_needs_30_labels_then_nudges() -> None:
+    from jobradar_core.models import WorkMode
+    from jobradar_orchestrator.feedback import train
+
+    def ex(i: int, mode: WorkMode, y: int) -> tuple[Job, FitScore, int]:
+        j = Job(title=f"T{i}", company="c", url="u", work_mode=mode)
+        return j, FitScore(score=60, impl="x"), y
+
+    liked = [ex(i, WorkMode.REMOTE, 1) for i in range(15)]
+    disliked = [ex(i, WorkMode.ONSITE, 0) for i in range(15, 30)]
+    assert train(liked[:10] + disliked[:10]) is None  # 20 labels: not yet
+    assert train(liked + [ex(99, WorkMode.ONSITE, 0)] * 4) is None  # too few of one kind
+    m = train(liked + disliked)
+    assert m is not None and m.labels == 30
+    remote, _, _ = ex(100, WorkMode.REMOTE, 1)
+    onsite, _, _ = ex(101, WorkMode.ONSITE, 0)
+    up = m.adjust(remote, FitScore(score=60, impl="x"))
+    down = m.adjust(onsite, FitScore(score=60, impl="x"))
+    assert 60 < up.score <= 70 and 50 <= down.score < 60
+    assert up.reasons[0].startswith("Learned from your 30 choices")
+    assert "learned" in up.components

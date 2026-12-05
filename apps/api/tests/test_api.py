@@ -264,3 +264,23 @@ def test_discover_similar_companies_and_titles(client: TestClient) -> None:
     assert sim and sim[0]["name"] == "CardCo" and sim[0]["reasons"]
     titles = client.get("/discover/titles").json()
     assert [t["title"] for t in titles] == ["Platform Engineering Lead"]
+
+
+def test_not_for_me_undo_and_suggestions(client: TestClient) -> None:
+    fps = [j["fingerprint"] for j in client.get("/jobs").json()["items"]]
+    s0 = client.get("/feedback").json()
+    assert s0["reasons"]["onsite_only"] == "On-site only" and s0["learning"]["active"] is False
+    assert s0["learning"]["needed"] == 30
+    r = client.post(f"/jobs/{fps[0]}/feedback", json={"reason": "company"}).json()
+    assert r["hidden"] == "Not for me: not this company"
+    assert client.get("/jobs").json()["total"] == 1  # hidden from the list
+    assert client.get(f"/jobs/{fps[0]}/feedback").json()["feedback"]["reason"] == "company"
+    assert client.post(f"/jobs/{fps[0]}/feedback", json={"reason": "x"}).status_code == 422
+    sug = client.get("/feedback").json()["suggestions"]
+    assert sug[0]["id"] == "exclude_companies:company" and sug[0]["change"]["values"] == ["Acme"]
+    after = client.post("/feedback/suggestions/apply", json={"id": sug[0]["id"]}).json()
+    assert after["suggestions"] == []
+    assert "Acme" in client.get("/preferences").json()["preferences"]["search"]["exclude_companies"]
+    assert client.delete(f"/jobs/{fps[0]}/feedback").json()["hidden"] is None
+    t = client.get("/tuning").json()
+    assert {d["key"] for d in t["dealbreakers"]} >= {"contract", "onsite_only", "on_call"}

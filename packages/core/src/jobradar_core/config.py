@@ -67,6 +67,7 @@ class SearchPrefs(BaseModel):
 
 SpecialtyChoice = Literal["want", "ok", "hide"]
 WorkAuthChoice = Literal["ignore", "ok", "hide"]
+DealbreakerChoice = Literal["ignore", "lower", "hide"]
 
 
 def _default_work_auth() -> dict[str, WorkAuthChoice]:
@@ -91,6 +92,12 @@ class TuningPrefs(BaseModel):
     # handled per `work_auth` (ignore / ok = score lower / hide).
     needs_visa_for: list[Country] = Field(default_factory=list)
     work_auth: dict[str, WorkAuthChoice] = Field(default_factory=_default_work_auth)
+    # Dealbreakers (contract, on-site only, on-call, travel, startup, large corporate):
+    # ignore / lower (minus `dealbreaker_penalty` points) / hide. Missing = ignore.
+    dealbreakers: dict[str, DealbreakerChoice] = Field(default_factory=dict)
+    dealbreaker_penalty: float = Field(default=10, ge=0, le=50)
+    # After 30 "Not for me" / saved labels, nudge fit up to +-10 by what you tend to pick
+    learn: bool = True
 
 
 class TrackerPrefs(BaseModel):
