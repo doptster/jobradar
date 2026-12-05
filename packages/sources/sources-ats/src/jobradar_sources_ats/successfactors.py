@@ -191,5 +191,10 @@ class SuccessFactorsSource(BoardSource):
                 description=p.get("description", ""),
                 employment_type=p.get("employmentType") or None,
                 posted_at=_date(p.get("datePosted")),
-                payload={"board": host, "valid_through": p.get("validThrough")},
+                payload={
+                    "board": host,
+                    "valid_through": (
+                        vt.isoformat() if (vt := _date(p.get("validThrough"))) else None
+                    ),
+                },
             )

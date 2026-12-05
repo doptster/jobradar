@@ -18,6 +18,7 @@ from jobradar_core.models import (
     SalaryRange,
     StatusTransition,
     company_key,
+    ghost,
     is_urgent,
     usual_open_weeks,
     utcnow,
@@ -55,6 +56,7 @@ class JobFilter:
     show_hidden: bool = False  # include jobs your tuning hides
     seen_after: datetime | None = None  # only jobs first found after this
     hard_to_fill: bool = False  # reposted 2+ times, or open 6+ weeks
+    ghost: str | None = None  # "hide" or "only": jobs that may not be active
 
 
 @dataclass
@@ -184,6 +186,29 @@ class JobRepo:
             if is_urgent(reposts, weeks_open(since, now), usual.get(k, usual[""]))
         }
 
+    def company_last_new(self) -> dict[str, datetime]:
+        """When each company (key) last posted a job JobRadar hadn't seen before."""
+        out: dict[str, datetime] = {}
+        rows = self.s.execute(
+            select(JobRow.company, func.max(JobRow.first_seen)).group_by(JobRow.company)
+        )
+        for company, last in rows:
+            k = company_key(company)
+            if last is not None and (k not in out or _aware(last) > out[k]):
+                out[k] = _aware(last)
+        return out
+
+    def ghosts(self, now: datetime) -> set[str]:
+        """Active jobs that may not be active any more (see `jobradar_core.models.ghost`)."""
+        last = self.company_last_new()
+        rows = self.s.scalars(select(JobRow).where(JobRow.active.is_(True)))
+        out = set()
+        for r in rows:
+            j = Job.model_validate(r.data)
+            if ghost(j, now, last.get(company_key(j.company))) is not None:
+                out.add(r.fingerprint)
+        return out
+
     def all(self, limit: int = 50_000) -> list[Job]:
         """Every stored job, active or not (analytics)."""
         rows = self.s.scalars(select(JobRow).order_by(JobRow.first_seen.desc()).limit(limit))
@@ -240,6 +265,10 @@ class JobRepo:
             stmt = stmt.where(JobRow.first_seen > f.seen_after)
         if f.hard_to_fill:
             stmt = stmt.where(JobRow.fingerprint.in_(self.hard_to_fill(utcnow())))
+        if f.ghost in ("hide", "only"):
+            ghosts = self.ghosts(utcnow())
+            col = JobRow.fingerprint
+            stmt = stmt.where(col.not_in(ghosts) if f.ghost == "hide" else col.in_(ghosts))
         if f.q:
             like = f"%{f.q.lower()}%"
             stmt = stmt.where(

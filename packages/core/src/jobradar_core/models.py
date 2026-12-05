@@ -183,6 +183,7 @@ class Job(BaseModel):
     # times it came back as a new posting: a new id on the same site, reopened after closing,
     # or its posting date moved forward by 2+ weeks (see JobRepo.upsert)
     reposts: int = 0
+    valid_through: datetime | None = None  # the ad's closing date, when the source gives one
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -373,6 +374,49 @@ def urgency(job: Job, now: datetime, usual_weeks: float | None = None) -> Urgenc
         usual_weeks=round(usual_weeks) if usual_weeks is not None else None,
         label=label[:1].upper() + label[1:],
     )
+
+
+class Ghost(BaseModel):
+    """ "May not be active": signs a posting may be stale or a standing ad rather than a role
+    being filled now. Never hides a job; it's a label with its reasons."""
+
+    reasons: list[str]
+    label: str = "May not be active"
+
+
+GHOST_DAYS = 90  # open this long ...
+GHOST_REPOSTS = 3  # ... or reposted this often
+GHOST_QUIET_DAYS = 60  # the company posted nothing new for this long
+GHOST_MIN_SIGNALS = 2
+GHOST_LONG_DAYS = 180  # open half a year: enough on its own (often a standing ad)
+
+
+def _generic(job: Job) -> bool:
+    """No pay, and an ad that says little that's specific: few skills, short text."""
+    return job.salary is None and len(job.skills) <= 2 and len(job.description) < 1500
+
+
+def ghost(job: Job, now: datetime, company_last_new: datetime | None = None) -> Ghost | None:
+    """Two or more of: open 90+ days, reposted 3+ times, no pay with a generic ad, the
+    company hasn't posted anything new in 60+ days, or its closing date has passed. Open
+    180+ days counts on its own: a role that stays up half a year is often a standing ad."""
+    days = (_aware(now) - open_since(job)).days
+    reasons = []
+    if days >= GHOST_DAYS:
+        reasons.append(f"open {days // 7} weeks")
+    if job.reposts >= GHOST_REPOSTS:
+        reasons.append(f"reposted {job.reposts}\u00d7")
+    if _generic(job):
+        reasons.append("no pay listed and a generic description")
+    if company_last_new is not None and days >= GHOST_QUIET_DAYS:
+        quiet = (_aware(now) - _aware(company_last_new)).days
+        if quiet >= GHOST_QUIET_DAYS:
+            reasons.append(f"the company hasn't posted a new job in {quiet // 7} weeks")
+    if job.valid_through is not None and _aware(job.valid_through) < _aware(now):
+        reasons.append(f"its closing date passed ({job.valid_through:%d %b})")
+    if len(reasons) >= GHOST_MIN_SIGNALS or days >= GHOST_LONG_DAYS:
+        return Ghost(reasons=reasons)
+    return None
 
 
 def usual_open_weeks(rows: list[tuple[str, datetime]], now: datetime) -> dict[str, float]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+from datetime import UTC, datetime
 
 from jobradar_core.models import (
     Confidence,
@@ -57,6 +58,17 @@ def html_to_text(s: str, limit: int = 20_000) -> str:
     s = _WS.sub(" ", s)
     s = _NL.sub("\n\n", s)
     return s.strip()[:limit]
+
+
+def _valid_through(v: object) -> datetime | None:
+    """The ad's closing date from a source payload (ISO text), if it gave one."""
+    if not isinstance(v, str) or not v:
+        return None
+    try:
+        d = datetime.fromisoformat(v)
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
 
 
 class DefaultNormalizer:
@@ -135,4 +147,5 @@ class DefaultNormalizer:
             salary=self.salary(raw),
             sources=[f"{raw.source}:{raw.external_id}"],
             posted_at=raw.posted_at,
+            valid_through=_valid_through(raw.payload.get("valid_through")),
         )

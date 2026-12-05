@@ -34,6 +34,7 @@ export type Urgency = { reposts: number; open_weeks: number; label: string };
 export type Job = {
   fingerprint: string;
   urgency?: Urgency | null;
+  ghost?: Ghost | null;
   reposts?: number;
   title: string;
   company: string;
@@ -60,6 +61,7 @@ export type Job = {
   application_status: Status | null;
 };
 
+export type Ghost = { label: string; reasons: string[] };
 export type JobPage = { items: Job[]; total: number; hidden: number };
 
 export type Application = {

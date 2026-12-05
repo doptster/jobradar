@@ -41,6 +41,7 @@ class Filters(BaseModel):
     show_hidden: bool = False
     new_since: datetime | None = None  # only jobs first found after this (your last visit)
     hard_to_fill: bool = False  # reposted 2+ times or open 6+ weeks
+    ghost: Literal["hide", "only"] | None = None  # jobs that may not be active
 
     def to_filter(self, cfg: ConfigDep, **kw: Any) -> JobFilter:
         sp = cfg.search.salary
@@ -68,6 +69,7 @@ class Filters(BaseModel):
             show_hidden=self.show_hidden,
             seen_after=self.new_since,
             hard_to_fill=self.hard_to_fill,
+            ghost=self.ghost,
             **kw,
         )
 
@@ -85,6 +87,7 @@ def _filters(
     show_hidden: bool = False,
     new_since: datetime | None = None,
     hard_to_fill: bool = False,
+    ghost: Literal["hide", "only"] | None = None,
 ) -> Filters:
     return Filters(
         q=q,
@@ -99,6 +102,7 @@ def _filters(
         show_hidden=show_hidden,
         new_since=new_since,
         hard_to_fill=hard_to_fill,
+        ghost=ghost,
     )
 
 
@@ -119,6 +123,7 @@ def list_jobs(
     hidden = FitScoreRepo(s).hidden_count(impl) if impl else 0
     apps = {a.job_fingerprint: a for a in ApplicationRepo(s).list()}
     usual = JobRepo(s).usual_weeks(utcnow())
+    last_new = JobRepo(s).company_last_new()
     out = []
     for it in items:
         a = apps.get(it.job.fingerprint)
@@ -133,6 +138,7 @@ def list_jobs(
                     }
                 ),
                 usual,
+                last_new,
             )
         )
     return JobPage(items=out, total=total, hidden=hidden)
@@ -155,6 +161,7 @@ def top_picks_route(s: SessionDep, cfg: ConfigDep, f: FiltersDep) -> list[TopPic
     picks = top_picks([(i.job, i.fit) for i in items], cfg.search, tracked)
     by_fp = {i.job.fingerprint: i for i in items}
     usual = JobRepo(s).usual_weeks(utcnow())
+    last_new = JobRepo(s).company_last_new()
     return [
         TopPick(
             job=with_urgency(
@@ -162,6 +169,7 @@ def top_picks_route(s: SessionDep, cfg: ConfigDep, f: FiltersDep) -> list[TopPic
                     {**by_fp[p.fingerprint].job.model_dump(), "fit": by_fp[p.fingerprint].fit}
                 ),
                 usual,
+                last_new,
             ),
             why=p.why,
         )
@@ -225,7 +233,8 @@ def get_job(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> JobOut:
             "application_status": a.status if a else None,
         }
     )
-    return with_urgency(out, JobRepo(s).usual_weeks(utcnow()))
+    repo = JobRepo(s)
+    return with_urgency(out, repo.usual_weeks(utcnow()), repo.company_last_new())
 
 
 # ---- jobs you add yourself (recruiter DMs, links), and why the crawl missed them ----

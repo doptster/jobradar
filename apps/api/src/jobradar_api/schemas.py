@@ -6,10 +6,12 @@ from jobradar_core.models import (
     Application,
     ApplicationStatus,
     FitScore,
+    Ghost,
     Job,
     StatusTransition,
     Urgency,
     company_key,
+    ghost,
     urgency,
     utcnow,
 )
@@ -21,12 +23,19 @@ class JobOut(Job):
     application_id: str | None = None
     application_status: ApplicationStatus | None = None
     urgency: Urgency | None = None  # "Reposted 3x, open 9 weeks": looks hard to fill
+    ghost: Ghost | None = None  # "May not be active", with its reasons
 
 
-def with_urgency(out: JobOut, usual: dict[str, float]) -> JobOut:
+def with_urgency(
+    out: JobOut, usual: dict[str, float], last_new: dict[str, datetime] | None = None
+) -> JobOut:
     """Set `urgency`, judging how long it's been open against what's usual at that company
-    (`usual` from JobRepo.usual_weeks)."""
-    out.urgency = urgency(out, utcnow(), usual.get(company_key(out.company), usual.get("")))
+    (`usual` from JobRepo.usual_weeks), and `ghost` (`last_new` from
+    JobRepo.company_last_new)."""
+    now, key = utcnow(), company_key(out.company)
+    out.urgency = urgency(out, now, usual.get(key, usual.get("")))
+    if last_new is not None and out.active:
+        out.ghost = ghost(out, now, last_new.get(key))
     return out
 
 

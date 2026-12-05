@@ -92,3 +92,38 @@ def test_effective_config_overlays_preferences(monkeypatch: pytest.MonkeyPatch) 
     assert all(
         getattr(view, s) is not None for s in ("profile", "search", "sources", "schedule", "email")
     )
+
+
+def test_ghost_needs_two_signals() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from jobradar_core.models import Job, SalaryRange, ghost
+
+    now = datetime(2026, 12, 5, tzinfo=UTC)
+    old = now - timedelta(days=120)
+    base = dict(
+        title="Engineer",
+        company="Acme",
+        url="u",
+        description="x" * 2000,
+        skills=["python", "go", "kafka"],
+        salary=SalaryRange(currency="MYR", min=1, max=2),
+    )
+    assert ghost(Job(**base, first_seen=old), now) is None  # open long, nothing else
+    half_year = ghost(Job(**base, first_seen=now - timedelta(days=200)), now)
+    assert half_year and half_year.reasons == ["open 28 weeks"]  # on its own
+    g = ghost(Job(**base, first_seen=old, reposts=3), now)
+    assert (
+        g and g.reasons == ["open 17 weeks", "reposted 3\u00d7"] and g.label == "May not be active"
+    )
+    generic = {**base, "salary": None, "skills": [], "description": "Join us!"}
+    assert ghost(Job(**generic, first_seen=now - timedelta(days=5)), now) is None
+    quiet = ghost(
+        Job(**generic, first_seen=now - timedelta(days=70)), now, now - timedelta(days=70)
+    )
+    assert quiet and quiet.reasons == [
+        "no pay listed and a generic description",
+        "the company hasn't posted a new job in 10 weeks",
+    ]
+    closed = ghost(Job(**generic, first_seen=now, valid_through=now - timedelta(days=3)), now)
+    assert closed and closed.reasons[-1] == "its closing date passed (02 Dec)"

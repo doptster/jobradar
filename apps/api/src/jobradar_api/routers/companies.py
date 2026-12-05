@@ -46,6 +46,7 @@ def get_company(key: str, s: SessionDep, cfg: ConfigDep) -> CompanyOut:
     apps = [a for a in ApplicationRepo(s).list() if a.job_fingerprint in mine]
     by_job = {a.job_fingerprint: a for a in apps}
     usual = JobRepo(s).usual_weeks(utcnow())
+    last_new = JobRepo(s).company_last_new()
     return CompanyOut(
         **view.model_dump(),
         jobs=[
@@ -59,6 +60,7 @@ def get_company(key: str, s: SessionDep, cfg: ConfigDep) -> CompanyOut:
                     }
                 ),
                 usual,
+                last_new,
             )
             for fp in view.open_jobs
         ],

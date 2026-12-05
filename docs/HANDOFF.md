@@ -1,3 +1,42 @@
+# Run #13, Phase L: 5 Dec 2026 (the right job: "May not be active" flags, compare jobs)
+
+- **"May not be active" badge** on the list, the job page and the API (`ghost`):
+  - **Signals:**
+    - open 90+ days
+    - reposted 3+ times
+    - no salary and a generic ad (few skills, short text)
+    - nothing new from that company for 60+ days
+    - a "valid through" date that has passed (Workday/SuccessFactors and other feeds that
+      give one)
+  - **Flagged when two signals agree, or when open for half a year on its own.** Each badge
+    lists its reasons.
+  - **Never hidden automatically.** A Jobs filter chip, "Hide 'may not be active'", hides them
+    when you want; the job page says "check it's still open before you spend time on it".
+  - **On the snapshot:** 43 flagged, mostly standing ads at OKX and Airwallex open 25–35 weeks.
+    No job had two signals before the half-year rule, because the snapshot is only a few weeks
+    of crawls. Reposts and "nothing new" start counting as weekly crawls build history.
+  - The thresholds are constants in `core/models.py` (`GHOST_*`).
+- **Compare jobs:**
+  - **How:** tick 2 or 3 jobs on the Jobs page, then press **Compare ticked jobs**
+    (`/compare?fp=…`).
+  - **Side by side:** fit and its parts, pay (listed or estimated, in your currency),
+    interview chance, location and work mode, level and specialty, role nature, field,
+    resume coverage, visa notes, dealbreakers, "may not be active" signals, posted date and
+    your tracker status.
+  - The best fit, pay and chance are highlighted. On a phone the table scrolls sideways.
+- **Checked live** on the snapshot app:
+  - compare with 3 jobs
+  - the filter chip (273 jobs left, no badges)
+  - the job page line
+  - desktop and 390px, no console errors
+- **Code:**
+  - `ghost()` in `core/models.py`, `Job.valid_through`
+  - `JobRepo.company_last_new()` and the `ghost` filter
+  - `JobOut.ghost`
+  - web: `GhostBadge.tsx` and `app/compare/page.tsx`
+
+---
+
 # Run #13, Phase K: 5 Dec 2026 (the right job: "Not for me", dealbreakers, learning your picks)
 
 - **"Not for me"**, on each job in the list and on the job page:

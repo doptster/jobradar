@@ -9,6 +9,7 @@ import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
 import { crawlNow, trackJob } from "@/lib/actions";
 import { NotForMe } from "@/components/NotForMe";
+import { GhostBadge } from "@/components/GhostBadge";
 import { api, companyHref, salaryOf, since, type FeedbackSummary, type JobPage, type PrefsOut, type SalaryRange, type Stats, type TopPick, type WhatsNew } from "@/lib/api";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -162,6 +163,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           <span className="mx-1 h-5 w-px bg-border" />
           {lastVisit && <Chip name="new" value="1" checked={sp.new === "1"} label="New since last visit" />}
           <Chip name="hard_to_fill" value="true" checked={sp.hard_to_fill === "true"} label="Hard to fill" />
+          <Chip name="ghost" value="hide" checked={sp.ghost === "hide"} label="Hide “may not be active”" />
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="flex">
@@ -193,7 +195,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           ? <> · including {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: null, offset: null })}`}>hide them</Link></>
           : <> · {page.hidden} hidden by your <Link className="text-accent" href="/tuning">tuning</Link> · <Link className="text-accent" href={`/?${qs(sp, { show_hidden: "true", offset: null })}`}>show</Link></>)}
       </p>
-      <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+      <form id="compare-form" action="/compare" className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <button className="rounded-md border border-border px-3 py-1 hover:bg-surface-2">Compare ticked jobs</button>
+        <span className="text-xs text-fg-muted">Tick 2 or 3 jobs below to see them side by side.</span>
+      </form>
+      <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-surface">
         {[...picks.map((p) => ({ j: p.job, why: p.why as string | null })), ...page.items.filter((j) => !pickIds.has(j.fingerprint)).map((j) => ({ j, why: null as string | null }))].map(({ j, why }) => (
           <li key={j.fingerprint} className={`flex gap-3 p-4 ${why ? "border-l-4 border-l-good bg-good/5" : ""}`}>
             <FitBadge score={j.fit?.score} />
@@ -203,7 +209,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               <div className="text-sm text-fg-muted">
                 <Link href={companyHref(j.company)} className="hover:text-accent">{j.company}</Link> · {j.city ? `${j.city}, ` : ""}{j.country}{j.work_mode === "remote" ? " · remote" : ""} · {j.level} · {since(j.posted_at ?? j.first_seen)}
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} /><UrgencyBadge u={j.urgency} />{j.sources.some((x) => x.startsWith("manual:")) && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">Added by you</span>}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><SalaryText job={j} /><span className="text-fg-muted"><Chance fit={j.fit} /></span><WorkAuthBadge wa={j.fit?.work_auth} /><UrgencyBadge u={j.urgency} /><GhostBadge g={j.ghost} />{j.sources.some((x) => x.startsWith("manual:")) && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">Added by you</span>}</div>
               {why ? (
                 <p className="mt-1 text-xs"><span className="mr-1 rounded bg-good px-1.5 py-0.5 font-medium text-white">Apply now</span><span className="text-fg-muted">{why}</span></p>
               ) : j.fit && j.fit.reasons.length > 0 && (
@@ -211,6 +217,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               )}
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1 self-center">
+              <label className="flex items-center gap-1 text-xs text-fg-muted"><input type="checkbox" name="fp" value={j.fingerprint} form="compare-form" data-compare /> Compare</label>
               {j.application_status ? (
                 <StatusPill status={j.application_status} />
               ) : (

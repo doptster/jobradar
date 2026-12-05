@@ -284,3 +284,32 @@ def test_not_for_me_undo_and_suggestions(client: TestClient) -> None:
     assert client.delete(f"/jobs/{fps[0]}/feedback").json()["hidden"] is None
     t = client.get("/tuning").json()
     assert {d["key"] for d in t["dealbreakers"]} >= {"contract", "onsite_only", "on_call"}
+
+
+def test_ghost_flag_and_filter(client: TestClient) -> None:
+    from datetime import timedelta
+
+    from jobradar_api import deps
+    from jobradar_core.models import utcnow
+
+    with deps.session_factory()() as s:
+        JobRepo(s).upsert(
+            Job(
+                title="Staff Engineer, Old",
+                company="Stale Co",
+                url="z",
+                country=Country.SG,
+                level=Level.STAFF,
+                first_seen=utcnow() - timedelta(days=130),
+                reposts=4,
+            )
+        )
+        s.commit()
+    only = client.get("/jobs", params={"ghost": "only"}).json()
+    assert only["total"] == 1 and only["items"][0]["company"] == "Stale Co"
+    g = only["items"][0]["ghost"]
+    assert g["label"] == "May not be active" and "reposted 4\u00d7" in g["reasons"]
+    assert client.get("/jobs", params={"ghost": "hide"}).json()["total"] == 2
+    assert client.get("/jobs").json()["total"] == 3  # never hidden unless you ask
+    fp = only["items"][0]["fingerprint"]
+    assert client.get(f"/jobs/{fp}").json()["ghost"]["reasons"]
