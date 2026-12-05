@@ -18,7 +18,7 @@ const VISA: { v: VisaChoice; label: string; hint: string }[] = [
 ];
 const card = "rounded-lg border border-border bg-surface p-4";
 // same approximate rates as the server (jobradar_core.fx); display only
-const DEAL: { v: DealChoice; label: string }[] = [{ v: "ignore", label: "Ignore" }, { v: "lower", label: "Score lower" }, { v: "hide", label: "Hide" }];
+const DEAL: { v: DealChoice; label: string }[] = [{ v: "ignore", label: "Fine with it" }, { v: "lower", label: "Score lower" }, { v: "hide", label: "Hide" }];
 const FX: Record<string, number> = { USD: 1, SGD: 1.3, MYR: 4.25 };
 const convert = (v: number, from: string, to: string) => (v / (FX[from] ?? 1)) * (FX[to] ?? 1);
 
@@ -150,7 +150,7 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
 
         <section className={card} id="dealbreakers">
           <h2 className="font-medium">Dealbreakers</h2>
-          <p className="mt-1 text-sm text-fg-muted">Read from each job&apos;s title and description; the job page quotes the line. Ignore, score lower, or hide.</p>
+          <p className="mt-1 text-sm text-fg-muted">Read from each job&apos;s title and description; the job page quotes the line. <b>Fine with it</b> is the default: the condition doesn&apos;t change the score. Or choose to score those jobs lower, or hide them.</p>
           <ul className="mt-2 divide-y divide-border">
             {(initial.dealbreakers ?? []).map((d) => (
               <li key={d.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-dealbreaker={d.key}>

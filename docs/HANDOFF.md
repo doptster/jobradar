@@ -24,6 +24,12 @@
     resume coverage, visa notes, dealbreakers, "may not be active" signals, posted date and
     your tracker status.
   - The best fit, pay and chance are highlighted. On a phone the table scrolls sideways.
+  - **Radar chart** above the table ("Fit parts at a glance"): the 7 fit parts, one outline per job.
+    Each job has its own colour and marker shape (circle, square, triangle). Markers that land
+    on the same score are spread sideways so none is hidden. Colours are checked for
+    colour-blind safety in light and dark mode.
+- **Dealbreakers:** the default choice is now labelled **Fine with it** (was "Ignore"): the
+  condition doesn't change the score. Stored value unchanged (`ignore`).
 - **Checked live** on the snapshot app:
   - compare with 3 jobs
   - the filter chip (273 jobs left, no badges)

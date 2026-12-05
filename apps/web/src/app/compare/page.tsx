@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FitBadge } from "@/components/FitBadge";
+import { FitRadar, LegendShape } from "@/components/FitRadar";
 import { GhostBadge } from "@/components/GhostBadge";
 import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
@@ -49,6 +50,21 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <Link href="/" className="text-sm text-fg-muted hover:text-fg">← Jobs</Link>
       <h1 className="mt-2 text-2xl font-semibold">Compare jobs</h1>
       <p className="mt-1 text-sm text-fg-muted">The best fit, pay and interview chance are highlighted. Pay in each job&apos;s own currency first; estimates are marked.{all.length > 3 ? " Only the first 3 ticked jobs are shown." : ""}</p>
+      <div className="mt-4 rounded-lg border border-border bg-surface p-4" id="compare-radar">
+        <h2 className="font-medium">Fit parts at a glance</h2>
+        <p className="mt-1 text-sm text-fg-muted">Further out is a better match (outer ring = 100). Hover a point for its value; exact numbers are in the table below.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-3">
+          <FitRadar axes={PARTS.map(([, l]) => l)} series={jobs.map((j) => ({ name: `${j.title} (${j.company})`, values: PARTS.map(([k]) => j.fit?.components[k]) }))} />
+          <ul className="min-w-0 flex-1 space-y-2 text-sm" aria-label="Legend">
+            {jobs.map((j, i) => (
+              <li key={j.fingerprint} className="flex items-start gap-2">
+                <span className="mt-1"><LegendShape i={i} /></span>
+                <span className="min-w-0"><span className="font-medium">{j.title}</span> <span className="text-fg-muted">· {j.company} · fit {j.fit ? Math.round(j.fit.score) : "—"}</span></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
       <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-surface">
         <table className="w-full min-w-[640px] text-sm" id="compare-table">
           <thead>
