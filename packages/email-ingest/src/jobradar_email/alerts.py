@@ -18,10 +18,14 @@ from .models import EmailMessage
 
 JOB_URL = re.compile(
     r"linkedin\.com/(?:comm/)?jobs/view/(\d+)|jobstreet\.com(?:\.\w+)?/(?:[\w-]+/)?job/(\d+)|"
-    r"indeed\.com/(?:rc/clk|viewjob)\?.*?jk=([0-9a-f]+)|hiredly\.com/jobs/([\w-]+)|"
-    r"glints\.com/\w+/opportunities/jobs/[\w-]+/([\w-]+)",
+    r"indeed\.com/[^\s\"']*?[?&]jk=([0-9a-f]+)|hiredly\.com/jobs/([\w-]+)|"
+    r"glints\.com/\w+/opportunities/jobs/[\w-]+/([\w-]+)|"
+    r"nodeflair\.com/jobs/([\w-]+)|"
+    r"mycareersfuture\.gov\.sg/job/[\w-]+/[\w-]*?([0-9a-f]{32})",
     re.I,
 )
+#: known job sites, by host fragment: the site name used in the job's id and in Coverage
+SITES = ("linkedin", "jobstreet", "indeed", "hiredly", "glints", "nodeflair", "mycareersfuture")
 _SKIP_TEXT = re.compile(
     r"^(apply|view job|see all|save|easy apply|promoted|actively recruiting|"
     r"\d+ (applicants?|connections?)|be an early applicant|new|"
@@ -56,7 +60,9 @@ class _Runs(HTMLParser):
 
 def _clean_url(u: str) -> str:
     p = urlsplit(u)
-    keep_query = p.query if "indeed.com" in p.netloc else ""
+    if "indeed.com" in p.netloc and (jk := re.search(r"(?:^|&)jk=([0-9a-f]+)", p.query)):
+        return f"https://{p.netloc}/viewjob?jk={jk.group(1)}"  # drop tracking params
+    keep_query = ""
     return urlunsplit((p.scheme or "https", p.netloc, p.path, keep_query, ""))
 
 
@@ -64,7 +70,11 @@ def _country(loc: str) -> Country | None:
     low = loc.lower()
     if "singapore" in low:
         return Country.SG
-    if "malaysia" in low or "kuala lumpur" in low or "selangor" in low or "penang" in low:
+    if re.search(
+        r"malaysia|kuala lumpur|\bkl\b|selangor|penang|johor|cyberjaya|petaling|putrajaya|"
+        r"shah alam|subang|bangsar",
+        low,
+    ):
         return Country.MY
     return None
 
@@ -96,13 +106,10 @@ def parse_alert(m: EmailMessage) -> list[RawJob]:
             location = loc or location
         if not company:
             continue
-        site = (
-            "linkedin"
-            if "linkedin" in (href or "")
-            else "jobstreet"
-            if "jobstreet" in (href or "")
-            else urlsplit(href or "").netloc
-        )
+        host = urlsplit(href or "").netloc.lower()
+        site = next((k for k in SITES if k in host), host)
+        if site == "mycareersfuture" and not location:
+            location = "Singapore"  # MCF only lists Singapore jobs
         jobs[job_id] = RawJob(
             source="email_alerts",
             external_id=f"{site}:{job_id}",

@@ -238,3 +238,29 @@ def test_company_page(client: TestClient) -> None:
     assert len(c["weekly"]) == 12 and c["recruiter_posts"] == []
     assert client.get("/companies/ACME%20Pte.%20Ltd.").json()["key"] == "acme"  # names work too
     assert client.get("/companies/nobody").status_code == 404
+
+
+def test_discover_similar_companies_and_titles(client: TestClient) -> None:
+    from jobradar_api import deps
+
+    pay = "Build payment APIs and card processing.\nOwn the payments ledger and settlement."
+    with deps.session_factory()() as s:
+        for i, (t, c) in enumerate(
+            [
+                ("Platform Engineering Lead, Core", "PayOne"),
+                ("Platform Engineering Lead (Hybrid)", "PayTwo"),
+                ("Senior Engineer", "CardCo"),
+            ]
+        ):
+            JobRepo(s).upsert(
+                Job(title=t, company=c, url=f"x{i}", country=Country.SG, description=pay)
+            )
+        s.commit()
+    items = client.get("/jobs", params={"limit": 50}).json()["items"]
+    for j in items:
+        if j["company"] in ("PayOne", "PayTwo"):
+            client.post("/applications", json={"job_fingerprint": j["fingerprint"]})
+    sim = client.get("/discover/companies").json()
+    assert sim and sim[0]["name"] == "CardCo" and sim[0]["reasons"]
+    titles = client.get("/discover/titles").json()
+    assert [t["title"] for t in titles] == ["Platform Engineering Lead"]

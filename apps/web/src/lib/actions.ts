@@ -228,6 +228,17 @@ export async function watchBoard(formData: FormData) {
   revalidatePath(`/jobs/${formData.get("fp")}`);
 }
 
+/** Add a title learned from jobs you saved to your search titles. */
+export async function addSearchTitle(formData: FormData) {
+  const title = String(formData.get("title") ?? "").trim();
+  if (!title) return;
+  const cur = (await api<PrefsOut>("/preferences")).preferences;
+  if (!cur.search.titles.some((t) => t.toLowerCase() === title.toLowerCase())) {
+    await savePreferences({ ...cur, search: { ...cur.search, titles: [...cur.search.titles, title] } });
+  }
+  revalidatePath("/", "layout");
+}
+
 /** Watch a board JobRadar found for a company you've seen. */
 export async function watchSuggestedBoard(formData: FormData) {
   const ats = String(formData.get("ats")), board = String(formData.get("board"));

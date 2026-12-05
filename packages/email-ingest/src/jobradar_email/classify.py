@@ -13,14 +13,15 @@ from typing import Any
 
 from jobradar_core.contracts import LLMMessage, LLMProvider
 
+from .alerts import JOB_URL
 from .models import Classification, EmailKind, EmailMessage
 
 _I = re.IGNORECASE
 ALERT_SENDERS = re.compile(
     r"jobalerts-noreply@linkedin\.com|jobs-listings@linkedin\.com|"
     r"jobs-noreply@linkedin\.com|@[a-z.]*jobstreet\.com|"
-    r"@[a-z.]*seek\.com|jobalert@indeed\.com|@hiredly\.com|"
-    r"@glints\.com|@mycareersfuture\.gov\.sg",
+    r"@[a-z.]*seek\.com|@[a-z.]*indeed\.com|@[a-z.]*hiredly\.com|"
+    r"@[a-z.]*glints\.com|@[a-z.]*mycareersfuture\.gov\.sg|@[a-z.]*nodeflair\.com",
     _I,
 )
 ALERT_SUBJECT = re.compile(
@@ -142,7 +143,7 @@ def extract_role(m: EmailMessage) -> str | None:
 
 def classify_rules(m: EmailMessage) -> Classification:
     if ALERT_SENDERS.search(m.from_addr) and (
-        ALERT_SUBJECT.search(m.subject) or "/jobs/view/" in m.html or "/job/" in m.html
+        ALERT_SUBJECT.search(m.subject) or JOB_URL.search(m.html)
     ):
         return Classification(kind=EmailKind.JOB_ALERT, confidence=0.9, evidence=m.from_addr)
     body = f"{m.subject}\n{m.text[:4000]}"

@@ -3,7 +3,9 @@ from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage as StdEmail
 from email.utils import format_datetime
 from pathlib import Path
+from typing import Any
 
+import pytest
 from jobradar_core.contracts import JobSource
 from jobradar_core.models import Application, Country, Job, StatusTransition
 from jobradar_core.models import ApplicationStatus as S
@@ -241,3 +243,81 @@ def test_alert_source_contract() -> None:
     from jobradar_core.models import SearchQuery
 
     assert len(list(src.search(SearchQuery(title="x", country=Country.MY)))) == 3
+
+
+@pytest.mark.parametrize(
+    ("sender", "subject", "fixture", "expected", "site"),
+    [
+        (
+            "NodeFlair <hello@mail.nodeflair.com>",
+            "New jobs matching staff engineer",
+            "nodeflair_alert.html",
+            [
+                ("Staff Backend Engineer", "Acme Pay", Country.SG, "SGD 11,000"),
+                ("Lead Platform Engineer", "Beta Labs", Country.MY, None),
+            ],
+            "nodeflair",
+        ),
+        (
+            "MyCareersFuture <noreply@mycareersfuture.gov.sg>",
+            "New jobs for your saved search",
+            "mcf_alert.html",
+            [
+                ("Engineering Manager", "GAMMA TECH PTE. LTD.", Country.SG, "$12,000"),
+                ("Principal Software Engineer", "DELTA SYSTEMS PTE. LTD.", Country.SG, None),
+            ],
+            "mycareersfuture",
+        ),
+        (
+            "Indeed <alert@indeed.com>",
+            "Engineering manager jobs in Malaysia",
+            "indeed_alert.html",
+            [
+                ("Senior Engineering Manager", "Epsilon Bhd", Country.MY, "RM 20,000"),
+                ("Tech Lead (Remote)", "Zeta Digital", Country.MY, None),
+            ],
+            "indeed",
+        ),
+        (
+            "Glints <no-reply@glints.com>",
+            "Jobs for you",
+            "glints_alert.html",
+            [
+                ("Head of Engineering", "Theta Commerce Sdn Bhd", Country.MY, "MYR 25,000"),
+                ("Lead Engineer", "Iota Labs", Country.MY, None),
+            ],
+            "glints",
+        ),
+        (
+            "Hiredly <jobs@hiredly.com>",
+            "Jobs picked for you",
+            "hiredly_alert.html",
+            [
+                ("Staff Engineer", "Kappa Solutions", Country.MY, "RM 14,000"),
+                ("Engineering Lead", "Lambda Group", Country.MY, None),
+            ],
+            "hiredly",
+        ),
+    ],
+)
+def test_more_alert_senders(
+    sender: str, subject: str, fixture: str, expected: list[tuple[Any, ...]], site: str
+) -> None:
+    m = msg(sender, subject, html=(FX / fixture).read_text())
+    assert classify_rules(m).kind is EmailKind.JOB_ALERT
+    jobs = parse_alert(m)
+    got = [
+        (j.title, j.company, j.country_hint, (j.salary_text or "")[: len(e[3] or "")] or None)
+        for j, e in zip(jobs, expected, strict=False)
+    ]
+    assert got == expected
+    assert all(j.external_id.startswith(f"{site}:") for j in jobs)
+    assert all("utm_" not in j.url and "tk=" not in j.url for j in jobs)
+
+
+def test_indeed_alert_urls_keep_only_the_job_key() -> None:
+    m = msg("Indeed <alert@indeed.com>", "jobs", html=(FX / "indeed_alert.html").read_text())
+    assert [j.url for j in parse_alert(m)] == [
+        "https://malaysia.indeed.com/viewjob?jk=1a2b3c4d5e6f7a8b",
+        "https://malaysia.indeed.com/viewjob?jk=9f8e7d6c5b4a3921",
+    ]

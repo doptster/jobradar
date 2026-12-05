@@ -71,6 +71,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   let picks: TopPick[] = [];
   let onboarded = true;
   let boardsFound = 0;
+  let learned = 0;
+  let similar = 0;
   let prefsCur: string | null = null;
   let error: string | null = null;
   try {
@@ -83,6 +85,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     if (lastVisit) news = await api<WhatsNew>(`/jobs/summary?since=${encodeURIComponent(lastVisit)}`).catch(() => null);
     const prefs = await api<PrefsOut>("/preferences").catch(() => null);
     boardsFound = (await api<unknown[]>("/boards/suggestions").catch(() => [])).length;
+    learned = (await api<unknown[]>("/discover/titles").catch(() => [])).length;
+    similar = (await api<unknown[]>("/discover/companies").catch(() => [])).length;
     onboarded = prefs?.onboarded ?? true;
     prefsCur = prefs?.preferences.search.salary.currency ?? null;
   } catch (e) {
@@ -123,6 +127,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <p className="mt-3 text-sm">
           <Link href="/settings#boards-found" className="text-accent underline">Job boards found for {boardsFound} compan{boardsFound === 1 ? "y" : "ies"} you&apos;ve seen</Link>
           <span className="text-fg-muted">: watch them to get all their jobs.</span>
+        </p>
+      )}
+      {(learned > 0 || similar > 0) && (
+        <p className="mt-2 text-sm" id="discover-line">
+          <Link href="/tuning#discover" className="text-accent underline">
+            {[learned > 0 && `${learned} title${learned === 1 ? "" : "s"}`, similar > 0 && `${similar} compan${similar === 1 ? "y" : "ies"}`].filter(Boolean).join(" and ")} like the jobs you saved
+          </Link>
+          <span className="text-fg-muted">: add them to find more.</span>
         </p>
       )}
       {sp.welcome && stats?.last_crawl && !stats.last_crawl.finished_at && (

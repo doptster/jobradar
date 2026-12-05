@@ -51,6 +51,9 @@ sources:
   #   countries: [my, sg]
   # successfactors:                    # career sites like careers.<company>.com/job/...
   #   boards: [careers.alliancebank.com.my]
+  # Remote jobs open to Malaysia/APAC/worldwide, from Remotive's public API (credited and
+  # linked back, as its terms ask; ~2 requests a crawl). `country` = where you'd work from.
+  remote_boards: { enabled: false, categories: [software-dev, devops], country: MY }
   web_search: { enabled: false, max_queries: 6 }  # Claude web search; needs ANTHROPIC_API_KEY
   email_alerts: { enabled: false }     # jobs from LinkedIn/JobStreet alert emails (see email:)
   # Opt-in scrapers (LinkedIn/Indeed via python-jobspy). These sites' Terms of Service

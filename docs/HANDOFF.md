@@ -1,3 +1,41 @@
+# Run #13, Phase J: 5 Dec 2026 (more channels in: alert emails, remote jobs, similar companies, titles)
+
+- **More job-alert emails are read.** As well as LinkedIn and JobStreet, JobRadar now reads
+  alerts from Indeed, NodeFlair, Glints, Hiredly and MyCareersFuture. It keeps the pay line
+  when there is one, and strips tracking from links (an Indeed link keeps only its job key).
+  - **"Where to subscribe"** (Settings → Email): links to each site, one line on where its
+    alert button is, and your own search titles as the keywords to use.
+  - **The parsers are tested on made-up emails** in each sender's layout. Real emails may
+    differ: if one of them doesn't come through, forward me an example with personal details
+    removed.
+- **Remote jobs** (Settings → Companies → "Also look at remote jobs…", off by default):
+  - Reads Remotive's public job feed (software and DevOps). It keeps only jobs open to
+    Malaysia, Asia, APAC or anywhere, and drops "US only" or "Europe" ones.
+  - **Remotive's terms:** credit Remotive and link to its page (every job does), fetch at
+    most about 4 times a day (a crawl makes 2 requests), and don't pass the jobs on to other
+    job boards. Its listings are 24 hours late.
+  - **We Work Remotely is left out:** I couldn't confirm its terms allow this.
+  - **Not tested live:** this cloud session can't reach remotive.com. The tests use a sample
+    in Remotive's documented format. The first real crawl will confirm it.
+- **More like the jobs you saved** (Tuning, and a link on the Jobs page when there's
+  something to show):
+  - **Companies:** ones you don't watch, ranked by how much their jobs read like the ones on
+    your tracker. A rare shared field (payments, say) counts for more than a common one (data).
+    Each says why, e.g. "its 'Lead Software Engineer, Infrastructure Platforms' reads like
+    'Staff Software Engineer', which you saved (39% alike)". Recruiters are skipped.
+  - **Titles:** titles that 2 or more of your saved jobs share and your search doesn't cover.
+    "Add to search titles" adds one; titles you turned off in Tuning aren't suggested again.
+- **Checked live** on the snapshot app: 10 similar companies with reasons, the subscribe
+  guide, the remote toggle, desktop and 390px, no console errors.
+- **Preview:** unchanged. These need the crawl, your mailbox or your tracker's history.
+- **Code:**
+  - `email-ingest/alerts.py` and `classify.py`
+  - new package `packages/sources/sources-remote` (source `remote_boards`)
+  - `orchestrator/discover.py`; API `GET /discover/companies` and `/discover/titles`
+  - web: `components/AlertGuide.tsx` and `DiscoverCard.tsx`
+
+---
+
 # Run #13, Phase I: 5 Dec 2026 (more Malaysian employers: Workday, SuccessFactors, a starter list)
 
 - **Two new kinds of company job board.** Many big employers in Malaysia (Intel, HP, Micron,

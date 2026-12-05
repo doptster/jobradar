@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertGuide } from "./AlertGuide";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { getTitleFits, savePreferences, startFirstCrawl, suggestFromResume, syncEmail, testEmail, verifyBoard } from "@/lib/actions";
@@ -320,6 +321,8 @@ export function PrefsEditor({ initial, known, starter, mode, hasResume = false }
               </div>
             );
           })()}
+          <label className="flex items-start gap-2 text-sm" id="remote-boards"><input type="checkbox" className="mt-1" checked={p.sources.remote_boards?.enabled ?? false} onChange={(e) => set((d) => { d.sources.remote_boards = { categories: ["software-dev", "devops"], country: (d.search.regions[0]?.country ?? "MY").toUpperCase(), ...(d.sources.remote_boards ?? {}), enabled: e.target.checked }; })} />
+            <span>Also look at remote jobs open to Malaysia, Asia or anywhere <span className="block text-xs text-fg-muted">From Remotive&apos;s public job feed (software and DevOps), credited and linked back as its terms ask. Jobs limited to the US or Europe are left out. Free; no key needed.</span></span></label>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={p.sources.web_search?.enabled ?? false} onChange={(e) => set((d) => { d.sources.web_search = { max_queries: 6, ...(d.sources.web_search ?? {}), enabled: e.target.checked }; })} />
             <span>Also search the web with Claude for postings on company career pages <span className="block text-xs text-fg-muted">Needs an Anthropic API key on the server. Up to {Number(p.sources.web_search?.max_queries ?? 6)} searches per crawl, roughly US$0.02–0.05 each. Only links Claude actually found in search results are kept.</span></span></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sources.mycareersfuture?.enabled ?? false} onChange={(e) => set((d) => { d.sources.mycareersfuture = { ...(d.sources.mycareersfuture ?? {}), enabled: e.target.checked }; })} /> MyCareersFuture (Singapore job board)</label>
@@ -345,7 +348,7 @@ export function PrefsEditor({ initial, known, starter, mode, hasResume = false }
     ...(mode === "settings" ? [{
       key: "email", label: "Email",
       node: (
-        <Section title="Email" hint="Reads your mailbox read-only every 30 minutes. Interview invites, rejections and offers become suggested tracker updates; job-alert emails (LinkedIn, JobStreet) become jobs. Nothing is sent, moved or deleted.">
+        <Section title="Email" hint="Reads your mailbox read-only every 30 minutes. Interview invites, rejections and offers become suggested tracker updates; job-alert emails (LinkedIn, JobStreet, Indeed, NodeFlair, Glints, Hiredly, MyCareersFuture) become jobs. Nothing is sent, moved or deleted.">
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.email.enabled} onChange={(e) => set((d) => { d.email.enabled = e.target.checked; })} /> Connect my mailbox</label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">IMAP server<input className={`${input} mt-1 w-full`} value={p.email.host} onChange={(e) => set((d) => { d.email.host = e.target.value.trim(); })} /></label>
@@ -354,8 +357,9 @@ export function PrefsEditor({ initial, known, starter, mode, hasResume = false }
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sources.email_alerts?.enabled ?? false} onChange={(e) => set((d) => { d.sources.email_alerts = { ...(d.sources.email_alerts ?? {}), enabled: e.target.checked, host: d.email.host, username: d.email.username }; })} /> Import jobs from job-alert emails at each crawl</label>
           <p className="text-xs text-fg-muted">
             The password is never stored here. Put an <b>app password</b> in the server&apos;s <code>.env</code> as <code>{p.email.password_env}</code>.
-            For Gmail: Google Account → Security → 2-Step Verification → App passwords. Then subscribe to JobStreet and LinkedIn job alerts for your titles, and they&apos;ll flow in.
+            For Gmail: Google Account → Security → 2-Step Verification → App passwords.
           </p>
+          <AlertGuide titles={p.search.titles} />
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-2" disabled={pending}
               onClick={() => start(async () => { const r = await testEmail(); setMailMsg({ ok: r.ok, text: r.ok ? `Connected: ${r.messages} messages in the folder.` : (r.error ?? "Failed") }); })}>Test connection</button>
