@@ -34,7 +34,8 @@ _RECRUITER_TEXT = re.compile(
 )
 _RECRUITER_NAME = re.compile(
     r"\b(recruit\w*|consult\w*|search|talent|staffing|headhunt\w*|hays|randstad|persol|"
-    r"michael page|robert walters|adecco|manpower|kelly services|hudson|morgan mckinley|links international|"
+    r"michael page|robert walters|adecco|manpower|kelly services|hudson|morgan mckinley|"
+    r"links international|"
     r"achieve career|talent\w*|ikas|kerry consulting|people ?search)\b",
     re.I,
 )
