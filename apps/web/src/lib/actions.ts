@@ -415,3 +415,22 @@ export async function applyFeedbackSuggestion(formData: FormData) {
   await apiFetch("/feedback/suggestions/apply", json({ id: String(formData.get("id")) }));
   revalidatePath("/", "layout");
 }
+
+export type PasswordState = { source: "env" | "saved" | null; env: string };
+
+export async function emailPasswordStatus(): Promise<PasswordState> {
+  const res = await apiFetch(`/email/password`);
+  return res.json();
+}
+
+// Write-only: the password goes to the API and is saved encrypted; it never comes back.
+export async function saveEmailPassword(password: string): Promise<PasswordState & { error?: string }> {
+  const res = await apiFetch(`/email/password`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) });
+  if (!res.ok) return { source: null, env: "", error: "Enter the whole app password." };
+  return res.json();
+}
+
+export async function removeEmailPassword(): Promise<PasswordState> {
+  const res = await apiFetch(`/email/password`, { method: "DELETE" });
+  return res.json();
+}

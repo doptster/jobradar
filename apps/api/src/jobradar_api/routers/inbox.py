@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-import os
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from jobradar_orchestrator import accept_suggestion, dismiss_suggestion, sync_mailbox
 from jobradar_orchestrator.email_sync import mailbox_from_config
-from jobradar_storage import DocumentRepo
+from jobradar_storage import (
+    EMAIL_PASSWORD,
+    DocumentRepo,
+    SecretStore,
+    email_password,
+    email_password_source,
+)
 from jobradar_storage.db import EmailEventRow
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from ..deps import ConfigDep, LLMDep, SessionDep
@@ -75,17 +80,42 @@ def email_status(s: SessionDep, cfg: ConfigDep) -> EmailStatus:
     pending = len(list(s.scalars(select(EmailEventRow.id).where(EmailEventRow.state == "pending"))))
     return EmailStatus(
         enabled=e.enabled,
-        configured=bool(e.host and e.username and os.environ.get(e.password_env)),
+        configured=bool(e.host and e.username and email_password(cfg, s)),
         username=e.username,
         last_sync=ck.get("at"),
         pending=pending,
     )
 
 
+class PasswordIn(BaseModel):
+    password: str = Field(min_length=4, max_length=200)
+
+
+@router.get("/email/password")
+def password_status(s: SessionDep, cfg: ConfigDep) -> dict[str, object]:
+    """Whether a mailbox password is set, and where from. Never returns the password."""
+    return {"source": email_password_source(cfg, s), "env": cfg.email.password_env}
+
+
+@router.put("/email/password")
+def save_password(body: PasswordIn, s: SessionDep, cfg: ConfigDep) -> dict[str, object]:
+    """Save the app password from Settings, encrypted. Write-only."""
+    SecretStore(s).set(EMAIL_PASSWORD, body.password.strip())
+    s.commit()
+    return {"source": email_password_source(cfg, s), "env": cfg.email.password_env}
+
+
+@router.delete("/email/password")
+def remove_password(s: SessionDep, cfg: ConfigDep) -> dict[str, object]:
+    SecretStore(s).delete(EMAIL_PASSWORD)
+    s.commit()
+    return {"source": email_password_source(cfg, s), "env": cfg.email.password_env}
+
+
 @router.post("/email/test")
-def email_test(cfg: ConfigDep) -> dict[str, object]:
+def email_test(s: SessionDep, cfg: ConfigDep) -> dict[str, object]:
     try:
-        n = mailbox_from_config(cfg).test()
+        n = mailbox_from_config(cfg, s).test()
     except Exception as e:  # login failure, network, missing password
         detail = str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"
         return {"ok": False, "error": ("Not connected: " + detail)[:300]}

@@ -257,6 +257,7 @@ def send_digest(
     """Send this week's digest unless it's off, already sent this week, or there's nothing new.
     `force` (the Settings test button) skips those checks."""
     from jobradar_notify import NotifyError, notifier_from_config
+    from jobradar_storage import email_password
 
     now = now or utcnow()
     if not force:
@@ -269,7 +270,9 @@ def send_digest(
     if d.empty and not force:
         return SendResult(sent=False, reason="Nothing new since the last digest.")
     try:
-        (notifier or notifier_from_config(cfg)).send(d.subject, d.text, d.html)
+        (notifier or notifier_from_config(cfg, email_password(cfg, s))).send(
+            d.subject, d.text, d.html
+        )
     except NotifyError as e:
         return SendResult(sent=False, reason=str(e))
     if not force:

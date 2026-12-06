@@ -41,7 +41,14 @@ from jobradar_core.models import (
     company_key,
     utcnow,
 )
-from jobradar_storage import ApplicationRepo, DocumentRepo, FitScoreRepo, JobFilter, JobRepo
+from jobradar_storage import (
+    ApplicationRepo,
+    DocumentRepo,
+    FitScoreRepo,
+    JobFilter,
+    JobRepo,
+    email_password,
+)
 from jobradar_storage.db import CrawlRunRow
 from sqlalchemy.orm import Session
 
@@ -275,6 +282,7 @@ class CrawlPipeline:
                     "host": e.host,
                     "username": e.username,
                     "password_env": e.password_env,
+                    "password": email_password(self.cfg, self.s),
                     "folder": e.folder,
                     **{k: v for k, v in opts.items() if v},
                 }

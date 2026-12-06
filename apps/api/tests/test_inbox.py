@@ -121,3 +121,12 @@ def test_sync_then_accept_and_dismiss(tmp_path: Path, monkeypatch: pytest.Monkey
     st = c.get("/email/status").json()
     assert st["pending"] == 0 and st["last_sync"] and st["configured"] is False
     assert c.post("/email/test").json()["ok"] is False  # no password configured
+    # the app password can be saved from Settings; it's write-only
+    monkeypatch.setenv("JOBRADAR_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("JOBRADAR_IMAP_PASSWORD", raising=False)
+    assert c.get("/email/password").json()["source"] is None
+    r = c.put("/email/password", json={"password": "abcd efgh ijkl mnop"})
+    assert r.json() == {"source": "saved", "env": "JOBRADAR_IMAP_PASSWORD"}
+    assert "abcd" not in c.get("/email/password").text  # never sent back
+    assert c.put("/email/password", json={"password": ""}).status_code == 422
+    assert c.delete("/email/password").json()["source"] is None

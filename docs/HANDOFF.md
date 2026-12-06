@@ -1,3 +1,24 @@
+# 6 Dec 2026: run in the browser (Codespaces); app password saved from Settings
+
+- **GitHub Codespaces:** `.devcontainer/` installs and builds on create, then starts the
+  API, the scheduler and the web app on every start, with SQLite in `data/`. Guide:
+  `docs/CODESPACES.md`. Tried here by running both scripts in a fresh clone as a codespace
+  would: it installs, starts and serves. I couldn't run a real codespace from here.
+  - Forms are allowed only from the codespace's own address
+    (`JOBRADAR_ALLOWED_ORIGINS`); I replayed a real form request from other addresses and
+    they're refused.
+  - A Codespaces secret `GOOGLE_PASSWORD` is used as the mailbox password if present.
+- **App password from Settings → Email:**
+  - **Write-only:** shows "Saved ✓" with Replace and Remove, and is never sent back.
+  - **Encrypted at rest:** Fernet, with the key in `data/secret.key` (mode 600) or
+    `$JOBRADAR_SECRET_KEY`.
+  - **`.env` still wins** over a saved password.
+  - **Used everywhere:** email sync, the alert import at crawl time, the weekly digest email,
+    and Test connection.
+  - **API:** `GET/PUT/DELETE /email/password`.
+
+---
+
 # 5 Dec 2026, after Run #13: email reads only job mail; Gmail setup steps
 
 - **Only emails that look job-related are opened** (Settings → Email, on by default,

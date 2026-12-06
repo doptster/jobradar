@@ -91,7 +91,7 @@ class TelegramNotifier:
             raise NotifyError(f"Telegram refused the message ({r.status_code} {why})".strip())
 
 
-def notifier_from_config(cfg: AppConfig) -> Notifier:
+def notifier_from_config(cfg: AppConfig, email_password: str | None = None) -> Notifier:
     n = cfg.notify
     if n.channel == "telegram":
         return TelegramNotifier(os.environ.get(n.telegram_token_env, ""), n.telegram_chat_id)
@@ -99,6 +99,6 @@ def notifier_from_config(cfg: AppConfig) -> Notifier:
         n.smtp_host,
         n.smtp_port,
         cfg.email.username,
-        os.environ.get(cfg.email.password_env, ""),
+        email_password or os.environ.get(cfg.email.password_env, ""),
         n.email_to or cfg.email.username,
     )

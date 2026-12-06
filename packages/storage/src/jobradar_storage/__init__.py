@@ -12,8 +12,10 @@ from .repositories import (
     ScoredJob,
     load_effective_config,
 )
+from .secrets import EMAIL_PASSWORD, SecretStore, email_password, email_password_source
 
 __all__ = [
+    "EMAIL_PASSWORD",
     "ApplicationRepo",
     "Base",
     "CrawlRunRepo",
@@ -22,6 +24,9 @@ __all__ = [
     "JobFilter",
     "JobRepo",
     "ScoredJob",
+    "SecretStore",
+    "email_password",
+    "email_password_source",
     "load_effective_config",
     "make_engine",
     "make_session_factory",

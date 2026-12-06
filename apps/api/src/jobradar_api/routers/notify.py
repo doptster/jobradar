@@ -8,6 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter
 from jobradar_core.models import utcnow
 from jobradar_orchestrator.digest import SendResult, gather, last_sent, send_digest
+from jobradar_storage import email_password
 from pydantic import BaseModel
 
 from ..deps import ConfigDep, SessionDep
@@ -40,7 +41,8 @@ def preview(s: SessionDep, cfg: ConfigDep) -> DigestOut:
         else cfg.email.password_env
     )
     return DigestOut(
-        secret_set=bool(os.environ.get(env)),
+        secret_set=bool(os.environ.get(env))
+        or (cfg.notify.channel != "telegram" and bool(email_password(cfg, s))),
         secret_env=env,
         since=d.since,
         last_sent=last_sent(s),

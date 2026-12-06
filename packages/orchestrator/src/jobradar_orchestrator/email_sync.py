@@ -7,7 +7,6 @@ accepts or dismisses them (`accept_suggestion`).
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -39,13 +38,17 @@ class SyncResult:
     errors: list[str] = field(default_factory=list)
 
 
-def mailbox_from_config(cfg: AppConfig) -> Any:
+def mailbox_from_config(cfg: AppConfig, s: Session | None = None) -> Any:
     from jobradar_email import ImapMailbox
+    from jobradar_storage import email_password
 
     e = cfg.email
-    password = os.environ.get(e.password_env, "")
+    password = email_password(cfg, s)
     if not (e.host and e.username and password):
-        raise ValueError(f"set email.host, email.username and ${e.password_env}")
+        raise ValueError(
+            "set your email address and the app password (Settings > Email, or "
+            f"${e.password_env} in .env)"
+        )
     return ImapMailbox(e.host, e.username, password, e.folder)
 
 
@@ -53,7 +56,7 @@ def sync_mailbox(cfg: AppConfig, s: Session, mailbox: Any = None, llm: Any = Non
     from jobradar_email import EmailKind, classify, looks_job_related, suggest
 
     res = SyncResult()
-    mailbox = mailbox or mailbox_from_config(cfg)
+    mailbox = mailbox or mailbox_from_config(cfg, s)
     docs = DocumentRepo(s)
     since_uid = int((docs.latest("email_checkpoint") or {}).get("uid", 0))
     apps = ApplicationRepo(s).list()

@@ -228,3 +228,38 @@ def test_open_long_counts_only_against_what_is_usual() -> None:
     rows += [(company_key("Solo"), now - timedelta(weeks=30)), ("x", now - timedelta(weeks=1))]
     usual = usual_open_weeks(rows, now)
     assert usual["okx"] == 25 and usual["solo"] == usual[""] == 25  # few jobs: the market's
+
+
+def test_saved_secret_is_encrypted_and_env_wins(
+    session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from jobradar_storage import EMAIL_PASSWORD, SecretStore, email_password, email_password_source
+    from jobradar_storage.db import DocumentRow
+
+    monkeypatch.setenv("JOBRADAR_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("JOBRADAR_SECRET_KEY", raising=False)
+    monkeypatch.delenv("JOBRADAR_IMAP_PASSWORD", raising=False)
+    cfg = SimpleNamespace(email=SimpleNamespace(password_env="JOBRADAR_IMAP_PASSWORD"))
+    store = SecretStore(session)
+    assert email_password(cfg, session) == "" and email_password_source(cfg, session) is None
+    store.set(EMAIL_PASSWORD, "abcdefghijklmnop")
+    session.commit()
+    stored = " ".join(str(r.data) for r in session.query(DocumentRow).all())
+    assert "abcdefghijklmnop" not in stored  # only ciphertext in the database
+    key = tmp_path / "data" / "secret.key"
+    assert key.exists() and (key.stat().st_mode & 0o777) == 0o600
+    assert email_password(cfg, session) == "abcdefghijklmnop"
+    assert email_password_source(cfg, session) == "saved"
+    monkeypatch.setenv("JOBRADAR_IMAP_PASSWORD", "from-env")
+    assert (
+        email_password(cfg, session) == "from-env" and email_password_source(cfg, session) == "env"
+    )
+    monkeypatch.delenv("JOBRADAR_IMAP_PASSWORD")
+    key.write_bytes(b"x" * 10)  # lost or changed key: treated as not saved, no crash
+    key.unlink()
+    assert store.get(EMAIL_PASSWORD) is None
+    store.set(EMAIL_PASSWORD, "again")
+    store.delete(EMAIL_PASSWORD)
+    assert email_password(cfg, session) == ""

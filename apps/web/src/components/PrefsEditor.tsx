@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertGuide } from "./AlertGuide";
+import { EmailPasswordBox } from "./EmailPasswordBox";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { getTitleFits, savePreferences, startFirstCrawl, suggestFromResume, syncEmail, testEmail, verifyBoard } from "@/lib/actions";
@@ -354,6 +355,7 @@ export function PrefsEditor({ initial, known, starter, mode, hasResume = false }
             <label className="text-sm">IMAP server<input className={`${input} mt-1 w-full`} value={p.email.host} onChange={(e) => set((d) => { d.email.host = e.target.value.trim(); })} /></label>
             <label className="text-sm">Email address<input className={`${input} mt-1 w-full`} value={p.email.username} onChange={(e) => set((d) => { d.email.username = e.target.value.trim(); })} /></label>
           </div>
+          <EmailPasswordBox />
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sources.email_alerts?.enabled ?? false} onChange={(e) => set((d) => { d.sources.email_alerts = { ...(d.sources.email_alerts ?? {}), enabled: e.target.checked, host: d.email.host, username: d.email.username }; })} /> Import jobs from job-alert emails at each crawl</label>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={p.email.job_mail_only ?? true} onChange={(e) => set((d) => { d.email.job_mail_only = e.target.checked; })} />
             <span>Only open emails that look job-related <span className="text-fg-muted">(recommended)</span>
@@ -363,10 +365,10 @@ export function PrefsEditor({ initial, known, starter, mode, hasResume = false }
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-fg-muted">
               <li>Turn on <b>2-Step Verification</b> in your Google Account (Security). App passwords only appear once it&apos;s on.</li>
               <li>Open <a className="text-accent" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">myaccount.google.com/apppasswords</a>, name it “JobRadar” and create it. Google shows a 16-letter password once.</li>
-              <li>Put it in the server&apos;s <code>.env</code> as <code>{p.email.password_env}=</code> followed by the password (spaces don&apos;t matter), then restart: <code>docker compose up -d</code>. <code>scripts/setup.sh</code> asks for it too.</li>
+              <li>Paste it into <b>App password</b> above and press <b>Save password</b> (spaces don&apos;t matter). Running your own server? You can put it in <code>.env</code> as <code>{p.email.password_env}</code> instead.</li>
               <li>Here: tick <b>Connect my mailbox</b>, enter your Gmail address, Save, then <b>Test connection</b>.</li>
             </ol>
-            <p className="mt-2 text-xs text-fg-muted">The password is never stored in JobRadar&apos;s database or shown here. To revoke access at any time, delete the app password on the same Google page. Other providers (Outlook, Fastmail) work the same way with their IMAP server and an app password.</p>
+            <p className="mt-2 text-xs text-fg-muted">The password is saved encrypted and never shown again. To revoke access at any time, delete the app password on the same Google page. Other providers (Outlook, Fastmail) work the same way with their IMAP server and an app password.</p>
           </details>
           <AlertGuide titles={p.search.titles} />
           <div className="flex flex-wrap items-center gap-2">

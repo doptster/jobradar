@@ -54,6 +54,8 @@ starts and prints the address. Open it, upload your resume, and the first crawl 
   missed while the computer was off. To crawl now: `docker compose exec worker jobradar crawl`.
 - Running it on a PC vs a small cloud server, HTTPS, backups and updates:
   [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
+- **No setup on your computer:** run it in your browser with GitHub Codespaces (free monthly
+  allowance): [docs/CODESPACES.md](docs/CODESPACES.md).
 
 ### Local development
 

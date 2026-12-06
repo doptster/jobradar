@@ -1,0 +1,20 @@
+{
+  // GitHub Codespaces: JobRadar in your browser, nothing to install.
+  // Code -> Codespaces -> Create codespace. JobRadar builds (first time ~5 min) and opens.
+  "name": "JobRadar",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "JobRadar", "onAutoForward": "openBrowser" },
+    "8000": { "label": "JobRadar API (internal)", "onAutoForward": "ignore" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/CODESPACES.md"] }
+  }
+}

@@ -29,6 +29,7 @@ class EmailAlertSource:
         host: str | None = None,
         username: str | None = None,
         password_env: str = "JOBRADAR_IMAP_PASSWORD",
+        password: str | None = None,  # saved in Settings; the env var is the fallback
         folder: str = "INBOX",
         since_days: int = 21,
         mailbox: ImapMailbox | None = None,
@@ -36,7 +37,7 @@ class EmailAlertSource:
     ) -> None:
         self.since_days = since_days
         if mailbox is None:
-            password = os.environ.get(password_env, "")
+            password = password or os.environ.get(password_env, "")
             if not (host and username and password):
                 raise ValueError(
                     f"email_alerts needs email.host, email.username and ${password_env}"

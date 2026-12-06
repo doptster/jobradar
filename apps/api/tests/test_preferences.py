@@ -136,7 +136,7 @@ def test_digest_preview_and_test_send(client: TestClient, monkeypatch: pytest.Mo
         def send(self, subject: str, text: str, html: str | None = None) -> None:
             sent.append(subject)
 
-    monkeypatch.setattr("jobradar_notify.notifier_from_config", lambda cfg: Fake())
+    monkeypatch.setattr("jobradar_notify.notifier_from_config", lambda cfg, pw=None: Fake())
     d = client.get("/notify/digest").json()
     assert d["subject"].startswith("JobRadar this week") and d["last_sent"] is None
     r = client.post("/notify/test").json()
