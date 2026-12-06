@@ -364,6 +364,36 @@ class CrawlRunRepo:
             self.s.scalars(select(CrawlRunRow).order_by(CrawlRunRow.started_at.desc()).limit(n))
         )
 
+    QUIET = timedelta(minutes=15)  # a running crawl saves a heartbeat at least every minute
+
+    @staticmethod
+    def last_heard(r: CrawlRunRow) -> datetime:
+        at = (r.progress or {}).get("at")
+        try:
+            return datetime.fromisoformat(at) if at else r.started_at
+        except ValueError:
+            return r.started_at
+
+    def close_dead(self) -> int:
+        """Finish runs that stopped without saying so (the app restarted mid-crawl, or the
+        crawl stopped responding), so they don't look 'running' and block a new crawl."""
+        now = utcnow()
+        dead = [
+            r
+            for r in self.s.scalars(select(CrawlRunRow).where(CrawlRunRow.finished_at.is_(None)))
+            if now - _aware(self.last_heard(r)) > self.QUIET
+        ]
+        for r in dead:
+            r.finished_at = now
+            r.errors = {
+                **(r.errors or {}),
+                "crawl": "stopped without finishing (the app restarted, or the crawl stopped "
+                "responding). Press Crawl now to run it again.",
+            }
+        if dead:
+            self.s.commit()
+        return len(dead)
+
 
 def _app_from_row(row: ApplicationRow) -> Application:
     return Application(

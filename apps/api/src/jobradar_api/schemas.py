@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from jobradar_core.models import (
     Application,
@@ -90,6 +91,7 @@ class CrawlRunOut(BaseModel):
     discovered: int
     updated: int
     errors: dict[str, str]
+    progress: dict[str, Any] | None = None
 
 
 class Stats(BaseModel):

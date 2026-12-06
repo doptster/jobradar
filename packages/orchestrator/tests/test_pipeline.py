@@ -559,3 +559,38 @@ def test_failed_crawl_is_marked_finished(session: Session, monkeypatch: pytest.M
         p.run()
     run = CrawlRunRepo(session).latest(1)[0]
     assert run.finished_at is not None and "network down" in run.errors["crawl"]
+
+
+def test_crawl_cut_off_by_a_restart_is_closed(session: Session) -> None:
+    from datetime import timedelta
+
+    from jobradar_core.models import utcnow
+    from jobradar_storage import CrawlRunRepo
+    from jobradar_storage.db import CrawlRunRow
+
+    old = utcnow() - timedelta(minutes=40)
+    session.add(CrawlRunRow(id="dead", started_at=old, errors={}))
+    session.add(
+        CrawlRunRow(id="alive", started_at=old, errors={}, progress={"at": utcnow().isoformat()})
+    )
+    session.commit()
+    assert CrawlRunRepo(session).close_dead() == 1
+    dead, alive = session.get(CrawlRunRow, "dead"), session.get(CrawlRunRow, "alive")
+    assert dead is not None and dead.finished_at and "restarted" in dead.errors["crawl"]
+    assert alive is not None and alive.finished_at is None
+
+
+def test_slow_source_is_stopped_and_progress_saved(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from jobradar_orchestrator import pipeline as pl
+    from jobradar_storage import CrawlRunRepo
+
+    p = CrawlPipeline(_cfg(), session)
+    p.source_time_limit = 0.0  # type: ignore[attr-defined]
+    clock = iter(range(0, 10_000, 5))
+    monkeypatch.setattr(pl.time, "monotonic", lambda: float(next(clock)))
+    res = p.run()
+    assert res.errors and all("slow" in v for v in res.errors.values())
+    run = CrawlRunRepo(session).latest(1)[0]
+    assert run.finished_at is not None and (run.progress or {}).get("step") == "done"

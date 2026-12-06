@@ -10,8 +10,24 @@ const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - t(iso)) / 60000));
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 };
-// a run with no finish after 2 hours was cut off (e.g. the codespace went to sleep)
-const stale = (r: CrawlRun) => !r.finished_at && Date.now() - t(r.started_at) > 2 * 3600_000;
+// the API closes runs that stopped responding; this only covers a page left open meanwhile
+const stale = (r: CrawlRun) => !r.finished_at && Date.now() - t(r.progress?.at ?? r.started_at) > 20 * 60_000;
+const SOURCE: Record<string, string> = {
+  mycareersfuture: "MyCareersFuture", greenhouse: "Greenhouse boards", lever: "Lever boards", ashby: "Ashby boards",
+  smartrecruiters: "SmartRecruiters boards", workable: "Workable boards", workday: "Workday boards",
+  successfactors: "SuccessFactors sites", email_alerts: "job-alert emails", remote_boards: "remote job boards", web_search: "web search",
+};
+// "reading MyCareersFuture (2 of 6 sources), 420 jobs so far"
+const doing = (p: CrawlRun["progress"]) => {
+  if (!p?.step) return "";
+  if (p.step === "fetching") {
+    const n = p.found ? `, ${p.found} jobs so far` : "";
+    return p.source ? `reading ${SOURCE[p.source] ?? p.source} (${(p.done ?? 0) + 1} of ${p.total} sources)${n}` : "";
+  }
+  if (p.step === "processing") return `sorting ${p.found ?? 0} jobs`;
+  if (p.step === "scoring") return "scoring jobs against your resume";
+  return "";
+};
 
 // "Crawl now" plus what the crawl is doing: refreshes itself while a crawl runs, then
 // reloads the list when it finishes, and says what was found and which sources failed.
@@ -50,11 +66,11 @@ export function CrawlStatus() {
               <><span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-accent align-middle" aria-hidden /><b>Starting the crawl…</b></>
             ) : running ? (
               <><span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-accent align-middle" aria-hidden />
-                <b>Crawling…</b> started {ago(run.started_at)}. Jobs appear when it finishes; the first crawl takes about 5–15 minutes. This page updates by itself.</>
+                <b>Crawling…</b> started {ago(run.started_at)}{doing(run.progress) ? <>: {doing(run.progress)}</> : null}. Jobs appear when it finishes; the first crawl takes about 5–15 minutes. This page updates by itself.</>
             ) : run && run.finished_at ? (
               <>Last crawl {ago(run.finished_at)}: <b>{run.discovered} new</b>, {run.updated} updated{errors.length ? <>, <span className="text-ok">{errors.length} {errors.length === 1 ? "problem" : "problems"}</span></> : null}.</>
             ) : run && stale(run) ? (
-              <span className="text-ok">The last crawl didn&apos;t finish (it was cut off, e.g. the codespace went to sleep). Press Crawl now to run it again.</span>
+              <span className="text-ok">The last crawl stopped responding. Press Crawl now to run it again.</span>
             ) : (
               <span>No crawl yet. Press <b>Crawl now</b> to find jobs for you.</span>
             )}

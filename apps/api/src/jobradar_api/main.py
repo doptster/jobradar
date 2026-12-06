@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from jobradar_core import __version__
@@ -24,6 +26,11 @@ from .routers import (
     tracker,
     tuning,
 )
+
+# show JobRadar's own progress (e.g. "source mycareersfuture: 157 jobs in 40s") in the API log
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+for noisy in ("httpx", "httpcore"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 
 app = FastAPI(title="JobRadar API", version=__version__)
 app.middleware("http")(require_password)

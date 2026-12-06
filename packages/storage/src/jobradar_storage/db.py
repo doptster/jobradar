@@ -87,6 +87,8 @@ class CrawlRunRow(Base):
     discovered: Mapped[int] = mapped_column(Integer, default=0)
     updated: Mapped[int] = mapped_column(Integer, default=0)
     errors: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # while running: {step, source, done, total, found, at}; `at` is a heartbeat
+    progress: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class FitScoreRow(Base):

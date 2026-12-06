@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -55,6 +56,14 @@ from sqlalchemy.orm import Session
 from .feedback import Feedback, PersonalModel, active_feedback, hidden_reason, train
 
 log = logging.getLogger(__name__)
+
+SOURCE_TIME_LIMIT = 600.0  # s: one slow or blocking site must not hold up the whole crawl
+HEARTBEAT = 20.0  # s between progress saves while a source is being read
+
+
+class _TooSlow(Exception):
+    pass
+
 
 # Remote roles outside the user's countries only count when open to the wider region.
 _OPEN_REGION = re.compile(r"apac|asia|anywhere|global|worldwide|south ?east asia|sea\b", re.I)
@@ -296,22 +305,57 @@ class CrawlPipeline:
             out[key] = registry.create("sources", sc.impl or key, **opts)
         return out
 
+    def _progress(self, **kw: Any) -> None:
+        """Save what a running crawl is doing (and that it's alive) on its run row."""
+        row = getattr(self, "_run_row", None)
+        if row is None:
+            return
+        row.progress = {**(row.progress or {}), **kw, "at": utcnow().isoformat()}
+        self.s.commit()
+
     def fetch(self, res: CrawlResult) -> tuple[list[RawJob], set[str]]:
         titles = self.titles()
         queries = build_queries(self.cfg, titles)
         raws: dict[tuple[str, str], RawJob] = {}
         ok_sources: set[str] = set()
-        for key, src in self.sources().items():
+        srcs = self.sources()
+        limit = getattr(self, "source_time_limit", SOURCE_TIME_LIMIT)
+        self._progress(step="fetching", total=len(srcs), done=0, found=0)
+        for i, (key, src) in enumerate(srcs.items()):
+            t0 = last = time.monotonic()
+            n = 0
+            self._progress(source=key, done=i, found=len(raws))
+
+            def tick(t0: float = t0) -> None:
+                nonlocal last
+                now = time.monotonic()
+                if now - last > HEARTBEAT:
+                    self._progress(found=len(raws))
+                    last = now
+                if now - t0 > limit:
+                    raise _TooSlow
+
             try:
                 qs = queries if src.supports_query else queries[:1]
                 for q in qs:
                     for r in src.search(q):
                         raws[(r.source, r.external_id)] = r
+                        n += 1
+                        tick()
+                    tick()
                 ok_sources.add(src.name)
+            except _TooSlow:
+                log.warning("source %s: stopped after %.0fs", key, time.monotonic() - t0)
+                res.errors[key] = (
+                    f"stopped after {limit / 60:.0f} min (the site is slow); "
+                    f"kept the {n} jobs found so far"
+                )
             except Exception as e:  # one broken source must not kill the run
                 log.exception("source %s failed", key)
                 res.errors[key] = f"{type(e).__name__}: {e}"
+            log.info("source %s: %d jobs in %.0fs", key, n, time.monotonic() - t0)
         res.fetched = len(raws)
+        self._progress(step="processing", source=None, done=len(srcs), found=len(raws))
         return list(raws.values()), ok_sources
 
     def families(self) -> set[str | None]:
@@ -626,6 +670,7 @@ class CrawlPipeline:
         run_row = CrawlRunRow(id=res.run_id, started_at=utcnow(), errors={})
         self.s.add(run_row)
         self.s.commit()  # visible as "running" while the crawl is in progress
+        self._run_row = run_row
         try:
             return self._run(res, run_row)
         except Exception as e:
@@ -687,12 +732,14 @@ class CrawlPipeline:
         if not res.errors and ok_sources:
             res.deactivated = repo.mark_inactive_except({j.fingerprint for j in merged})
 
+        self._progress(step="scoring")
         try:
             res.scored = self.score_all()
         except Exception as e:
             log.exception("scoring failed")
             res.errors["fit_scorer"] = f"{type(e).__name__}: {e}"
         run_row.finished_at = utcnow()
+        run_row.progress = {**(run_row.progress or {}), "step": "done"}
         run_row.discovered, run_row.updated, run_row.errors = (
             res.discovered,
             res.updated,

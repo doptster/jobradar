@@ -1030,3 +1030,8 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   "Crawling… started N min ago", then "Last crawl: N new, M updated, K problems" (with details) and the list
   refreshes. Naive UTC timestamps from the API are parsed as UTC. A crawl that raises is now marked finished
   with `errors.crawl`, so the UI never waits forever.
+- **Crawl progress (follow-up):** `crawl_runs.progress` (migration f6b8d0e2a4c3) holds
+  `{step, source, done, total, found, at}`; `at` is a heartbeat saved at least every 20 s while reading.
+  `CrawlRunRepo.close_dead()` closes runs quiet for 15 min (app restarted mid-crawl), so they don't block
+  Crawl now. Each source is stopped after 10 min (`SOURCE_TIME_LIMIT`), keeping what it found. The API log
+  now shows `source <name>: N jobs in Ns`.

@@ -57,12 +57,8 @@ def _run_crawl() -> None:
 
 @router.post("/crawl", status_code=202)
 def trigger_crawl(bg: BackgroundTasks, s: SessionDep) -> dict[str, str]:
-    running = s.scalar(
-        select(CrawlRunRow).where(
-            CrawlRunRow.finished_at.is_(None),
-            CrawlRunRow.started_at > utcnow() - timedelta(hours=1),
-        )
-    )
+    CrawlRunRepo(s).close_dead()  # a crawl cut off by a restart must not block a new one
+    running = s.scalar(select(CrawlRunRow).where(CrawlRunRow.finished_at.is_(None)))
     if running:
         return {"status": "already running", "run_id": running.id}
     bg.add_task(_run_crawl)
@@ -77,11 +73,13 @@ def _run_out(r: CrawlRunRow) -> CrawlRunOut:
         discovered=r.discovered,
         updated=r.updated,
         errors=r.errors or {},
+        progress=r.progress,
     )
 
 
 @router.get("/crawl/runs", response_model=list[CrawlRunOut])
 def crawl_runs(s: SessionDep) -> list[CrawlRunOut]:
+    CrawlRunRepo(s).close_dead()
     return [_run_out(r) for r in CrawlRunRepo(s).latest()]
 
 
@@ -89,6 +87,7 @@ def crawl_runs(s: SessionDep) -> list[CrawlRunOut]:
 def stats(s: SessionDep) -> Stats:
     active = JobRow.active.is_(True)
     week = utcnow() - timedelta(days=7)
+    CrawlRunRepo(s).close_dead()
     runs = CrawlRunRepo(s).latest(1)
     return Stats(
         active_jobs=s.scalar(select(func.count()).where(active)) or 0,

@@ -31,7 +31,8 @@ export async function saveNotes(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-export type CrawlRun = { id: string; started_at: string; finished_at: string | null; discovered: number; updated: number; errors: Record<string, string> };
+export type CrawlRun = { id: string; started_at: string; finished_at: string | null; discovered: number; updated: number; errors: Record<string, string>;
+  progress?: { step?: string; source?: string | null; done?: number; total?: number; found?: number; at?: string } | null };
 
 export async function crawlNow(): Promise<{ status: string }> {
   const res = await apiFetch("/crawl", { method: "POST" });
