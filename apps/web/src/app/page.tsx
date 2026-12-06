@@ -7,7 +7,8 @@ import { SalaryText } from "@/components/SalaryText";
 import { StatusPill } from "@/components/StatusPill";
 import { Chance } from "@/components/Chance";
 import { WorkAuthBadge } from "@/components/WorkAuthBadge";
-import { crawlNow, trackJob } from "@/lib/actions";
+import { trackJob } from "@/lib/actions";
+import { CrawlStatus } from "@/components/CrawlStatus";
 import { NotForMe } from "@/components/NotForMe";
 import { GhostBadge } from "@/components/GhostBadge";
 import { api, companyHref, salaryOf, since, type FeedbackSummary, type JobPage, type PrefsOut, type SalaryRange, type Stats, type TopPick, type WhatsNew } from "@/lib/api";
@@ -108,17 +109,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           {stats && (
             <p className="mt-1 text-sm text-fg-muted">
               {stats.active_jobs} active · {stats.new_this_week} new this week
-              {stats.last_crawl && <> · last crawl {since(stats.last_crawl.started_at)}{!stats.last_crawl.finished_at && " (running…)"}</>}
             </p>
           )}
         </div>
         <div className="flex gap-2">
         <Link href="/jobs/new" className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Add a job</Link>
-        <form action={crawlNow}>
-          <button className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Crawl now</button>
-        </form>
         </div>
       </header>
+      <CrawlStatus />
 
       {!onboarded && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/40 bg-accent/5 p-4">
@@ -233,7 +231,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           </li>
         ))}
         {page.items.length === 0 && !error && (
-          <li className="p-6 text-center text-sm text-fg-muted">No jobs match. Loosen the filters or click “Crawl now”.</li>
+          <li className="p-6 text-center text-sm text-fg-muted">No jobs match. Loosen the filters, or press “Crawl now” above and wait for it to finish.</li>
         )}
       </ul>
       {page.total > PAGE && (

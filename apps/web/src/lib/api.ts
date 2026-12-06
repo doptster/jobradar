@@ -227,7 +227,7 @@ export type Prefs = {
   profile: { name: string | null; current_title: string | null; current_level: string; years_experience: number | null; skills: string[]; resume_pdf?: string | null };
   search: {
     titles: string[]; expand_titles: boolean; levels: string[]; regions: Region[];
-    salary: { currency: string; min_monthly: number | null; min_currency: string | null; max_monthly: number | null; include_estimated: boolean; include_unknown: boolean };
+    salary: { currency: string; min_monthly: number | null; min_currency: string | null; max_monthly: number | null; include_estimated: boolean; include_unknown: boolean; by_country?: Record<string, { min_monthly: number | null; currency: string | null }> };
     posted_within_days: number; must_have: string[]; nice_to_have: string[];
     exclude_companies: string[]; exclude_keywords: string[];
     top_picks: { min_fit: number; max_age_days: number; limit: number; require_salary: boolean };

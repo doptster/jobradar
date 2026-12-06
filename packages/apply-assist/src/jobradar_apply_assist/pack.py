@@ -81,7 +81,7 @@ relevant project" — pick the single most relevant resume achievement)."""
 def salary_answer(cfg: AppConfig, job: Job) -> Answer | None:
     sp = cfg.search.salary
     est = job.effective_salary(include_estimated=True)
-    anchor = sp.floor()
+    anchor = sp.floor(job.country.value)
     if est and est.max:
         # aim at the upper half of the band when it clears your floor
         anchor = max(anchor or 0, round(((est.p50 or est.min or est.max) + est.max) / 2, -3))

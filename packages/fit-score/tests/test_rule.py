@@ -118,3 +118,20 @@ def test_experience_component_and_gaps() -> None:
     assert fs.gaps[0] == "8+ years of experience (you have 6)" and "go" in fs.gaps
     senior = RuleScorer().score(me.model_copy(update={"years_experience": 12}), PREFS, j)
     assert senior.components["experience"] == 1.0 and senior.score > fs.score
+
+
+def test_country_minimum_applies_to_that_country() -> None:
+    from jobradar_core.config import CountryFloor
+    from jobradar_core.fx import convert
+
+    # SG minimum SGD 12,000 (~MYR 39k) vs an overall minimum of MYR 20,000
+    sal = PREFS.salary.model_copy(update={"by_country": {"SG": CountryFloor(min_monthly=12000)}})
+    prefs = PREFS.model_copy(update={"salary": sal})
+    pay = SalaryRange(currency="MYR", min=25000, max=30000, source=SalarySource.LISTED)
+    sg = RuleScorer().score(ME, prefs, job(country=Country.SG, city="Singapore", salary=pay))
+    my = RuleScorer().score(ME, prefs, job(salary=pay))
+    assert my.components["salary"] == 1.0  # MYR 30k clears the MY (overall) minimum
+    assert sg.components["salary"] == round(30000 / convert(12000, "SGD", "MYR"), 3) or (
+        sg.components["salary"] < 1.0
+    )
+    assert any("Below your SG minimum" in r for r in sg.reasons)

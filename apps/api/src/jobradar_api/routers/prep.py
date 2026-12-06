@@ -532,7 +532,7 @@ def call_prep_route(fingerprint: str, s: SessionDep, cfg: ConfigDep) -> CallPrep
         fit,
         recruiter=is_recruiter(job),
         needs_visa_for=[c.value for c in cfg.tuning.needs_visa_for],
-        floor_mine=cfg.search.salary.floor(),
+        floor_mine=cfg.search.salary.floor(job.country.value),
         my_currency=cfg.search.salary.currency,
         market_band=_market_band(s, job.country.value, job.level.value),
         notes=notes.get("text", ""),

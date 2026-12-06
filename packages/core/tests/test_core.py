@@ -127,3 +127,21 @@ def test_ghost_needs_two_signals() -> None:
     ]
     closed = ghost(Job(**generic, first_seen=now, valid_through=now - timedelta(days=3)), now)
     assert closed and closed.reasons[-1] == "its closing date passed (02 Dec)"
+
+
+def test_salary_floor_per_country() -> None:
+    from jobradar_core.config import CountryFloor, SalaryPref
+    from jobradar_core.fx import convert
+
+    sp = SalaryPref(currency="MYR", min_monthly=15000)
+    assert sp.floor("SG") == 15000 and sp.floor() == 15000  # one minimum everywhere
+    sp = SalaryPref(
+        currency="MYR",
+        min_monthly=15000,
+        by_country={"SG": CountryFloor(min_monthly=12000), "MY": CountryFloor(min_monthly=None)},
+    )
+    assert sp.floor("SG") == convert(12000, "SGD", "MYR")  # SG minimum in SGD by default
+    assert sp.floor("MY") == 15000  # blank: falls back to the overall minimum
+    assert sp.floor("OTHER") == 15000 and sp.country_floor("MY") is None
+    sp.by_country["MY"] = CountryFloor(min_monthly=18000, currency="MYR")
+    assert sp.floor("MY") == 18000

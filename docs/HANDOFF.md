@@ -1020,3 +1020,13 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   internet as is.
 - `HANDOFF.md` screenshots aren't in the repo. Phase 6 adds a demo seed + screenshots for
   the README.
+
+## Minimum pay per country, and a Crawl now that shows progress (6 Dec)
+- **Per-country minimum:** `search.salary.by_country` (`{MY: {min_monthly, currency}}`, currency defaults to
+  that country's own). `SalaryPref.floor(country)` uses the country's minimum when set, else the general one.
+  Used by fit (reason "Below your SG minimum"), Apply now, the apply pack's salary answer and call prep.
+  Edited in Welcome → Where & pay, Settings → Where & pay and Tuning → Your minimum pay (`CountryFloors`).
+- **Crawl now:** `CrawlStatus` under the Jobs header polls `/crawl/runs`: "Starting the crawl…", then
+  "Crawling… started N min ago", then "Last crawl: N new, M updated, K problems" (with details) and the list
+  refreshes. Naive UTC timestamps from the API are parsed as UTC. A crawl that raises is now marked finished
+  with `errors.crawl`, so the UI never waits forever.

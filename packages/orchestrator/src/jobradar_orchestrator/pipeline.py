@@ -626,6 +626,20 @@ class CrawlPipeline:
         run_row = CrawlRunRow(id=res.run_id, started_at=utcnow(), errors={})
         self.s.add(run_row)
         self.s.commit()  # visible as "running" while the crawl is in progress
+        try:
+            return self._run(res, run_row)
+        except Exception as e:
+            # never leave a run looking "running" forever: record how it ended
+            log.exception("crawl failed")
+            self.s.rollback()
+            row = self.s.get(CrawlRunRow, res.run_id)
+            if row is not None:
+                row.finished_at = utcnow()
+                row.errors = {**res.errors, "crawl": f"{type(e).__name__}: {e}"[:300]}
+                self.s.commit()
+            raise
+
+    def _run(self, res: CrawlResult, run_row: CrawlRunRow) -> CrawlResult:
         raws, ok_sources = self.fetch(res)
 
         jobs: list[Job] = []

@@ -108,7 +108,9 @@ class RuleScorer:
 
     @staticmethod
     def salary(prefs: SearchPrefs, job: Job) -> tuple[float, str | None]:
-        floor = prefs.salary.floor()
+        country = job.country.value
+        floor = prefs.salary.floor(country)
+        whose = f"your {country} minimum" if prefs.salary.country_floor(country) else "your minimum"
         sal = job.effective_salary(prefs.salary.include_estimated)
         if floor is None:
             return 1.0, None
@@ -118,7 +120,7 @@ class RuleScorer:
         est = " (estimated)" if sal.source == "estimated" else ""
         if top >= floor:
             return 1.0, f"Pays up to {sal.currency} {top:,.0f}/mo{est}"
-        return max(0.0, top / floor), f"Below your minimum: {sal.currency} {top:,.0f}/mo{est}"
+        return max(0.0, top / floor), f"Below {whose}: {sal.currency} {top:,.0f}/mo{est}"
 
     @staticmethod
     def location(prefs: SearchPrefs, job: Job) -> tuple[float, str | None]:

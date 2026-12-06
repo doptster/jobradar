@@ -544,3 +544,18 @@ def test_personal_model_needs_30_labels_then_nudges() -> None:
     assert 60 < up.score <= 70 and 50 <= down.score < 60
     assert up.reasons[0].startswith("Learned from your 30 choices")
     assert "learned" in up.components
+
+
+def test_failed_crawl_is_marked_finished(session: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    from jobradar_storage import CrawlRunRepo
+
+    p = CrawlPipeline(_cfg(), session)
+
+    def boom(res: object) -> object:
+        raise RuntimeError("network down")
+
+    monkeypatch.setattr(p, "fetch", boom)
+    with pytest.raises(RuntimeError):
+        p.run()
+    run = CrawlRunRepo(session).latest(1)[0]
+    assert run.finished_at is not None and "network down" in run.errors["crawl"]

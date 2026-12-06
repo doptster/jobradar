@@ -31,9 +31,18 @@ export async function saveNotes(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function crawlNow() {
-  await api("/crawl", { method: "POST" });
-  revalidatePath("/");
+export type CrawlRun = { id: string; started_at: string; finished_at: string | null; discovered: number; updated: number; errors: Record<string, string> };
+
+export async function crawlNow(): Promise<{ status: string }> {
+  const res = await apiFetch("/crawl", { method: "POST" });
+  return res.json().catch(() => ({ status: res.ok ? "started" : "failed" }));
+}
+
+export async function latestCrawl(): Promise<CrawlRun | null> {
+  const res = await apiFetch("/crawl/runs");
+  if (!res.ok) return null;
+  const runs = (await res.json()) as CrawlRun[];
+  return runs[0] ?? null;
 }
 
 export async function uploadResume(formData: FormData): Promise<{ error?: string }> {

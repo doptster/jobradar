@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { previewTuning, saveTuning } from "@/lib/actions";
 import type { Choice, DealChoice, Prefs, TuningOut, TuningPreview, VisaChoice } from "@/lib/api";
+import { CountryFloors } from "./CountryFloors";
 import { Tags, input } from "./PrefsEditor";
 
 const CHOICES: { v: Choice; label: string; hint: string }[] = [
@@ -112,6 +113,7 @@ export function TuningEditor({ initial, search }: { initial: TuningOut; search: 
               <span className="pb-2 text-fg-muted">≈ {pay.currency} {Math.round(convert(pay.min_monthly, pay.min_currency ?? pay.currency, pay.currency)).toLocaleString()}</span>
             )}
           </div>
+          <div className="mt-3"><CountryFloors countries={search.regions.map((r) => r.country)} value={pay.by_country ?? {}} input={input} onChange={(v) => setPay({ ...pay, by_country: v })} /></div>
           <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={pay.include_estimated} onChange={(e) => setPay({ ...pay, include_estimated: e.target.checked })} /> Use estimated pay when a job doesn&apos;t list it</label>
           <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" checked={picks.require_salary} onChange={(e) => setPicks({ ...picks, require_salary: e.target.checked })} /> Apply now: only jobs whose pay is known to clear my minimum</label>
         </section>

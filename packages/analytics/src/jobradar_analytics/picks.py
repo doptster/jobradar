@@ -29,7 +29,6 @@ def top_picks(
     """Jobs that clear every bar, best first. Never relaxes the bar to fill the list."""
     now = now or datetime.now(UTC)
     rules = prefs.top_picks
-    floor = prefs.salary.floor()
     out: list[tuple[float, Pick]] = []
     for job, fit in scored:
         if fit is None or fit.hidden or fit.score < rules.min_fit or job.fingerprint in tracked:
@@ -41,6 +40,7 @@ def top_picks(
             continue
         sal = job.effective_salary(prefs.salary.include_estimated)
         top = (sal.max or sal.min) if sal else None
+        floor = prefs.salary.floor(job.country.value)
         if floor and top is not None and top < floor:
             continue
         if floor and top is None and rules.require_salary:

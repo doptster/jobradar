@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertGuide } from "./AlertGuide";
+import { CountryFloors } from "./CountryFloors";
 import { EmailPasswordBox } from "./EmailPasswordBox";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -246,6 +247,8 @@ export function PrefsEditor({ initial, known, starter, mode, hasResume = false }
             <label className="text-sm">Minimum per month<input type="number" step={1000} min={0} className={`${input} mt-1 block w-44`} value={p.search.salary.min_monthly ?? ""} onChange={(e) => set((d) => { d.search.salary.min_monthly = e.target.value === "" ? null : +e.target.value; })} /></label>
             <label className="text-sm">in<select className={`${input} mt-1 block`} value={p.search.salary.min_currency ?? p.search.salary.currency} onChange={(e) => set((d) => { d.search.salary.min_currency = e.target.value; })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
           </div>
+          <CountryFloors countries={p.search.regions.map((r) => r.country)} value={p.search.salary.by_country ?? {}} input={input}
+            onChange={(v) => set((d) => { d.search.salary.by_country = v; })} />
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.search.salary.include_estimated} onChange={(e) => set((d) => { d.search.salary.include_estimated = e.target.checked; })} /> Use estimated salaries when a job doesn&apos;t list one</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.search.salary.include_unknown} onChange={(e) => set((d) => { d.search.salary.include_unknown = e.target.checked; })} /> Keep jobs with no salary information</label>
         </Section>
@@ -441,7 +444,8 @@ export function PrefsEditor({ initial, known, starter, mode, hasResume = false }
             <li><b>Titles:</b> {p.search.titles.join(", ") || "none"}{p.search.expand_titles && " (+ related titles)"}</li>
             <li><b>Levels:</b> {p.search.levels.join(", ") || "any"}</li>
             <li><b>Where:</b> {p.search.regions.map((r) => `${r.country}${r.cities.length ? ` (${r.cities.join(", ")})` : ""}${r.remote ? ", remote OK" : ""}`).join("; ")}</li>
-            <li><b>Pay floor:</b> {p.search.salary.min_monthly ? `${p.search.salary.min_currency ?? p.search.salary.currency} ${p.search.salary.min_monthly.toLocaleString()}/month` : "none"}</li>
+            <li><b>Pay floor:</b> {p.search.salary.min_monthly ? `${p.search.salary.min_currency ?? p.search.salary.currency} ${p.search.salary.min_monthly.toLocaleString()}/month` : "none"}
+              {Object.entries(p.search.salary.by_country ?? {}).filter(([, v]) => v.min_monthly != null).map(([c, v]) => ` · ${c}: ${v.currency ?? (c === "SG" ? "SGD" : "MYR")} ${v.min_monthly!.toLocaleString()}`).join("")}</li>
             <li><b>Skills:</b> {p.profile.skills.join(", ") || "none"}</li>
             <li><b>Companies:</b> {Object.values(p.sources).reduce((n, s) => n + (s.boards?.length ?? 0), 0)} boards{p.sources.mycareersfuture?.enabled && " + MyCareersFuture"}</li>
           </ul>

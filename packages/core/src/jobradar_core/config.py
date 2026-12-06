@@ -19,6 +19,16 @@ class RegionPref(BaseModel):
     remote: bool = True
 
 
+class CountryFloor(BaseModel):
+    """Your minimum for one country, e.g. SGD 12,000 for Singapore (cost of living differs)."""
+
+    min_monthly: float | None = None
+    currency: str | None = None  # default: that country's own currency
+
+
+LOCAL_CURRENCY = {"MY": "MYR", "SG": "SGD"}
+
+
 class SalaryPref(BaseModel):
     currency: str = "MYR"  # your currency: every salary is compared and shown in it
     min_monthly: float | None = None  # your minimum, in `min_currency` (default: `currency`)
@@ -26,17 +36,32 @@ class SalaryPref(BaseModel):
     max_monthly: float | None = None
     include_estimated: bool = True
     include_unknown: bool = True
+    # A separate minimum per country ("MY", "SG"); a country not listed uses `min_monthly`
+    by_country: dict[str, CountryFloor] = Field(default_factory=dict)
 
-    def floor(self) -> float | None:
-        """Your minimum monthly pay in `currency` (converted when typed in another one)."""
+    def country_floor(self, country: str | None) -> CountryFloor | None:
+        """The per-country minimum that applies to `country`, if you set one."""
+        c = self.by_country.get(str(country)) if country else None
+        return c if c and c.min_monthly is not None else None
+
+    def floor(self, country: str | None = None) -> float | None:
+        """Your minimum monthly pay in `currency` (converted when typed in another one).
+        With `country`, that country's own minimum wins when you set one."""
         from .fx import convert
 
-        if self.min_monthly is None:
+        if c := self.country_floor(country):
+            amount, cur = (
+                c.min_monthly,
+                c.currency or LOCAL_CURRENCY.get(str(country), self.currency),
+            )
+        else:
+            amount, cur = self.min_monthly, self.min_currency or self.currency
+        if amount is None:
             return None
         try:
-            return convert(self.min_monthly, self.min_currency or self.currency, self.currency)
+            return convert(amount, cur, self.currency)
         except KeyError:
-            return self.min_monthly
+            return amount
 
 
 class TopPicksPrefs(BaseModel):
