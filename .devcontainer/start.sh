@@ -31,7 +31,8 @@ if [ ! -f .next/BUILD_ID ] || [ "$(cat .next/jobradar_head 2>/dev/null)" != "$he
 fi
 # forms (server actions) must be allowed from the codespace's own address
 if [ -n "${CODESPACE_NAME:-}" ]; then
-  export JOBRADAR_ALLOWED_ORIGINS="${CODESPACE_NAME}-3000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
+  # GitHub's forwarding rewrites the browser's Origin to localhost:3000, so allow that too
+  export JOBRADAR_ALLOWED_ORIGINS="${CODESPACE_NAME}-3000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev},localhost:3000"
 fi
 JOBRADAR_API_URL=http://127.0.0.1:8000 setsid nohup npm start > ../../data/logs/web.log 2>&1 < /dev/null &
 echo "JobRadar is starting on port 3000 (see the Ports tab)."
