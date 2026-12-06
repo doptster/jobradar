@@ -17,8 +17,8 @@
     if that happens.
 - **Gmail setup steps** in Settings → Email: 2-Step Verification, the app-password page link,
   `.env`, then Test connection. Spaces in a Gmail app password are ignored.
-- **Not built yet, waiting for the user's choice:** reading email through Claude's Gmail
-  connector instead (needs JobRadar on a cloud server, uses the Claude plan).
+- **Claude's Gmail connector: skipped** (user's choice, 6 Dec). The app password is the only
+  email route.
 
 ---
 
