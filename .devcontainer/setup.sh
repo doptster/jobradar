@@ -11,5 +11,6 @@ origin=""
 if [ -n "${CODESPACE_NAME:-}" ]; then
   origin="${CODESPACE_NAME}-3000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
 fi
-(cd apps/web && npm ci --no-audit --no-fund && JOBRADAR_ALLOWED_ORIGINS="$origin" npm run build)
+(cd apps/web && npm ci --no-audit --no-fund && JOBRADAR_ALLOWED_ORIGINS="$origin" npm run build \
+  && (git rev-parse HEAD > .next/jobradar_head || true))
 echo "JobRadar is installed."

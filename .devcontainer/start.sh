@@ -21,6 +21,14 @@ setsid nohup uv run uvicorn jobradar_api.main:app --host 127.0.0.1 --port 8000 >
 for _ in $(seq 60); do curl -fs -o /dev/null http://127.0.0.1:8000/docs && break; sleep 1; done
 setsid nohup uv run jobradar schedule > data/logs/worker.log 2>&1 < /dev/null &
 cd apps/web
+# (re)build the web app when it's missing or older than the code (e.g. after `git pull`)
+head="$(git rev-parse HEAD 2>/dev/null || echo none)"
+if [ ! -f .next/BUILD_ID ] || [ "$(cat .next/jobradar_head 2>/dev/null)" != "$head" ]; then
+  echo "Building the web app (a few minutes)..."
+  npm ci --no-audit --no-fund > ../../data/logs/web-build.log 2>&1
+  npm run build >> ../../data/logs/web-build.log 2>&1
+  echo "$head" > .next/jobradar_head
+fi
 # forms (server actions) must be allowed from the codespace's own address
 if [ -n "${CODESPACE_NAME:-}" ]; then
   export JOBRADAR_ALLOWED_ORIGINS="${CODESPACE_NAME}-3000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
