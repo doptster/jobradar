@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -249,7 +250,9 @@ def test_saved_secret_is_encrypted_and_env_wins(
     stored = " ".join(str(r.data) for r in session.query(DocumentRow).all())
     assert "abcdefghijklmnop" not in stored  # only ciphertext in the database
     key = tmp_path / "data" / "secret.key"
-    assert key.exists() and (key.stat().st_mode & 0o777) == 0o600
+    assert key.exists()
+    if os.name != "nt":  # Windows ignores POSIX modes; the folder's ACL applies there
+        assert (key.stat().st_mode & 0o777) == 0o600
     assert email_password(cfg, session) == "abcdefghijklmnop"
     assert email_password_source(cfg, session) == "saved"
     monkeypatch.setenv("JOBRADAR_IMAP_PASSWORD", "from-env")

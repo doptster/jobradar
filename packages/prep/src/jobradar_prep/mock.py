@@ -63,7 +63,7 @@ class MockSession(BaseModel):
 
 @cache
 def rules() -> dict[str, Any]:
-    return dict(yaml.safe_load((Path(__file__).parent / "mock.yaml").read_text()))
+    return dict(yaml.safe_load((Path(__file__).parent / "mock.yaml").read_text(encoding="utf-8")))
 
 
 def pick_questions(job: Job, role: dict[str, Any] | None) -> list[MockQuestion]:

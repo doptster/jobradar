@@ -7,7 +7,7 @@ from jobradar_core import registry
 from jobradar_core.models import Country
 from jobradar_sources_remote import RemoteBoardsSource, location_ok
 
-FX = json.loads((Path(__file__).parent / "fixtures" / "remotive.json").read_text())
+FX = json.loads((Path(__file__).parent / "fixtures" / "remotive.json").read_text(encoding="utf-8"))
 
 
 def test_location_filter() -> None:

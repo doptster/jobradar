@@ -33,7 +33,9 @@ class StarterList(BaseModel):
 
 @cache
 def _raw() -> dict[str, Any]:
-    return dict(yaml.safe_load((Path(__file__).parent / "employers.yaml").read_text()))
+    return dict(
+        yaml.safe_load((Path(__file__).parent / "employers.yaml").read_text(encoding="utf-8"))
+    )
 
 
 def watched_boards(cfg: AppConfig) -> set[tuple[str, str]]:

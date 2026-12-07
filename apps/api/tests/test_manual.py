@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from jobradar_storage.migrate import upgrade
 
 ROOT = Path(__file__).parents[3]
-DM = (ROOT / "packages/orchestrator/tests/fixtures/recruiter_head_of_eng.txt").read_text()
+DM = (ROOT / "packages/orchestrator/tests/fixtures/recruiter_head_of_eng.txt").read_text(
+    encoding="utf-8"
+)
 
 
 @pytest.fixture()

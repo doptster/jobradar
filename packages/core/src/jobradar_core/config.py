@@ -251,7 +251,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     Values may reference environment variables as ${VAR:-default}.
     """
     p = Path(path or os.environ.get("JOBRADAR_CONFIG", "config/config.yaml"))
-    data = yaml.safe_load(_expand_env(p.read_text())) or {}
+    data = yaml.safe_load(_expand_env(p.read_text(encoding="utf-8"))) or {}
     return AppConfig.model_validate(data)
 
 

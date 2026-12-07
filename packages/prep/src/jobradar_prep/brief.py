@@ -39,7 +39,7 @@ class PrepBrief(BaseModel):
 
 @lru_cache
 def load_focus() -> dict[str, Any]:
-    return dict(yaml.safe_load((Path(__file__).parent / "focus.yaml").read_text()))
+    return dict(yaml.safe_load((Path(__file__).parent / "focus.yaml").read_text(encoding="utf-8")))
 
 
 def _sentences(text: str) -> list[str]:

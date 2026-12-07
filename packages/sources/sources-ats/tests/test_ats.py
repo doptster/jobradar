@@ -20,7 +20,7 @@ FX = Path(__file__).parent / "fixtures"
 
 
 def load(name: str) -> object:
-    return json.loads((FX / name).read_text())
+    return json.loads((FX / name).read_text(encoding="utf-8"))
 
 
 def fast() -> PoliteClient:
@@ -182,9 +182,11 @@ SF = "https://careers.alliancebank.com.my"
 
 @respx.mock
 def test_successfactors_sitemap_and_job_page() -> None:
-    respx.get(f"{SF}/sitemap.xml").respond(text=(FX / "successfactors_sitemap.xml").read_text())
+    respx.get(f"{SF}/sitemap.xml").respond(
+        text=(FX / "successfactors_sitemap.xml").read_text(encoding="utf-8")
+    )
     page = respx.get(url__startswith=f"{SF}/job/").respond(
-        text=(FX / "successfactors_job.html").read_text()
+        text=(FX / "successfactors_job.html").read_text(encoding="utf-8")
     )
     src = SuccessFactorsSource(boards=["careers.alliancebank.com.my"], client=fast())
     out = check_job_source(src)

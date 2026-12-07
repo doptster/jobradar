@@ -114,7 +114,7 @@ def test_linkedin_alert_parsing() -> None:
     m = msg(
         "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
         "30 new jobs for staff engineer",
-        html=(FX / "linkedin_alert.html").read_text(),
+        html=(FX / "linkedin_alert.html").read_text(encoding="utf-8"),
     )
     assert classify_rules(m).kind is EmailKind.JOB_ALERT
     jobs = parse_alert(m)
@@ -132,7 +132,7 @@ def test_jobstreet_alert_parsing() -> None:
     m = msg(
         "JobStreet <noreply@s.jobstreet.com>",
         "New jobs for lead engineer",
-        html=(FX / "jobstreet_alert.html").read_text(),
+        html=(FX / "jobstreet_alert.html").read_text(encoding="utf-8"),
     )
     jobs = parse_alert(m)
     assert [(j.title, j.company) for j in jobs] == [
@@ -251,7 +251,7 @@ def test_alert_source_contract() -> None:
     alert = eml(
         "LinkedIn <jobalerts-noreply@linkedin.com>",
         "New jobs for you",
-        html=(FX / "linkedin_alert.html").read_text(),
+        html=(FX / "linkedin_alert.html").read_text(encoding="utf-8"),
     )
     fake = FakeIMAP({1: alert, 2: eml(*CASES[5][:3])})
     src = EmailAlertSource(mailbox=ImapMailbox("h", "u", "p", connect=lambda h, p: fake))  # type: ignore[arg-type,return-value]
@@ -319,7 +319,7 @@ def test_alert_source_contract() -> None:
 def test_more_alert_senders(
     sender: str, subject: str, fixture: str, expected: list[tuple[Any, ...]], site: str
 ) -> None:
-    m = msg(sender, subject, html=(FX / fixture).read_text())
+    m = msg(sender, subject, html=(FX / fixture).read_text(encoding="utf-8"))
     assert classify_rules(m).kind is EmailKind.JOB_ALERT
     jobs = parse_alert(m)
     got = [
@@ -332,7 +332,11 @@ def test_more_alert_senders(
 
 
 def test_indeed_alert_urls_keep_only_the_job_key() -> None:
-    m = msg("Indeed <alert@indeed.com>", "jobs", html=(FX / "indeed_alert.html").read_text())
+    m = msg(
+        "Indeed <alert@indeed.com>",
+        "jobs",
+        html=(FX / "indeed_alert.html").read_text(encoding="utf-8"),
+    )
     assert [j.url for j in parse_alert(m)] == [
         "https://malaysia.indeed.com/viewjob?jk=1a2b3c4d5e6f7a8b",
         "https://malaysia.indeed.com/viewjob?jk=9f8e7d6c5b4a3921",

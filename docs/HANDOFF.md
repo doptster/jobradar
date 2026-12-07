@@ -1035,3 +1035,18 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   `CrawlRunRepo.close_dead()` closes runs quiet for 15 min (app restarted mid-crawl), so they don't block
   Crawl now. Each source is stopped after 10 min (`SOURCE_TIME_LIMIT`), keeping what it found. The API log
   now shows `source <name>: N jobs in Ns`.
+
+## Fit pay reasons in the job's own currency (7 Dec, first session on the Windows PC)
+- **Pay reasons:** "Below your SG minimum" and "Pays up to" now show the amount in the job's country
+  currency (SGD for an SG job) instead of your currency (MYR). The comparison is unchanged (both sides
+  in your currency). The text uses the salary's saved local view (`local_max`/`local_min`), or converts
+  with the default FX rates when there is none (`_in_job_currency` in `jobradar_fit_score.rule`).
+  Scorer version unchanged, so stored fits stay valid; reasons refresh on the next crawl.
+- **UTF-8 on Windows:** every `read_text()` (YAML rules, `config.yaml`, fixtures) now names
+  `encoding="utf-8"`. Before, Windows read them as cp1252: call prep crashed on `callprep.yaml`, and
+  any non-ASCII text in your config would be garbled. `packages/core/tests/test_encoding.py` fails on a
+  new bare `read_text`/`write_text`. The secret-key `0o600` check is POSIX-only (Windows has no modes).
+- **Running on Windows without Docker:** uv, Python 3.12 and Node 22 live under `D:\tools`. A local
+  `start-jobradar.cmd` (not committed, machine-specific paths) opens the API and web app in two windows.
+- **Crawl check:** a full crawl took ~4.5 min with no errors. SmartRecruiters is the slow one (~150 s): one
+  detail request per engineering/IT posting at the polite 0.5 s per-host interval. That's by design.

@@ -216,7 +216,9 @@ def test_why_not_reasons_match_wanted(session: Session) -> None:
 def test_manual_job_from_a_recruiter_dm_is_scored_and_explained(session: Session) -> None:
     from jobradar_orchestrator.manual import diagnose, manual_raw, parse_text
 
-    text = (Path(__file__).parent / "fixtures" / "recruiter_head_of_eng.txt").read_text()
+    text = (Path(__file__).parent / "fixtures" / "recruiter_head_of_eng.txt").read_text(
+        encoding="utf-8"
+    )
     guess = parse_text(text)
     assert (guess.title, guess.country, guess.company) == ("Head of Engineering", Country.MY, "")
     cfg = _cfg()

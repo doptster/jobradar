@@ -8,7 +8,9 @@ from jobradar_core.models import Country, SalaryPeriod, SearchQuery
 from jobradar_core.testing import check_job_source
 from jobradar_sources_mcf import MyCareersFutureSource
 
-FX = json.loads((Path(__file__).parent / "fixtures" / "mcf_staff_engineer.json").read_text())
+FX = json.loads(
+    (Path(__file__).parent / "fixtures" / "mcf_staff_engineer.json").read_text(encoding="utf-8")
+)
 Q = SearchQuery(title="staff engineer", country=Country.SG, posted_within_days=3650)
 
 

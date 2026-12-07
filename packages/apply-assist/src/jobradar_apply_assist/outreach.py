@@ -57,7 +57,9 @@ class KindInfo(BaseModel):
 
 @cache
 def rules() -> dict[str, Any]:
-    return dict(yaml.safe_load((Path(__file__).parent / "outreach.yaml").read_text()))
+    return dict(
+        yaml.safe_load((Path(__file__).parent / "outreach.yaml").read_text(encoding="utf-8"))
+    )
 
 
 def kinds() -> list[KindInfo]:

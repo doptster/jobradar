@@ -31,6 +31,10 @@ CONTRACT = {
 }
 
 
+def _write(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("name")
@@ -51,7 +55,9 @@ def main() -> None:
     contract = CONTRACT[a.kind]
     desc = a.description or f"JobRadar {a.kind} module ({contract})"
 
-    (base / "pyproject.toml").write_text(f'''[project]
+    _write(
+        base / "pyproject.toml",
+        f'''[project]
 name = "jobradar-{a.name}"
 version = "0.1.0"
 description = "{desc}"
@@ -70,13 +76,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/{pkg}"]
-''')
-    (base / "src" / pkg / "__init__.py").write_text(
-        f'from .{mod} import {a.cls}\n\n__all__ = ["{a.cls}"]\n'
+''',
     )
-    (
-        base / "src" / pkg / f"{mod}.py"
-    ).write_text(f'''"""{a.cls}: implements `jobradar_core.contracts.{contract}`."""
+    _write(
+        base / "src" / pkg / "__init__.py", f'from .{mod} import {a.cls}\n\n__all__ = ["{a.cls}"]\n'
+    )
+    _write(
+        base / "src" / pkg / f"{mod}.py",
+        f'''"""{a.cls}: implements `jobradar_core.contracts.{contract}`."""
 
 from __future__ import annotations
 
@@ -89,25 +96,30 @@ class {a.cls}:
         self.options = options
 
     # TODO: implement the {contract} protocol methods
-''')
-    (
-        base / "tests" / f"test_{mod}.py"
-    ).write_text(f"""from jobradar_core.contracts import {contract}
+''',
+    )
+    _write(
+        base / "tests" / f"test_{mod}.py",
+        f"""from jobradar_core.contracts import {contract}
 from {pkg} import {a.cls}
 
 
 def test_implements_contract() -> None:
     assert isinstance({a.cls}(), {contract})
-""")
-    (base / "README.md").write_text(f"""# jobradar-{a.name}
+""",
+    )
+    _write(
+        base / "README.md",
+        f"""# jobradar-{a.name}
 
 {desc}.
 
 - **Contract:** `jobradar_core.contracts.{contract}`
 - **Plugin:** `{a.impl}` (entry point group `{GROUPS[a.kind]}`)
 - **Select it** in `config.yaml`: `modules: {{ {a.kind}: {{ impl: {a.impl} }} }}`
-""")
-    (base / "CHANGELOG.md").write_text("# Changelog\n\n## 0.1.0\n- Initial scaffold.\n")
+""",
+    )
+    _write(base / "CHANGELOG.md", "# Changelog\n\n## 0.1.0\n- Initial scaffold.\n")
     print(f"created {base.relative_to(ROOT)} — now run: uv sync --all-packages")
 
 

@@ -43,7 +43,9 @@ SENIORITY = {
 
 @lru_cache
 def load_rules() -> dict[str, Any]:
-    rules: dict[str, Any] = yaml.safe_load((Path(__file__).parent / "rules.yaml").read_text())
+    rules: dict[str, Any] = yaml.safe_load(
+        (Path(__file__).parent / "rules.yaml").read_text(encoding="utf-8")
+    )
     return rules
 
 

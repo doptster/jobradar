@@ -32,7 +32,7 @@ def count(ats: str, board: str) -> int:
 
 def main() -> None:
     write = "--write" in sys.argv
-    text = YAML.read_text()
+    text = YAML.read_text(encoding="utf-8")
     bad = []
     for e in starter_list().employers:
         try:
@@ -48,7 +48,7 @@ def main() -> None:
         text = re.sub(
             r'^checked: ".*?"', f'checked: "{date.today().isoformat()}"', text, flags=re.M
         )
-        YAML.write_text(text)
+        YAML.write_text(text, encoding="utf-8")
     print(f"\n{len(bad)} failed: {', '.join(bad) or 'none'}")
 
 

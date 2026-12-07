@@ -48,7 +48,9 @@ class CallPrep(BaseModel):
 
 @lru_cache
 def load_rules() -> dict[str, Any]:
-    return dict(yaml.safe_load((Path(__file__).parent / "callprep.yaml").read_text()))
+    return dict(
+        yaml.safe_load((Path(__file__).parent / "callprep.yaml").read_text(encoding="utf-8"))
+    )
 
 
 def _round(x: float, step: float = 500) -> float:

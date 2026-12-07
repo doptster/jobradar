@@ -30,7 +30,9 @@ KIND = "job_feedback"
 
 @cache
 def rules() -> dict[str, Any]:
-    data: dict[str, Any] = yaml.safe_load((Path(__file__).parent / "feedback.yaml").read_text())
+    data: dict[str, Any] = yaml.safe_load(
+        (Path(__file__).parent / "feedback.yaml").read_text(encoding="utf-8")
+    )
     return data
 
 

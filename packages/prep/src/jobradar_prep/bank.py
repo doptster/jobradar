@@ -27,7 +27,7 @@ class BankItem(BaseModel):
 
 @lru_cache
 def load_bank() -> tuple[BankItem, ...]:
-    data = yaml.safe_load((Path(__file__).parent / "bank.yaml").read_text())
+    data = yaml.safe_load((Path(__file__).parent / "bank.yaml").read_text(encoding="utf-8"))
     return tuple(BankItem.model_validate(d) for d in data)
 
 

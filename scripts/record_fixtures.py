@@ -31,7 +31,7 @@ def pick(items: list[dict[str, Any]], loc: Any, k: int = 3) -> list[dict[str, An
 
 
 def save(path: Path, data: Any) -> None:
-    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print("wrote", path.relative_to(ROOT))
 
 
