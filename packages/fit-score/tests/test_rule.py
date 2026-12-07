@@ -135,3 +135,47 @@ def test_country_minimum_applies_to_that_country() -> None:
         sg.components["salary"] < 1.0
     )
     assert any("Below your SG minimum" in r for r in sg.reasons)
+
+
+def _sg_floor_prefs() -> SearchPrefs:
+    from jobradar_core.config import CountryFloor
+
+    sal = PREFS.salary.model_copy(update={"by_country": {"SG": CountryFloor(min_monthly=12000)}})
+    return PREFS.model_copy(update={"salary": sal})
+
+
+def test_sg_pay_reason_uses_sgd_from_the_local_view() -> None:
+    # SGD 8,000-9,000 stored as MYR with the SGD view kept for display
+    pay = SalaryRange(
+        currency="MYR", min=26154, max=29423, local_currency="SGD", local_min=8000, local_max=9000
+    )
+    fs = RuleScorer().score(
+        ME, _sg_floor_prefs(), job(country=Country.SG, city="Singapore", salary=pay)
+    )
+    assert "Below your SG minimum: SGD 9,000/mo" in fs.reasons
+    assert not any("MYR" in r for r in fs.reasons)
+
+
+def test_sg_pay_reason_converts_when_no_local_view() -> None:
+    from jobradar_core.fx import convert
+
+    est = SalaryRange(currency="MYR", min=30000, max=35962, source=SalarySource.ESTIMATED)
+    fs = RuleScorer().score(
+        ME,
+        _sg_floor_prefs(),
+        job(country=Country.SG, city="Singapore", salary=None, salary_estimate=est),
+    )
+    sgd = convert(35962, "MYR", "SGD")
+    assert sgd is not None
+    assert f"Below your SG minimum: SGD {sgd:,.0f}/mo (estimated)" in fs.reasons
+
+
+def test_sg_pay_above_minimum_shown_in_sgd_and_my_stays_myr() -> None:
+    pay = SalaryRange(
+        currency="MYR", min=49038, max=52308, local_currency="SGD", local_min=15000, local_max=16000
+    )
+    prefs = _sg_floor_prefs()
+    sg = RuleScorer().score(ME, prefs, job(country=Country.SG, city="Singapore", salary=pay))
+    assert "Pays up to SGD 16,000/mo" in sg.reasons
+    my = RuleScorer().score(ME, prefs, job())
+    assert "Pays up to MYR 30,000/mo" in my.reasons

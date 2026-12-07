@@ -18,7 +18,8 @@ import re
 from datetime import UTC, datetime
 
 from jobradar_core.config import SearchPrefs
-from jobradar_core.models import FitScore, Job, Level, Profile, WorkMode
+from jobradar_core.fx import COUNTRY_CURRENCY, convert
+from jobradar_core.models import Country, FitScore, Job, Level, Profile, SalaryRange, WorkMode
 
 DEFAULT_WEIGHTS = {
     "level": 0.25,
@@ -57,6 +58,21 @@ _LADDER = [
     Level.VP,
     Level.CXO,
 ]
+
+
+def _in_job_currency(sal: SalaryRange, country: Country, top: float) -> tuple[str, float]:
+    """`top` (in your currency) as the job's country quotes it, e.g. SGD for an SG job.
+    Uses the local figure saved with the salary, else converts; your currency if neither works."""
+    local = sal.local_currency or COUNTRY_CURRENCY.get(country)
+    if not local or local == sal.currency:
+        return sal.currency, top
+    shown = sal.local_max if sal.max else sal.local_min
+    if shown is None:
+        try:
+            shown = convert(top, sal.currency, local)
+        except KeyError:
+            return sal.currency, top
+    return local, shown or 0.0
 
 
 class RuleScorer:
@@ -118,9 +134,10 @@ class RuleScorer:
             return 0.5, "Salary not listed"
         top = sal.max or sal.min or 0
         est = " (estimated)" if sal.source == "estimated" else ""
+        cur, shown = _in_job_currency(sal, job.country, top)
         if top >= floor:
-            return 1.0, f"Pays up to {sal.currency} {top:,.0f}/mo{est}"
-        return max(0.0, top / floor), f"Below {whose}: {sal.currency} {top:,.0f}/mo{est}"
+            return 1.0, f"Pays up to {cur} {shown:,.0f}/mo{est}"
+        return max(0.0, top / floor), f"Below {whose}: {cur} {shown:,.0f}/mo{est}"
 
     @staticmethod
     def location(prefs: SearchPrefs, job: Job) -> tuple[float, str | None]:
