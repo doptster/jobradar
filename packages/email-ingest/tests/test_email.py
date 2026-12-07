@@ -25,11 +25,20 @@ FX = Path(__file__).parent / "fixtures"
 NOW = datetime.now(UTC)
 
 
-def eml(frm: str, subject: str, text: str = "", html: str = "", days_ago: int = 0) -> bytes:
+def eml(
+    frm: str,
+    subject: str,
+    text: str = "",
+    html: str = "",
+    days_ago: int = 0,
+    headers: dict[str, str] | None = None,
+) -> bytes:
     m = StdEmail()
     m["From"], m["To"], m["Subject"] = frm, "me@example.com", subject
     m["Date"] = format_datetime(NOW - timedelta(days=days_ago))
     m["Message-ID"] = f"<{abs(hash(subject))}@example.com>"
+    for k, v in (headers or {}).items():
+        m[k] = v
     if html and text:
         m.set_content(text)
         m.add_alternative(html, subtype="html")
@@ -126,6 +135,98 @@ def test_linkedin_alert_parsing() -> None:
     assert jobs[0].url == "https://www.linkedin.com/comm/jobs/view/4012345678/"  # tracking stripped
     assert jobs[0].country_hint is Country.MY and jobs[1].country_hint is Country.SG
     assert jobs[2].remote_hint is True and jobs[0].external_id == "linkedin:4012345678"
+
+
+def test_linkedin_card_with_linked_company_line() -> None:
+    # 2026 layout: the "Company · Location" and pay lines link to the job too.
+    m = msg(
+        "LinkedIn <jobs-noreply@linkedin.com>",
+        "Acme Pay is hiring for a Payments role",
+        html=(FX / "linkedin_recommended_2026.html").read_text(encoding="utf-8"),
+    )
+    jobs = parse_alert(m)
+    assert [(j.title, j.company, j.location, j.country_hint) for j in jobs] == [
+        ("Staff Software Engineer", "Acme Pay", "Singapore", Country.SG),
+        (
+            "Backend Engineer (Game Server)",
+            "Beta Games",
+            "Kuala Lumpur, Malaysia (On-site)",
+            Country.MY,
+        ),
+        ("Lead Platform Engineer", "Gamma Air", "Malaysia (Remote)", Country.MY),
+    ]
+    assert jobs[0].salary_text == "SGD 12K-SGD 16K / month" and jobs[1].salary_text is None
+    assert jobs[2].remote_hint is True
+    assert [j.external_id for j in jobs] == [f"linkedin:430000000{n}" for n in (1, 2, 3)]
+    assert all("@media" not in j.title and "LinkedIn" not in j.company for j in jobs)
+
+
+UNSUB = {"List-Unsubscribe": "<https://example.com/unsub>"}
+
+
+@pytest.mark.parametrize(
+    ("frm", "subject", "text", "headers"),
+    [
+        # newsletters that mention interviews
+        (
+            "Tech Digest <digest@example-news.com>",
+            "System design interview tips",
+            "Ace your interview",
+            UNSUB,
+        ),
+        (
+            "Code Daily <hello@codedaily.example>",
+            "Weekly picks",
+            "Top interview questions this week",
+            UNSUB,
+        ),
+        (
+            "Career Blog <news@blog.example>",
+            "Offer letter tips",
+            "How to read an offer letter",
+            {"Precedence": "bulk"},
+        ),
+        (
+            "Forum <noreply@forum.example>",
+            "Unfortunately, this thread was closed",
+            "",
+            {"List-Id": "<forum.example>"},
+        ),
+    ],
+)
+def test_bulk_mail_never_moves_the_tracker(
+    frm: str, subject: str, text: str, headers: dict[str, str]
+) -> None:
+    m = msg(frm, subject, text, headers=headers)
+    assert m.bulk
+    c = classify_rules(m)
+    assert c.kind is EmailKind.OTHER and c.evidence == "sent to a mailing list"
+
+
+def test_bulk_mail_from_a_hiring_system_still_counts() -> None:
+    # Calendly / Greenhouse mails can carry List-Unsubscribe; they're still about your interview.
+    m = msg(
+        "Jane via Calendly <notifications@calendly.com>",
+        "New event: Interview with Acme Pay",
+        "Your interview with Acme Pay is booked for Monday.",
+        headers=UNSUB,
+    )
+    assert m.bulk and classify_rules(m).kind is EmailKind.INTERVIEW
+
+
+def test_personal_interview_email_is_not_bulk() -> None:
+    m = msg("Jane Tan <jane@acmepay.example>", "Interview", "We'd like to interview you next week.")
+    assert not m.bulk and classify_rules(m).kind is EmailKind.INTERVIEW
+
+
+def test_job_alerts_still_recognised_when_bulk() -> None:
+    m = msg(
+        "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+        "30 new jobs for staff engineer",
+        html=(FX / "linkedin_alert.html").read_text(encoding="utf-8"),
+        headers=UNSUB,
+    )
+    assert classify_rules(m).kind is EmailKind.JOB_ALERT
 
 
 def test_jobstreet_alert_parsing() -> None:

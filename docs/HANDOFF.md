@@ -1064,3 +1064,18 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
 - **Setup:** `apps/mcp/README.md` (Claude Desktop config, `claude mcp add`). CI, Dockerfile, mypy and pytest
   paths include `apps/mcp`.
 - **Next:** write tools one at a time (status moves, notes, Not for me, add a job / salary point, tuning).
+
+## Alert emails: LinkedIn's 2026 layout, and newsletters aren't interviews (7 Dec)
+- **LinkedIn cards:** LinkedIn's "recommended jobs" emails now link the "Company · Location" and pay
+  lines to the job too. The parser treated any job link as the next card, so every card lost its
+  company and the company line became a "title" (86 junk jobs, all dropped). Now runs linking to the
+  same job are one card; only a different job starts a new one. `<style>`/`<script>` text is ignored.
+  On the owner's mailbox: 527 alert jobs read (was 86), 328 pass the filters; the next crawl added
+  156 jobs (MY 57 → 126). Fixture `linkedin_recommended_2026.html` (synthetic).
+- **Bulk mail:** `EmailMessage.bulk` (List-Unsubscribe / List-Id / Precedence: bulk). Bulk mail is never
+  an interview, offer, rejection, assessment or "received", unless it comes from a hiring system
+  (`HIRING_SENDERS`: Greenhouse, Lever, Calendly, ...). The first sync had suggested "Interviewing" for
+  6 newsletters (ByteByteGo, LeetCode, ...). Alerts are checked first, so they still work.
+- **Known gaps:** 17 alert jobs have no location line (country unknown); a few software titles get no
+  title family (e.g. "Lead Software Engineer (Point of Sales)"). MY listed pay is still scarce (3 of 20).
+- `prep/plan.py`: `"\;"` → `"\\;"` (same output, no SyntaxWarning).

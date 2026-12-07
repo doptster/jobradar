@@ -183,6 +183,10 @@ def classify_rules(m: EmailMessage) -> Classification:
         ALERT_SUBJECT.search(m.subject) or JOB_URL.search(m.html)
     ):
         return Classification(kind=EmailKind.JOB_ALERT, confidence=0.9, evidence=m.from_addr)
+    if m.bulk and not HIRING_SENDERS.search(m.from_addr):
+        # A newsletter about "interview tips" is not an interview: only mail written to you
+        # (or sent by a hiring system such as Greenhouse or Calendly) moves the tracker.
+        return Classification(kind=EmailKind.OTHER, evidence="sent to a mailing list")
     body = f"{m.subject}\n{m.text[:4000]}"
     for kind, conf, rx in RULES:
         if hit := rx.search(body):

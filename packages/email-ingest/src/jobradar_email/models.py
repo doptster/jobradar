@@ -15,6 +15,9 @@ class EmailMessage(BaseModel):
     date: datetime
     text: str  # plain text (HTML converted when no text part)
     html: str = ""
+    # Sent to a list (List-Unsubscribe / List-Id / Precedence: bulk): newsletters, digests,
+    # notifications. Never a personal interview invite, unless it comes from a hiring system.
+    bulk: bool = False
 
 
 class EmailKind(StrEnum):

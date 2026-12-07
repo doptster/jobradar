@@ -39,6 +39,7 @@ def parse_message(uid: int, raw: bytes) -> EmailMessage:
         date = parsedate_to_datetime(str(msg.get("Date")))
     except (TypeError, ValueError):
         date = datetime.now(UTC)
+    precedence = str(msg.get("Precedence", "")).strip().lower()
     return EmailMessage(
         uid=uid,
         message_id=str(msg.get("Message-ID", f"uid-{uid}")).strip(),
@@ -48,6 +49,8 @@ def parse_message(uid: int, raw: bytes) -> EmailMessage:
         date=date if date.tzinfo else date.replace(tzinfo=UTC),
         text=text,
         html=html,
+        bulk=bool(msg.get("List-Unsubscribe") or msg.get("List-Id"))
+        or precedence in {"bulk", "list", "junk"},
     )
 
 
