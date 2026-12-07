@@ -185,4 +185,4 @@ def to_ics(sessions: list[Session], title: str, hour: int = 20) -> str:
 
 
 def _esc(s: str) -> str:
-    return s.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\n", "\\n")
+    return s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")

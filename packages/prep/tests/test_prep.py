@@ -80,7 +80,7 @@ def test_ics() -> None:
     plan = build_plan("ic_senior", START + timedelta(days=5), START, "Lead, Acme; KL")
     ics = to_ics(plan.sessions, plan.title)
     assert ics.startswith("BEGIN:VCALENDAR") and ics.count("BEGIN:VEVENT") == len(plan.sessions)
-    assert "X-WR-CALNAME:Lead\\, Acme\; KL" in ics and "\r\n" in ics
+    assert "X-WR-CALNAME:Lead\\, Acme\\; KL" in ics and "\r\n" in ics
 
 
 JOB = Job(title="Staff Engineer", company="Acme Pay", url="u", description="Payments on AWS")
