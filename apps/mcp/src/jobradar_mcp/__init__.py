@@ -1,0 +1,1 @@
+"""JobRadar MCP server."""

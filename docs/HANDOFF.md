@@ -1050,3 +1050,17 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   `start-jobradar.cmd` (not committed, machine-specific paths) opens the API and web app in two windows.
 - **Crawl check:** a full crawl took ~4.5 min with no errors. SmartRecruiters is the slow one (~150 s): one
   detail request per engineering/IT posting at the polite 0.5 s per-host interval. That's by design.
+
+## Claude can use JobRadar: an MCP server (7 Dec)
+- **Why:** the owner won't buy an API key, so LLM features in the app stay optional. Instead, Claude Desktop /
+  Claude Code (on the owner's Claude plan) call JobRadar as tools and do the reasoning themselves: no LLM code
+  per feature. New workspace app `apps/mcp` (`jobradar-mcp`, official `mcp` SDK 2.x, `MCPServer`, stdio).
+- **Thin layer:** every tool calls the JobRadar API over HTTP (`JOBRADAR_API_URL`, `JOBRADAR_PASSWORD` sent as
+  `X-JobRadar-Key` like the web app), so there's one writer and the same rules. API down → a clear tool error.
+- **Tools (v1):** read-only `search_jobs`, `apply_now_picks`, `get_job` (description trimmed to 6,000 chars),
+  `recruiter_call_prep`, `whats_new`, `tracker`, `tracker_reminders`, `my_resume`, `my_search_settings`,
+  `crawl_status`, `salary_data`; one write, `save_to_tracker` (status "saved", 409 → "already tracked").
+  Nothing applies or sends; a test fails if a non-read-only tool other than `save_to_tracker` appears.
+- **Setup:** `apps/mcp/README.md` (Claude Desktop config, `claude mcp add`). CI, Dockerfile, mypy and pytest
+  paths include `apps/mcp`.
+- **Next:** write tools one at a time (status moves, notes, Not for me, add a job / salary point, tuning).

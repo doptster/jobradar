@@ -8,7 +8,7 @@ description = "JobRadar monorepo workspace root (not published)"
 package = false
 
 [tool.uv.workspace]
-members = ["packages/*", "packages/sources/*", "apps/api", "apps/worker"]
+members = ["packages/*", "packages/sources/*", "apps/api", "apps/worker", "apps/mcp"]
 exclude = ["packages/sources"]
 
 [dependency-groups]
@@ -44,4 +44,4 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "-q"
-testpaths = ["packages", "apps/api", "apps/worker"]
+testpaths = ["packages", "apps/api", "apps/worker", "apps/mcp"]

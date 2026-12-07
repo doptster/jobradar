@@ -1,0 +1,19 @@
+[project]
+name = "jobradar-mcp"
+version = "0.1.0"
+description = "JobRadar MCP server: lets Claude Desktop / Claude Code use your JobRadar through its API"
+requires-python = ">=3.12"
+dependencies = [
+  "mcp>=1.0",
+  "httpx>=0.27",
+]
+
+[project.scripts]
+jobradar-mcp = "jobradar_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobradar_mcp"]

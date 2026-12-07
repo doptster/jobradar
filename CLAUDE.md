@@ -24,7 +24,7 @@ Self-hosted MY/SG job-search copilot. What was built and why is in `docs/HANDOFF
 ```bash
 uv sync --all-packages --frozen        # after adding a dependency: uv lock first
 uv run ruff format -q . && uv run ruff check .
-uv run mypy packages/*/src packages/sources/*/src apps/api/src apps/worker/src
+uv run mypy packages/*/src packages/sources/*/src apps/api/src apps/worker/src apps/mcp/src
 uv run pytest -q -p no:cacheprovider
 cd apps/web && npx tsc --noEmit && npx eslint src
 ```

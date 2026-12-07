@@ -8,6 +8,7 @@ COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
+COPY apps/mcp ./apps/mcp
 RUN uv sync --all-packages --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH" JOBRADAR_CONFIG=/app/config/config.yaml
