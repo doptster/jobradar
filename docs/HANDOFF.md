@@ -1087,3 +1087,14 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   areas (names also used abroad, such as Woodlands or Orchard, are left out). Matching is now whole-word, so a short
   name like "Tuas" can't match inside another word. Regions (Klang Valley, Johor) set the country only.
 - On the owner's mailbox only the 2 "Vietnam (Remote)" alert jobs are still dropped for country (336 pass, was 328).
+
+## Software titles that got no job type (8 Dec)
+- 18 alert jobs were dropped as "not a software role". Most were software jobs named in ways the taxonomy
+  missed: banks' "Head of Development", "Lead, Development", "IT Development", "Technical Development Lead";
+  the kind after the role ("Architect - Blockchain"); "Engineering and Solutioning Lead"; "Embedded System Lead";
+  "Team Lead, Compliance Tech"; framework-only titles ("Angularjs"); and "Software Engineer (Point of Sales)",
+  which the non-software word "sales" vetoed. `TaxonomyExpander` 0.1.2 covers these. Look-alikes stay out via
+  `_NON_SOFTWARE` (business, learning & development, talent, property, real estate, fundraising). Development titles
+  aren't in `_SOFTWARE_TITLE`, so with a job description they still need software evidence.
+- On the owner's mailbox 6 alert jobs are still dropped for family, all consulting, integration or test postings
+  (346 pass, was 336).

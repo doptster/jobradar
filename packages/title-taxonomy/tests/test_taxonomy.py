@@ -29,6 +29,23 @@ def test_contract() -> None:
         ("Staff Engineer (Design Verification)", None, Level.STAFF, Track.UNKNOWN),
         ("Civil Engineer", None, Level.UNKNOWN, Track.UNKNOWN),
         ("Sales Engineer", None, Level.UNKNOWN, Track.UNKNOWN),
+        # titles from real alert emails that used to get no family
+        ("Lead Software Engineer (Point of Sales)", "engineering", Level.LEAD, Track.IC),
+        ("Head of Development", "engineering", Level.HEAD, Track.MANAGEMENT),
+        ("Lead, Development", "engineering", Level.LEAD, Track.IC),
+        ("Lead Analyst, IT Development", "engineering", Level.LEAD, Track.IC),
+        ("Technical Development Lead, Cards (Microservices)", "engineering", Level.LEAD, Track.IC),
+        ("Senior Lead Architect - Blockchain", "engineering", Level.LEAD, Track.IC),
+        ("Engineering and Solutioning Lead", "engineering", Level.LEAD, Track.IC),
+        ("Senior Embedded System Lead", "engineering", Level.LEAD, Track.IC),
+        ("Senior Team Lead, Compliance Tech", "engineering", Level.LEAD, Track.IC),
+        ("VPMS - Angularjs", "engineering", Level.MID, Track.IC),
+        # look-alikes that stay out
+        ("Head of Business Development", None, Level.HEAD, Track.MANAGEMENT),
+        ("Learning & Development Lead", None, Level.LEAD, Track.UNKNOWN),
+        ("Property Development Manager", None, Level.MANAGER, Track.MANAGEMENT),
+        ("Landscape Architect", None, Level.UNKNOWN, Track.UNKNOWN),
+        ("Technical Consultant", None, Level.UNKNOWN, Track.UNKNOWN),
     ],
 )
 def test_classify(title: str, family: str | None, level: Level, track: Track) -> None:

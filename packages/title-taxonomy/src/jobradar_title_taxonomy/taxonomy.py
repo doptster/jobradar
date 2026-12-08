@@ -54,11 +54,27 @@ _FAMILY_RULES: list[tuple[str, re.Pattern[str]]] = [
             r"api|golang|java|python|node|react|kotlin)\b.*\b(engineer|developer|architect)|"
             r"\b(engineer|developer|programmer)\b|\bswe\b|\bsre\b|\btech(nical)? lead\b|"
             r"\bengineering (manager|lead|director)|\b(head|director|vp|vice president),? (of )?"
-            r"(engineering|technology|software)|\bcto\b|\bchief technology officer",
+            r"(engineering|technology|software)|\bcto\b|\bchief technology officer|"
+            # the role named after the kind: "Architect - Blockchain", "Developer (Java)"
+            r"\b(engineer|developer|architect)\b.*\b(software|backend|frontend|full[- ]?stack|"
+            r"blockchain|cloud|platform|devops|microservices?|java|golang|python|kotlin)\b|"
+            # "Engineering and Solutioning Lead"
+            r"\bengineering\b[\w ,&/]{0,30}\b(lead|manager|director)\b|"
+            # banks and enterprises say "development" for software engineering
+            r"\b(software|web|application|applications|app|mobile|it|systems?|technical|"
+            r"java|frontend|backend|full[- ]?stack) development\b|"
+            r"\b(head|director|vp|vice president|lead|manager),? (of )?development\b|"
+            r"\bdevelopment (lead|manager)\b|"
+            r"\bembedded (software|systems?|firmware)\b|"
+            r"\b(team|squad|chapter) lead\b.*\btech(nology)?\b|"
+            r"\b(angular(js)?|vue(\.?js)?|react(\.?js)?|node\.?js)\b",
             _I,
         ),
     ),
 ]
+# Business words that look like an engineering title's but aren't ("Software Engineer
+# (Point of Sales)" is software; "Sales Engineer" is not).
+_DOMAIN_PHRASES = re.compile(r"\bpoint[- ]of[- ]sales?\b", _I)
 
 # Titles containing "engineer" that are not software engineering.
 _NON_SOFTWARE = re.compile(
@@ -67,7 +83,11 @@ _NON_SOFTWARE = re.compile(
     r"hardware|asic|rtl|fpga|analog|rf|layout|design verification|verification|"
     r"semiconductor|wafer|yield|equipment|hvac|mep|piping|marine|aerospace|automotive|"
     r"biomedical|environmental|geotechnical|production|plant|instrumentation|construction|"
-    r"audio|av|customer engineer|planning|packaging|test eng(ineer|ineering)?|pdct|aoi)\b",
+    r"audio|av|customer engineer|planning|packaging|test eng(ineer|ineering)?|pdct|aoi|"
+    # "development" that isn't software
+    r"business development|learning (and|&) development|l&d|organi[sz]ational development|"
+    r"talent development|leadership development|community development|property|real estate|"
+    r"fund ?raising)\b",
     _I,
 )
 
@@ -77,7 +97,8 @@ _SOFTWARE_TITLE = re.compile(
     r"platform|infrastructure|cloud|devops|site reliability|sre|data|machine learning|ml|ai|"
     r"web|application|api|security|golang|java|python|node|react|kotlin|swe|"
     r"(head|director|vp|vice president),? (of )?software|cto|chief technology officer|"
-    r"developer|programmer|blockchain|test automation)\b",
+    r"developer|programmer|blockchain|test automation|embedded software|"
+    r"angular(js)?|vue(\.?js)?|react(\.?js)?|node\.?js)\b",
     _I,
 )
 _SOFTWARE_EVIDENCE = re.compile(
@@ -186,7 +207,7 @@ _LADDER = [
 
 class TaxonomyExpander:
     name = "taxonomy"
-    version = "0.1.1"
+    version = "0.1.2"
 
     def __init__(self, extra_titles: dict[str, list[str]] | None = None, **_: object) -> None:
         """`extra_titles` lets config add synonyms per level, e.g. {"staff": ["Staff SRE"]}."""
@@ -195,7 +216,7 @@ class TaxonomyExpander:
     def family(self, title: str) -> str | None:
         for fam, rx in _FAMILY_RULES:
             if rx.search(title):
-                if fam == ENGINEERING and _NON_SOFTWARE.search(title):
+                if fam == ENGINEERING and _NON_SOFTWARE.search(_DOMAIN_PHRASES.sub("", title)):
                     return None
                 return fam
         return None
