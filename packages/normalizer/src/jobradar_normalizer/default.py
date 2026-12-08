@@ -39,8 +39,65 @@ CITIES: dict[str, Country] = {
     "kuching": Country.MY,
     "melaka": Country.MY,
     "malacca": Country.MY,
+    # Areas job boards name instead of the city (LinkedIn: "Mid Valley City (Hybrid)").
+    # A longer name sits before any shorter one inside it ("kota damansara", "damansara").
+    # Names shared with places abroad (Woodlands, Queenstown, Orchard) are left out.
+    "klang valley": Country.MY,
+    "mid valley": Country.MY,
+    "kota damansara": Country.MY,
+    "bandar utama": Country.MY,
+    "damansara": Country.MY,
+    "bukit jalil": Country.MY,
+    "seri kembangan": Country.MY,
+    "sri kembangan": Country.MY,
+    "taman wilayah": Country.MY,
+    "wilayah persekutuan": Country.MY,
+    "puchong": Country.MY,
+    "cheras": Country.MY,
+    "ampang": Country.MY,
+    "kajang": Country.MY,
+    "bangi": Country.MY,
+    "sepang": Country.MY,
+    "sunway": Country.MY,
+    "setia alam": Country.MY,
+    "glenmarie": Country.MY,
+    "klang": Country.MY,
+    "rawang": Country.MY,
+    "seremban": Country.MY,
+    "nilai": Country.MY,
+    "bayan lepas": Country.MY,
+    "batu kawan": Country.MY,
+    "iskandar puteri": Country.MY,
+    "nusajaya": Country.MY,
+    "johor": Country.MY,
+    "changi": Country.SG,
+    "jurong": Country.SG,
+    "tampines": Country.SG,
+    "bedok": Country.SG,
+    "one-north": Country.SG,
+    "one north": Country.SG,
+    "buona vista": Country.SG,
+    "raffles place": Country.SG,
+    "marina bay": Country.SG,
+    "tanjong pagar": Country.SG,
+    "paya lebar": Country.SG,
+    "pasir panjang": Country.SG,
+    "kallang": Country.SG,
+    "toa payoh": Country.SG,
+    "ang mo kio": Country.SG,
+    "bishan": Country.SG,
+    "punggol": Country.SG,
+    "seletar": Country.SG,
+    "tuas": Country.SG,
 }
-_CITY_DISPLAY = {"selangor": None}  # a state, not a city
+# Regions and states, not cities: the country is enough.
+_CITY_DISPLAY = {
+    "selangor": None,
+    "johor": None,
+    "klang valley": None,
+    "wilayah persekutuan": None,
+}
+_CITY_RX = {city: re.compile(rf"\b{re.escape(city)}\b") for city in CITIES}
 _COUNTRY_WORDS = {
     Country.SG: re.compile(r"(?i:\bsingapore\b)|\bSG\b"),
     Country.MY: re.compile(r"(?i:\bmalaysia\b)|\bKL\b|\bMY\b"),
@@ -85,7 +142,7 @@ class DefaultNormalizer:
     def location(self, raw: RawJob) -> tuple[Country, str | None]:
         loc = (raw.location or "").lower()
         for city, country in CITIES.items():
-            if city in loc:
+            if _CITY_RX[city].search(loc):
                 display = _CITY_DISPLAY.get(city, city.title())
                 if city == "singapore":
                     display = None  # city-state; country is enough

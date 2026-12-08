@@ -26,6 +26,16 @@ def test_contract() -> None:
         ("Hong Kong; Singapore", Country.SG, None),
         ("Remote - Malaysia", Country.MY, None),
         ("CA - Toronto", Country.OTHER, None),
+        # areas LinkedIn alerts name instead of the city
+        ("Mid Valley City (Hybrid)", Country.MY, "Mid Valley"),
+        ("Kota Damansara (Hybrid)", Country.MY, "Kota Damansara"),
+        ("Damansara Heights, Kuala Lumpur", Country.MY, "Kuala Lumpur"),
+        ("Bukit Jalil (On-site)", Country.MY, "Bukit Jalil"),
+        ("Klang Valley", Country.MY, None),
+        ("Changi (On-site)", Country.SG, "Changi"),
+        ("Vietnam (Remote)", Country.OTHER, None),
+        # whole words only: "Tuas" is not inside "Virtuasoft"
+        ("Virtuasoft HQ", Country.OTHER, None),
     ],
 )
 def test_location(loc: str, country: Country, city: str | None) -> None:

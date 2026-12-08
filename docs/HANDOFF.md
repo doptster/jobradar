@@ -1076,6 +1076,14 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   an interview, offer, rejection, assessment or "received", unless it comes from a hiring system
   (`HIRING_SENDERS`: Greenhouse, Lever, Calendly, ...). The first sync had suggested "Interviewing" for
   6 newsletters (ByteByteGo, LeetCode, ...). Alerts are checked first, so they still work.
-- **Known gaps:** 17 alert jobs have no location line (country unknown); a few software titles get no
+- **Known gaps:** 17 alert jobs had an unrecognised location (fixed below); a few software titles get no
   title family (e.g. "Lead Software Engineer (Point of Sales)"). MY listed pay is still scarce (3 of 20).
 - `prep/plan.py`: `"\;"` → `"\\;"` (same output, no SyntaxWarning).
+
+## Neighbourhood locations map to MY/SG (8 Dec)
+- The "17 alert jobs without a location" did have one: LinkedIn names the area, not the city ("Mid Valley City (Hybrid)",
+  "Kota Damansara", "Puchong", "Bukit Jalil", "Changi"). The normalizer's `CITIES` table didn't know them, so the
+  country fell to OTHER and the country filter dropped them. Added common Klang Valley, Penang, Johor and Singapore
+  areas (names also used abroad, such as Woodlands or Orchard, are left out). Matching is now whole-word, so a short
+  name like "Tuas" can't match inside another word. Regions (Klang Valley, Johor) set the country only.
+- On the owner's mailbox only the 2 "Vietnam (Remote)" alert jobs are still dropped for country (336 pass, was 328).
