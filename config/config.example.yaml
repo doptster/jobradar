@@ -68,6 +68,10 @@ modules:                               # pick an implementation per module
   deduper:        { impl: fingerprint }
   skill_extractor: { impl: keyword }
   salary_estimator: { impl: gbm }      # gbm | median | none
+  # Too few listed MY salaries for estimates (20 needed)? Opt in to rough ones: SG pay for the
+  # same role x a ratio, fitted to the MY salaries you do have (ratio: auto, needs 3) or set
+  # yourself (ratio: 0.5). Low confidence and labelled; real MY data takes over at 20.
+  # salary_estimator: { impl: gbm, derive: { MY: { from: SG, ratio: auto } } }
   fit_scorer:     { impl: rule }       # later: embedding, ensemble
   response_predictor: { impl: learned } # heuristic until you have ~20 outcomes
 

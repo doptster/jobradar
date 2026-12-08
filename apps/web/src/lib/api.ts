@@ -20,6 +20,9 @@ export type SalaryRange = {
   local_currency: string | null;
   local_min: number | null;
   local_max: number | null;
+  /** Estimated as this country's pay × derived_ratio (a market with too little data). */
+  derived_from?: string | null;
+  derived_ratio?: number | null;
 };
 
 export type Fit = { score: number; components: Record<string, number>; reasons: string[]; impl: string; chance: number | null; matched: string[]; gaps: string[]; role: RoleMatch | null; specialty: string | null; hidden: string | null; work_auth: WorkAuth | null; dealbreakers?: Dealbreaker[] };
@@ -113,13 +116,14 @@ export function salaryOf(job: Pick<Job, "salary" | "salary_estimate">) {
     converted: local ? `≈ ${mine}` : null,
     estimated: s.source === "estimated",
     confidence: s.confidence,
+    derived: s.derived_from && s.derived_ratio != null ? { from: s.derived_from, ratio: s.derived_ratio } : null,
   };
 }
 
 export const chancePct = (f: Fit | null | undefined) => (f?.chance == null ? null : Math.round(f.chance * 100));
 
 export type TopPick = { job: Job; why: string };
-export type SalaryData = { enabled: boolean; countries: Record<string, { rows: number; from_you: number; needed: number; estimates_on: boolean; low_confidence_below: number }> };
+export type SalaryData = { enabled: boolean; countries: Record<string, { rows: number; from_you: number; needed: number; estimates_on: boolean; low_confidence_below: number; derived?: { from: string; ratio: number; fitted_on: number } | null }> };
 export type SalaryPoint = { id: string; title: string; country: string; min: number | null; max: number | null; currency: string; period: "monthly" | "annual"; note: string; added_at: string };
 export type Company = {
   key: string; name: string; countries: string[]; open_jobs: string[]; closed: number;

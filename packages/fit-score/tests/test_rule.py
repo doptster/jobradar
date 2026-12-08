@@ -69,6 +69,21 @@ def test_estimated_salary_used_and_labelled() -> None:
     assert any("estimated" in r for r in fs.reasons)
 
 
+def test_derived_estimate_below_floor_scores_like_unknown_pay() -> None:
+    rough = SalaryRange(
+        currency="MYR",
+        min=9000,
+        max=13000,
+        source=SalarySource.ESTIMATED,
+        derived_from="SG",
+        derived_ratio=0.4,
+    )
+    unknown = RuleScorer().score(ME, PREFS, job(salary=None, salary_estimate=None))
+    fs = RuleScorer().score(ME, PREFS, job(salary=None, salary_estimate=rough))
+    assert fs.components["salary"] == unknown.components["salary"] == 0.5
+    assert any("rough estimate from SG pay" in r and "not listed" in r for r in fs.reasons)
+
+
 def test_missing_must_have_halves_score() -> None:
     prefs = PREFS.model_copy(update={"must_have": ["fintech"]})
     a = RuleScorer().score(ME, PREFS, job()).score

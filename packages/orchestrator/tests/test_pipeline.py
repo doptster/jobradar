@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 import respx
@@ -354,6 +355,7 @@ def test_salary_data_points_turn_on_estimates(session: Session) -> None:
         "needed": 3,
         "estimates_on": False,
         "low_confidence_below": 60,
+        "derived": None,
     }
 
     points = [
@@ -383,6 +385,26 @@ def test_salary_data_points_turn_on_estimates(session: Session) -> None:
     assert my.salary_estimate and my.salary_estimate.source == "estimated"
     sg = next(j for j in pipe.active_jobs() if j.country is Country.SG)
     assert sg.salary_estimate is None  # SG still has no data
+
+
+class DerivingSalary(ThresholdSalary):
+    """Like the GBM with `derive: {MY: {from: SG, ratio: 0.5}}`."""
+
+    name = "deriving"
+    derive: ClassVar[dict[str, dict[str, object]]] = {"MY": {"from": "SG", "ratio": 0.5}}
+
+    def derivation(self, country: str) -> dict[str, object] | None:
+        return {"from": "SG", "ratio": 0.5, "fitted_on": 0} if country == "MY" else None
+
+
+def test_salary_data_reports_derived_estimates(session: Session) -> None:
+    registry.register("salary_estimator", "deriving", DerivingSalary)
+    cfg = _cfg()
+    cfg.modules.salary_estimator = ModuleChoice(impl="deriving")
+    data = CrawlPipeline(cfg, session).salary_data()["countries"]
+    assert data["MY"]["estimates_on"] is True
+    assert data["MY"]["derived"] == {"from": "SG", "ratio": 0.5, "fitted_on": 0}
+    assert data["SG"]["derived"] is None and data["SG"]["estimates_on"] is False
 
 
 # ---- "Add to JobRadar" button ----

@@ -157,6 +157,14 @@ def test_top_picks_strict_rules() -> None:
     assert top_picks(rows, sgd, tracked=set()) == []
     assert "30% interview chance" in picks[0].why
     assert top_picks(rows[1:5], prefs, tracked=set()) == []  # never relaxes the bar
+    # a rough estimate from another market's pay counts as unknown pay, not "below the floor"
+    rough = SalaryRange(currency="MYR", min=9000, max=12000, source="estimated")
+    rough = rough.model_copy(update={"derived_from": "SG", "derived_ratio": 0.4})
+    derived = [(j(8, salary_estimate=rough), FitScore(score=90, impl="x"))]
+    assert top_picks(derived, prefs, tracked=set()) == []  # unknown pay needs require_salary off
+    assert [p.fingerprint for p in top_picks(derived, lenient, tracked=set())] == [
+        derived[0][0].fingerprint
+    ]
 
 
 def test_coverage_counts_unique_sources_and_alert_misses() -> None:

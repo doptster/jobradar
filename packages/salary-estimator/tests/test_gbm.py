@@ -72,7 +72,8 @@ def test_learns_level_and_country_and_beats_median_baseline() -> None:
     lead = gbm.estimate(target(Level.LEAD, Country.MY), "MYR")
     assert sg and my and lead and sg.p50 and my.p50 and lead.p50
     assert sg.p50 > my.p50 > lead.p50
-    assert sg.source is SalarySource.ESTIMATED and sg.estimator == "gbm@0.2.0"
+    assert sg.source is SalarySource.ESTIMATED and sg.estimator == "gbm@0.3.0"
+    assert sg.derived_from is None  # its own market
 
 
 def test_cold_start_uses_medians_with_lower_confidence() -> None:
@@ -139,3 +140,89 @@ def test_small_market_without_descriptions_uses_its_own_salaries() -> None:
     )
     assert r.p50 < BASE[Level.STAFF] * 1.3  # nowhere near SG pay (x1.6)
     assert my_staff[0] * 0.8 <= r.p50 <= my_staff[-1] * 1.2
+
+
+# ---- deriving a market with too little data from another one (opt-in) ----
+
+DERIVE_AUTO = {"MY": {"from": "SG", "ratio": "auto"}}
+
+
+def sg_plus_my(n_my: int, seed: int = 3) -> list[Job]:
+    rows = synth(800, seed=seed)
+    sg = [j for j in rows if j.country is Country.SG][:300]
+    return sg + [j for j in rows if j.country is Country.MY][:n_my]
+
+
+def test_no_derivation_unless_configured() -> None:
+    est = GBMSalaryEstimator()
+    est.fit(sg_plus_my(4))
+    assert est.estimate(target(Level.STAFF, Country.MY), "MYR") is None
+    assert est.derivation("MY") is None
+
+
+def test_ratio_fitted_on_the_few_listed_salaries() -> None:
+    """4 MY salaries (MY pays 1/1.6 of SG in the synthetic data): the fitted ratio is near
+    0.625 and MY estimates are SG's times it, low confidence, labelled."""
+    est = GBMSalaryEstimator(derive=DERIVE_AUTO)
+    est.fit(sg_plus_my(4))
+    how = est.derivation("MY")
+    assert how is not None and how["from"] == "SG" and how["fitted_on"] == 4
+    assert 0.5 <= how["ratio"] <= 0.75, how
+    my = est.estimate(target(Level.STAFF, Country.MY), "MYR")
+    sg = est.estimate(target(Level.STAFF, Country.SG), "MYR")
+    assert my and sg and my.p50 and sg.p50
+    assert my.p50 == round(sg.p50 * how["ratio"])
+    assert my.confidence.value == "low" and (my.derived_from, my.derived_ratio) == (
+        "SG",
+        how["ratio"],
+    )
+    assert abs(my.p50 / (BASE[Level.STAFF] * 1.05) - 1) < 0.25  # near true MY pay
+
+
+def test_a_set_ratio_needs_no_listed_salaries() -> None:
+    est = GBMSalaryEstimator(derive={"my": {"from": "sg", "ratio": 0.5}})
+    est.fit(sg_plus_my(0))
+    my = est.estimate(target(Level.STAFF, Country.MY), "MYR")
+    sg = est.estimate(target(Level.STAFF, Country.SG), "MYR")
+    assert my and sg and sg.p50 and my.p50 == round(sg.p50 * 0.5)
+    assert est.derivation("MY") == {"from": "SG", "ratio": 0.5, "fitted_on": 0}
+
+
+def test_auto_ratio_needs_a_few_salaries_and_a_sane_value() -> None:
+    est = GBMSalaryEstimator(derive=DERIVE_AUTO)
+    est.fit(sg_plus_my(2))  # below min_calibration (3)
+    assert est.estimate(target(Level.STAFF, Country.MY), "MYR") is None
+    # three MY "salaries" at 5x SG pay: a typo or a different currency, not a market
+    rows = sg_plus_my(0)
+    sg_pay = [j for j in rows if j.level is Level.STAFF][:3]
+    odd = [
+        j.model_copy(
+            update={
+                "country": Country.MY,
+                "salary": SalaryRange(currency="MYR", min=j.salary.min * 5, max=j.salary.max * 5),  # type: ignore[union-attr,operator]
+            }
+        )
+        for j in sg_pay
+    ]
+    est.fit(rows + odd)
+    assert est.derivation("MY") is None
+
+
+def test_one_odd_salary_does_not_skew_the_ratio() -> None:
+    """Real case: a team lead listed at MYR 1,000/mo (a yearly figure as monthly)."""
+    rows = sg_plus_my(4)
+    my = [j for j in rows if j.country is Country.MY]
+    typo = my[0].model_copy(update={"salary": SalaryRange(currency="MYR", min=1000, max=1333)})
+    clean = GBMSalaryEstimator(derive=DERIVE_AUTO)
+    clean.fit(rows)
+    est = GBMSalaryEstimator(derive=DERIVE_AUTO)
+    est.fit([*rows, typo])
+    a, b = clean.derivation("MY"), est.derivation("MY")
+    assert a and b and b["fitted_on"] == 4 and b["ratio"] == a["ratio"]
+
+
+def test_own_data_wins_once_the_market_has_enough() -> None:
+    est = GBMSalaryEstimator(derive=DERIVE_AUTO)
+    est.fit(sg_plus_my(25))
+    my = est.estimate(target(Level.STAFF, Country.MY), "MYR")
+    assert my is not None and my.derived_from is None

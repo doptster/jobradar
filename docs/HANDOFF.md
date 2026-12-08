@@ -1098,3 +1098,22 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   aren't in `_SOFTWARE_TITLE`, so with a job description they still need software evidence.
 - On the owner's mailbox 6 alert jobs are still dropped for family, all consulting, integration or test postings
   (346 pass, was 336).
+
+## MY pay estimates derived from SG pay (8 Dec)
+- MY had 3 listed salaries (20 needed), and no allowed source lists MY pay: Greenhouse and SmartRecruiters never
+  do, none of 143 MY descriptions mention RM amounts, and LinkedIn alerts show pay on ~4% of MY jobs. The owner
+  declined JobStreet alerts and chose a derived fallback.
+- `GBMSalaryEstimator` 0.3.0, opt-in `derive: {MY: {from: SG, ratio: auto | <number>}}`: a market below
+  `min_country` is estimated as the source market's estimate for the same job times the ratio. Always low
+  confidence; `SalaryRange.derived_from` / `derived_ratio` label it. `auto` = median of (listed pay / source
+  estimate) over the market's own salaries, needing `min_calibration` (3) of them; a salary whose ratio is outside
+  0.15-1.5 is ignored (the owner's data has a team lead at MYR 1,000/mo), and so is a fitted ratio outside that.
+  Own data wins as soon as the market reaches `min_country`. Off unless configured.
+- `salary_data()` adds `derived` per market (fits the estimator when a derived market is short of data). Web:
+  "est. ... from Singapore pay" with the ratio in the tooltip and job page; Settings > Salary data shows it.
+  MCP `pay()` says "rough estimate: SG pay ... x 0.4".
+- Owner's config: `ratio: auto, min_calibration: 2` -> 0.40 from 2 real MY salaries (0.35 and 0.46).
+- **A guess never hides or marks down a job.** Derived estimates are shown, but count as unknown pay: stored as
+  `salary_source = "derived"` (min-salary filters treat it like no salary), top picks treat it as pay unknown, and the
+  fit score gives the unknown-pay 0.5 when it's below your floor ("Salary not listed (up to MYR 13,401/mo, a rough
+  estimate from SG pay)"). Without this every MY job fell below the MYR 26k floor on a 0.4 ratio.

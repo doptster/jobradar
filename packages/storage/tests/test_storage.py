@@ -63,6 +63,27 @@ def test_upsert_and_salary_filter(session: Session) -> None:
     assert titles(include_estimated=False, include_unknown=False) == {"listed-high"}
 
 
+def test_derived_estimates_count_as_unknown_pay_in_filters(session: Session) -> None:
+    """A rough guess from another market's pay never hides a job (or lets one through)."""
+    repo = JobRepo(session)
+    low = _job("derived-low", 8000, 12000, SalarySource.ESTIMATED)
+    assert low.salary_estimate
+    low = low.model_copy(
+        update={
+            "salary_estimate": low.salary_estimate.model_copy(
+                update={"derived_from": "SG", "derived_ratio": 0.4}
+            )
+        }
+    )
+    repo.upsert(low)
+    session.commit()
+    jobs, _ = repo.search(JobFilter(min_salary=18000))
+    assert [j.title for j in jobs] == ["derived-low"]  # unknown pay, kept
+    assert repo.search(JobFilter(min_salary=18000, include_unknown=False))[0] == []
+    got = repo.get(low.fingerprint)
+    assert got and got.salary_estimate and got.salary_estimate.derived_from == "SG"
+
+
 def test_application_transitions(session: Session) -> None:
     job = _job("t", None, None, None)
     JobRepo(session).upsert(job)

@@ -19,9 +19,15 @@ export function SalaryDataCard({ data, points }: { data: SalaryData; points: Sal
             <div className="flex flex-wrap justify-between gap-2">
               <span><b>{NAME[c] ?? c}</b>: {d.rows} listed {d.rows === 1 ? "salary" : "salaries"}{d.from_you > 0 && <span className="text-fg-muted"> ({d.from_you} from you)</span>}</span>
               <span className={d.estimates_on ? "text-good" : "text-fg-muted"}>
-                {!data.enabled ? "estimates off in config" : d.estimates_on ? (d.rows < d.low_confidence_below ? "estimates on, low confidence" : "estimates on") : `${d.needed - d.rows} more needed for estimates`}
+                {!data.enabled ? "estimates off in config" : d.derived ? `estimates from ${NAME[d.derived.from] ?? d.derived.from} pay` : d.estimates_on ? (d.rows < d.low_confidence_below ? "estimates on, low confidence" : "estimates on") : `${d.needed - d.rows} more needed for estimates`}
               </span>
             </div>
+            {d.derived && (
+              <p className="mt-0.5 text-xs text-fg-muted">
+                {NAME[d.derived.from] ?? d.derived.from} pay × {d.derived.ratio}
+                {d.derived.fitted_on > 0 ? `, fitted to your ${d.derived.fitted_on} ${c} salaries` : ", set in config"}. Low confidence; real {c} estimates take over at {d.needed} salaries ({d.needed - d.rows} to go).
+              </p>
+            )}
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${d.rows} of ${d.needed}`}>
               <div className={`h-full ${d.estimates_on ? "bg-good" : "bg-accent"}`} style={{ width: `${Math.min(100, (d.rows / Math.max(1, d.needed)) * 100)}%` }} />
             </div>

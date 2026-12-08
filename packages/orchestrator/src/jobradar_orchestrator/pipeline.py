@@ -553,17 +553,31 @@ class CrawlPipeline:
         points = {j.fingerprint for j in self.salary_point_jobs()}
         need = int(getattr(self.salary, "min_country", 20)) if self.salary else 0
         medium = 60  # the estimator's medium-confidence bar (see jobradar_salary_estimator.gbm)
+        counts = {c: sum(j.country == c for j in rows) for c in (Country.MY, Country.SG)}
+        # estimators that can derive a short market from another (the GBM, opt-in)
+        derives = getattr(self.salary, "derive", None)
+        derivation = getattr(self.salary, "derivation", None)
+        if (
+            self.salary
+            and derives
+            and any(n < need and c.value in derives for c, n in counts.items())
+        ):
+            self.salary.fit(rows)  # the fitted ratio says whether derived estimates are on
         out: dict[str, Any] = {}
         for c in (Country.MY, Country.SG):
             mine = [j for j in rows if j.country == c]
             n = len(mine)
+            derived = derivation(c.value) if derives and derivation and n < need else None
             out[c.value] = {
                 "rows": n,
                 "from_you": sum(j.fingerprint in points for j in mine)
                 + sum(any(s.startswith("manual:") for s in j.sources) for j in mine),
                 "needed": need,
-                "estimates_on": bool(self.salary) and n >= need,
+                "estimates_on": bool(self.salary) and (n >= need or derived is not None),
                 "low_confidence_below": medium,
+                # {"from": "SG", "ratio": 0.48, "fitted_on": 4}: estimates are the other
+                # market's pay times the ratio until this one has `needed` salaries
+                "derived": derived,
             }
         return {"enabled": bool(self.salary), "countries": out}
 

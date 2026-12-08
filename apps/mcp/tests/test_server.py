@@ -98,6 +98,11 @@ def test_pay_formats() -> None:
     est = {"salary": None, "salary_estimate": {"currency": "MYR", "min": 20000, "max": 25000}}
     assert server.pay(est) == "MYR 20,000-25,000/mo (estimated)"
     assert server.pay({"salary": None, "salary_estimate": None}) is None
+    derived = {"currency": "MYR", "min": 20000, "max": 25000}
+    derived |= {"derived_from": "SG", "derived_ratio": 0.48}
+    assert server.pay({"salary": None, "salary_estimate": derived}) == (
+        "MYR 20,000-25,000/mo (rough estimate: SG pay for a similar role x 0.48; too little local data)"
+    )
 
 
 def test_get_job_trims_description(api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch) -> None:

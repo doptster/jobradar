@@ -41,7 +41,7 @@ class JobRow(Base):
     # effective monthly salary in the user's currency, denormalised for filtering
     salary_min: Mapped[float | None] = mapped_column(Float)
     salary_max: Mapped[float | None] = mapped_column(Float)
-    salary_source: Mapped[str | None] = mapped_column(String(16))  # listed|estimated|None
+    salary_source: Mapped[str | None] = mapped_column(String(16))  # listed|estimated|derived|None
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

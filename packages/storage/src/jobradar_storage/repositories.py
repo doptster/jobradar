@@ -108,7 +108,9 @@ def _job_to_row(job: Job, row: JobRow | None = None) -> JobRow:
     row.level, row.track, row.title_family = job.level.value, job.track.value, job.title_family
     row.salary_min = eff.min if eff else None
     row.salary_max = eff.max if eff else None
-    row.salary_source = eff.source.value if eff else None
+    # "derived": a rough estimate from another market's pay. Shown, but filters treat it as
+    # unknown pay, so a guess never hides a job.
+    row.salary_source = ("derived" if eff.derived_from else eff.source.value) if eff else None
     row.active, row.posted_at = job.active, job.posted_at
     row.first_seen, row.last_seen = job.first_seen, job.last_seen
     row.reposts = job.reposts
@@ -280,7 +282,7 @@ class JobRepo:
             stmt = stmt.where(JobRow.level.in_([lv.value for lv in f.levels]))
         if f.min_salary is not None or f.max_salary is not None:
             conds: list[Any] = []
-            sal: ColumnElement[bool] = JobRow.salary_source.is_not(None)
+            sal: ColumnElement[bool] = JobRow.salary_source.in_(["listed", "estimated"])
             if not f.include_estimated:
                 sal = JobRow.salary_source == "listed"
             in_range: list[ColumnElement[bool]] = [sal]
@@ -290,7 +292,9 @@ class JobRepo:
                 in_range.append(func.coalesce(JobRow.salary_min, JobRow.salary_max) <= f.max_salary)
             conds.append(and_(*in_range))
             if f.include_unknown:
-                unknown: ColumnElement[bool] = JobRow.salary_source.is_(None)
+                unknown: ColumnElement[bool] = or_(
+                    JobRow.salary_source.is_(None), JobRow.salary_source == "derived"
+                )
                 if not f.include_estimated:
                     unknown = or_(unknown, JobRow.salary_source == "estimated")
                 conds.append(unknown)

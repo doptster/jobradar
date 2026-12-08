@@ -135,6 +135,11 @@ class RuleScorer:
         top = sal.max or sal.min or 0
         est = " (estimated)" if sal.source == "estimated" else ""
         cur, shown = _in_job_currency(sal, job.country, top)
+        if sal.derived_from:  # a rough guess from another market's pay: no penalty
+            guess = f"{cur} {shown:,.0f}/mo, a rough estimate from {sal.derived_from} pay"
+            if top >= floor:
+                return 1.0, f"Pays up to {guess}"
+            return 0.5, f"Salary not listed (up to {guess})"
         if top >= floor:
             return 1.0, f"Pays up to {cur} {shown:,.0f}/mo{est}"
         return max(0.0, top / floor), f"Below {whose}: {cur} {shown:,.0f}/mo{est}"

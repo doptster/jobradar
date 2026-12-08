@@ -77,6 +77,10 @@ class SalaryRange(BaseModel):
     source: SalarySource = SalarySource.LISTED
     confidence: Confidence = Confidence.HIGH
     estimator: str | None = None  # impl_name@version when estimated
+    # A market without its own salary data: estimated as `derived_from` (a country code)
+    # pay times `derived_ratio`.
+    derived_from: str | None = None
+    derived_ratio: float | None = None
     # The same monthly range in the job's own currency (e.g. SGD for SG), for display.
     local_currency: str | None = None
     local_min: float | None = None

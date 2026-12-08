@@ -73,7 +73,15 @@ def pay(job: dict[str, Any]) -> str | None:
     nums = "-".join(f"{v:,.0f}" for v in (lo, hi) if v)
     if not nums:
         return None
-    return f"{cur} {nums}/mo" + (" (estimated)" if est else "")
+    note = ""
+    if est:
+        src, ratio = sal.get("derived_from"), sal.get("derived_ratio")
+        note = (
+            f" (rough estimate: {src} pay for a similar role x {ratio}; too little local data)"
+            if src and ratio is not None
+            else " (estimated)"
+        )
+    return f"{cur} {nums}/mo{note}"
 
 
 def summary(job: dict[str, Any]) -> dict[str, Any]:

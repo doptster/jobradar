@@ -39,6 +39,8 @@ def top_picks(
         if age > rules.max_age_days:
             continue
         sal = job.effective_salary(prefs.salary.include_estimated)
+        if sal and sal.derived_from:
+            sal = None  # a rough guess from another market: pay unknown, not below your floor
         top = (sal.max or sal.min) if sal else None
         floor = prefs.salary.floor(job.country.value)
         if floor and top is not None and top < floor:
