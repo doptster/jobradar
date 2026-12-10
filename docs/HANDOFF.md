@@ -1135,3 +1135,9 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
 - Web: with no key, the mock page points to the Claude shortcut and shows saved results read-only ("graded in
   Claude"). Weak answers feed the weekly routine's focus as before.
 - Not built (owner chose 1, 2, 5 of 5): a story bank and per-round debriefs.
+
+## Interview briefing as a tabbed artifact (10 Dec)
+- The `prep_for_interview` MCP prompt now asks Claude Desktop for one self-contained HTML artifact with a header
+  (fit, years, skills, pay) and a tab per prep area: Overview (match board), What they want, Interview rounds, Likely
+  questions, Your gaps, Company, Questions to ask, Practice (checklist kept in the browser). Tested on an Airwallex
+  lead role; the example page is private to the owner and not in the repo.

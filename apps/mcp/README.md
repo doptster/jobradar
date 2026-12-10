@@ -34,7 +34,7 @@ In Claude Desktop they're in the **+** menu under JobRadar (MCP prompts):
 
 | Shortcut | What Claude does |
 |---|---|
-| **Prep me for an interview** | Finds the job, calls `interview_prep`, researches the company with web search, and gives a briefing: what they want, likely questions with which experience to use, your gaps, questions to ask, a plan to the interview date |
+| **Prep me for an interview** | Finds the job, calls `interview_prep`, researches the company with web search, and builds the briefing as one artifact with a tab per prep area: overview (match board), what they want, interview rounds, likely questions, your gaps, company, questions to ask, practice checklist |
 | **Mock interview** | Asks the 5 questions one at a time, grades each answer and saves it; results also show on the web app's mock-interview page |
 | **Recruiter call prep** | A 30-second pitch, questions to ask, and what to say about pay |
 

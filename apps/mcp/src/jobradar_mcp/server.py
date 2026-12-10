@@ -508,13 +508,25 @@ description before going on. If you can search the web and the job isn't posted 
 for an unnamed client, look up the company: what it does, recent news (last 12 months), and
 its tech stack or engineering blog. Cite links, and say so if you find nothing reliable.
 
-Then give me a briefing:
-1. What this role really wants: the 3-5 things that matter most, quoting the job description.
-2. The interview loop at this level and what each round tests.
-3. 6-8 likely questions for this job, each with which of my experiences to use (from my resume).
-4. My gaps against this job, and an honest way to talk about each one.
-5. 3-5 sharp questions to ask them.
-6. If there's an interview date, a short plan for the days until then.
+Then give me the briefing as ONE artifact: a single self-contained HTML page (no external
+data, no forms) with a header (job title, company, location and work mode, fit score, years
+asked vs mine, skills covered, pay with "estimated" when it is) and one tab per prep area.
+Tabs switch with clicks and arrow keys; the open tab is in the URL hash. The tabs:
+1. Overview: the finding in one sentence, then a match board: each thing the role wants, a
+   short quote from the job description, and a bar for how clearly my resume proves it
+   (strong / partly shown / needs a number). Say the bars are your judgment.
+2. What they want: the 3-6 things that matter most, each with the quote and my evidence.
+3. Interview rounds: the loop at this level, the round mix from prep_brief, and what to
+   prepare for each focus area.
+4. Likely questions: 6-8, each with which of my experiences to use and what to cover.
+5. Your gaps: each gap, why it matters here, and an honest way to handle it.
+6. Company: news with links (or "nothing reliable found"), and what JobRadar knows.
+7. Questions to ask: 3-5 sharp ones.
+8. Practice: a checklist (ticks kept in the browser) from prep_brief's practice and focus
+   items, the mock-interview questions if there are any, a day-by-day plan if there's an
+   interview date, and how to start the "Mock interview" shortcut.
+Keep it calm and readable in light and dark mode and on a phone. After the artifact, give me
+a 3-line summary in chat.
 
 Use only facts from my resume; never invent experience. Where a strong answer needs a detail
 my resume doesn't show, write [add: what kind of detail]. End by offering a mock interview."""

@@ -304,3 +304,4 @@ def test_shortcuts_are_listed_and_name_the_job() -> None:
     text = got.messages[0].content.text  # type: ignore[union-attr]
     assert "Staff Engineer at Acme" in text and "interview_prep" in text
     assert "never invent experience" in text
+    assert "ONE artifact" in text and "Your gaps" in text and "Practice" in text
