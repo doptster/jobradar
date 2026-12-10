@@ -1,8 +1,8 @@
 # jobradar-mcp
 
 Lets **Claude Desktop** or **Claude Code** use your JobRadar: search your jobs, read a job with
-its fit explanation, check your tracker and reminders, get recruiter-call prep, and save jobs
-to your tracker. Claude runs on your own Claude plan; JobRadar needs no API key for this.
+its fit explanation, check your tracker and reminders, prepare for interviews (briefings and
+graded mock interviews), get recruiter-call prep, and save jobs to your tracker. Claude runs on your own Claude plan; JobRadar needs no API key for this.
 
 It is a thin layer over the JobRadar API, so JobRadar must be running (API on
 `http://127.0.0.1:8000`). Nothing here applies to a job or sends a message for you.
@@ -19,7 +19,24 @@ It is a thin layer over the JobRadar API, so JobRadar must be running (API on
 | `tracker`, `tracker_reminders` | Your applications, follow-ups due and interviews |
 | `my_resume`, `my_search_settings` | What JobRadar read from your resume; your titles, regions and minimums |
 | `crawl_status`, `salary_data` | The last crawl; salary data per market for estimates |
-| `save_to_tracker` | The only write: bookmarks a job in your tracker (status "saved") |
+| `interview_prep` | Everything to prepare for one job: the job and fit, the interview loop at its level, what the description stresses, resume gaps, company facts, your resume, and (if tracked) the prep plan and past mock scores |
+| `start_mock_interview` | Starts or continues a 5-question mock interview for a tracked job: questions, rubric, your resume |
+| `save_mock_grade` | Saves Claude's grade for one answer; JobRadar drops a "stronger answer" that invents facts |
+| `mock_interview_results` | The latest mock interview, answer by answer |
+| `save_to_tracker` | Bookmarks a job in your tracker (status "saved") |
+
+The only writes are `save_to_tracker` and the two mock-interview tools, and they change only
+your own JobRadar data.
+
+## Shortcuts
+
+In Claude Desktop they're in the **+** menu under JobRadar (MCP prompts):
+
+| Shortcut | What Claude does |
+|---|---|
+| **Prep me for an interview** | Finds the job, calls `interview_prep`, researches the company with web search, and gives a briefing: what they want, likely questions with which experience to use, your gaps, questions to ask, a plan to the interview date |
+| **Mock interview** | Asks the 5 questions one at a time, grades each answer and saves it; results also show on the web app's mock-interview page |
+| **Recruiter call prep** | A 30-second pitch, questions to ask, and what to say about pay |
 
 ## Add it to Claude Desktop
 

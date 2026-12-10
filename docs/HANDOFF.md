@@ -1117,3 +1117,21 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   `salary_source = "derived"` (min-salary filters treat it like no salary), top picks treat it as pay unknown, and the
   fit score gives the unknown-pay 0.5 when it's below your floor ("Salary not listed (up to MYR 13,401/mo, a rough
   estimate from SG pay)"). Without this every MY job fell below the MYR 26k floor on a 0.4 ratio.
+
+## Interview prep with Claude Desktop (10 Dec)
+- The owner has no LLM key, so the web app's AI prep (likely questions, mock grading, dossier, company research)
+  was off. Claude Desktop now does that part through the MCP server, on the owner's Claude plan; JobRadar supplies
+  the structure from its existing rules.
+- MCP tools: `interview_prep` (one call: job + fit + role match, `/prep/brief`, company facts, resume trimmed to
+  8,000 chars, and for a tracked job its prep plan and last mock scores), `start_mock_interview` (continues an
+  unfinished set, else starts one with `grader=claude`), `save_mock_grade`, `mock_interview_results`. Mocks stay per
+  tracked job; an untracked job gets a ToolError telling Claude to ask, then `save_to_tracker`.
+- MCP prompts (shortcuts in Claude's + menu): `prep_for_interview`, `mock_interview`, `recruiter_call`. They say to
+  use only resume facts and to write [add: ...] for missing details.
+- API: `POST /prep/mock/{app}?grader=claude` (no LLM key needed), `GET /prep/rubric`, `POST /prep/mock/{app}/grade`.
+  `jobradar_prep.mock.make_grade` is shared with `grade_answer`: score clamped 1-5, at most 3 points each, and a
+  stronger answer with claims in neither the resume nor the answer (`find_new_claims`) is dropped with a note.
+  `Grade.by = "claude"` marks Claude-graded answers.
+- Web: with no key, the mock page points to the Claude shortcut and shows saved results read-only ("graded in
+  Claude"). Weak answers feed the weekly routine's focus as before.
+- Not built (owner chose 1, 2, 5 of 5): a story bank and per-round debriefs.

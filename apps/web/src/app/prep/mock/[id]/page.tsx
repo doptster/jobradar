@@ -21,9 +21,15 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
         </p>
       </div>
       {!llm?.configured ? (
-        <p className="rounded-lg border border-border bg-surface p-4 text-sm">
-          Grading needs an LLM key. Add <code>ANTHROPIC_API_KEY</code> to <code>.env</code> on the server and restart JobRadar; nothing else is needed.
-        </p>
+        <>
+          <div className="rounded-lg border border-border bg-surface p-4 text-sm">
+            <p>
+              Practise in <b>Claude Desktop</b>, on your Claude plan: choose the <b>Mock interview</b> shortcut from the JobRadar connector (or ask Claude for a mock interview for{a.job ? ` ${a.job.title} at ${a.job.company}` : " this job"}). Claude asks the questions one at a time and grades each answer, and the results show up here.
+            </p>
+            <p className="mt-2 text-xs text-fg-muted">Or add <code>ANTHROPIC_API_KEY</code> to <code>.env</code> and restart JobRadar to answer and grade here.</p>
+          </div>
+          {session && <MockInterview appId={id} initial={session} readOnly />}
+        </>
       ) : (
         <MockInterview appId={id} initial={session} />
       )}

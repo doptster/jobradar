@@ -8,7 +8,9 @@ import { input } from "./PrefsEditor";
 const CAT: Record<string, string> = { system_design: "System design", behavioural: "Behavioural", leadership: "Leadership", dsa: "Coding" };
 const tone = (n: number) => (n >= 4 ? "bg-good" : n === 3 ? "bg-ok" : "bg-red-500");
 
-export function MockInterview({ appId, initial }: { appId: string; initial: MockSession | null }) {
+/** `readOnly`: no LLM key here, so answers are given and graded in Claude Desktop (the
+ * "Mock interview" shortcut); this shows the results. */
+export function MockInterview({ appId, initial, readOnly = false }: { appId: string; initial: MockSession | null; readOnly?: boolean }) {
   const [s, setS] = useState(initial);
   const [i, setI] = useState(() => (initial ? Math.min(Object.keys(initial.grades).length, initial.questions.length - 1) : 0));
   const [draft, setDraft] = useState("");
@@ -62,7 +64,9 @@ export function MockInterview({ appId, initial }: { appId: string; initial: Mock
         <p className="mt-1 font-medium">{q.question}</p>
         {q.jd_line && <p className="mt-1 text-xs text-fg-muted">The job says: “{q.jd_line}”</p>}
 
-        {!g ? (
+        {!g && readOnly ? (
+          <p className="mt-3 text-sm text-fg-muted">Not answered yet.</p>
+        ) : !g ? (
           <>
             <textarea aria-label="Your answer" className={`${input} mt-3 block h-44 w-full text-sm`} value={draft} onChange={(e) => setDraft(e.target.value)}
               placeholder="Situation, what you did, the result (with a number if you have one)…" />
@@ -71,7 +75,7 @@ export function MockInterview({ appId, initial }: { appId: string; initial: Mock
         ) : (
           <div className="mt-3 space-y-3 text-sm">
             <p className="whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-fg-muted">{g.answer}</p>
-            <p><span className={`mr-2 rounded px-2 py-0.5 font-semibold text-white ${tone(g.score)}`}>{g.score} / 5</span>{g.score >= 4 ? "Strong for this level." : g.score === 3 ? "Acceptable; it can be sharper." : "Needs work before the real thing."}</p>
+            <p><span className={`mr-2 rounded px-2 py-0.5 font-semibold text-white ${tone(g.score)}`}>{g.score} / 5</span>{g.score >= 4 ? "Strong for this level." : g.score === 3 ? "Acceptable; it can be sharper." : "Needs work before the real thing."}{g.by === "claude" && <span className="ml-2 text-xs text-fg-muted">· graded in Claude</span>}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><h3 className="font-medium">What worked</h3><ul className="mt-1 list-disc pl-5">{g.worked.map((w) => <li key={w}>{w}</li>)}</ul></div>
               <div><h3 className="font-medium">What&apos;s missing</h3><ul className="mt-1 list-disc pl-5">{g.missing.map((w) => <li key={w}>{w}</li>)}</ul></div>
@@ -85,13 +89,13 @@ export function MockInterview({ appId, initial }: { appId: string; initial: Mock
             {g.note && <p className="text-xs text-fg-muted">{g.note}</p>}
             <div className="flex flex-wrap gap-2">
               {i < s.questions.length - 1 && <button type="button" onClick={() => { setI(i + 1); setDraft(""); }} className="rounded-md border border-border px-3 py-1.5 hover:bg-surface-2">Next question</button>}
-              <button type="button" onClick={() => { const copy = { ...s.grades }; delete copy[String(i)]; setS({ ...s, grades: copy }); setDraft(g.answer); }} className="rounded-md border border-border px-3 py-1.5 hover:bg-surface-2">Try again</button>
+              {!readOnly && <button type="button" onClick={() => { const copy = { ...s.grades }; delete copy[String(i)]; setS({ ...s, grades: copy }); setDraft(g.answer); }} className="rounded-md border border-border px-3 py-1.5 hover:bg-surface-2">Try again</button>}
             </div>
           </div>
         )}
         {err && <p role="alert" className="mt-2 text-sm text-red-600">{err}</p>}
       </div>
-      <button type="button" onClick={begin} disabled={busy} className="text-sm text-accent disabled:opacity-60">Start over with new questions</button>
+      {!readOnly && <button type="button" onClick={begin} disabled={busy} className="text-sm text-accent disabled:opacity-60">Start over with new questions</button>}
     </div>
   );
 }

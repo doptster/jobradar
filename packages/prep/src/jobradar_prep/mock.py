@@ -5,6 +5,10 @@ then the role's nature, then generic ones (rules in mock.yaml; no LLM needed to 
 Grading needs an LLM: a 1-5 score, what worked, what's missing, and a stronger answer built
 only from your resume and what you wrote. A stronger answer that adds facts from neither is
 dropped, and you're told why.
+
+The grader is either JobRadar's own LLM (`grade_answer`, needs a key) or Claude Desktop through
+the MCP server (`make_grade` with its verdict, on your Claude plan). Both go through
+`make_grade`, so the same rubric bounds and the same resume-only check apply.
 """
 
 from __future__ import annotations
@@ -46,6 +50,7 @@ class Grade(BaseModel):
     stronger: str | None  # None when it had to be dropped
     note: str | None = None  # why the stronger answer was dropped
     at: datetime
+    by: str | None = None  # who graded it: None = JobRadar's LLM, "claude" = Claude via MCP
 
 
 class MockSession(BaseModel):
@@ -158,7 +163,7 @@ def grade_answer(
     check: ClaimCheck | None = None,
     skills: list[str] | None = None,
 ) -> Grade:
-    rubric = "\n".join(f"- {k}: {v}" for k, v in rules()["rubric"].items())
+    rubric = rubric_text()
     reply = json.loads(
         llm.complete(
             [
@@ -182,27 +187,62 @@ def grade_answer(
             json_schema=SCHEMA,
         )
     )
-    stronger: str | None = str(reply.get("stronger", "")).strip() or None
+    return make_grade(
+        answer,
+        reply.get("score", 1),
+        reply.get("worked", []),
+        reply.get("missing", []),
+        reply.get("stronger"),
+        resume_text,
+        check,
+        skills,
+    )
+
+
+def rubric_text() -> str:
+    return "\n".join(f"- {k}: {v}" for k, v in rules()["rubric"].items())
+
+
+def make_grade(
+    answer: str,
+    score: object,
+    worked: list[Any],
+    missing: list[Any],
+    stronger: str | None,
+    resume_text: str,
+    check: ClaimCheck | None = None,
+    skills: list[str] | None = None,
+    by: str | None = None,
+) -> Grade:
+    """A grader's verdict as a Grade: score clamped to 1-5, at most 3 points each, and the
+    stronger answer dropped (with a note) if it claims facts from neither your resume nor
+    your answer."""
+    better: str | None = str(stronger or "").strip() or None
     note = None
-    if stronger and check:
+    if better and check:
         # strip the [add: ...] prompts: they ask you for details, they don't claim any
         claims = check(
-            re.sub(r"\[add:[^\]]*\]", "", stronger), f"{resume_text}\n{answer}", skills or []
+            re.sub(r"\[add:[^\]]*\]", "", better), f"{resume_text}\n{answer}", skills or []
         )
         if claims:
-            stronger = None
+            better = None
             note = (
                 "The suggested rewrite added details that aren't in your resume or your answer "
                 f"({', '.join(claims[:5])}), so it was left out. Use the missing points instead."
             )
+    try:
+        n = int(score)  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        n = 1
     return Grade(
         answer=answer,
-        score=max(1, min(5, int(reply.get("score", 1)))),
-        worked=[str(x) for x in reply.get("worked", [])][:3],
-        missing=[str(x) for x in reply.get("missing", [])][:3],
-        stronger=stronger,
+        score=max(1, min(5, n)),
+        worked=[str(x) for x in worked if str(x).strip()][:3],
+        missing=[str(x) for x in missing if str(x).strip()][:3],
+        stronger=better,
         note=note,
         at=utcnow(),
+        by=by,
     )
 
 

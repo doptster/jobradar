@@ -59,5 +59,15 @@ class JobRadarClient:
         clean = {k: v for k, v in params.items() if v is not None}
         return self._send("GET", path, params=clean)
 
-    def post(self, path: str, body: dict[str, Any] | None = None) -> Any:
-        return self._send("POST", path, json=body)
+    def post(self, path: str, body: dict[str, Any] | None = None, **params: Any) -> Any:
+        clean = {k: v for k, v in params.items() if v is not None}
+        return self._send("POST", path, json=body, params=clean)
+
+    def get_or_none(self, path: str, **params: Any) -> Any:
+        """Like `get`, but None when the API says it doesn't exist (404)."""
+        try:
+            return self.get(path, **params)
+        except JobRadarError as e:
+            if " 404:" in str(e):
+                return None
+            raise

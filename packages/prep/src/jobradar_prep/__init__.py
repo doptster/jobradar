@@ -8,10 +8,13 @@ from .mock import (
     MockQuestion,
     MockSession,
     grade_answer,
+    make_grade,
     new_session,
     pick_questions,
+    rubric_text,
     weak_categories,
 )
+from .mock import rules as mock_rules
 from .plan import (
     DEFAULT_ROUTINE,
     PrepPlan,
@@ -53,10 +56,13 @@ __all__ = [
     "generate_questions",
     "grade_answer",
     "load_bank",
+    "make_grade",
+    "mock_rules",
     "new_session",
     "pick_questions",
     "prep_brief",
     "review_links",
+    "rubric_text",
     "summarise_reviews",
     "to_ics",
     "weak_categories",

@@ -73,9 +73,15 @@ def test_tools_and_safety_hints() -> None:
         "crawl_status",
         "salary_data",
         "save_to_tracker",
+        "interview_prep",
+        "start_mock_interview",
+        "save_mock_grade",
+        "mock_interview_results",
     }
     writes = {n for n, t in tools.items() if not (t.annotations and t.annotations.read_only_hint)}
-    assert writes == {"save_to_tracker"}  # nothing that applies or sends anything
+    # JobRadar's own data only: nothing that applies or sends anything
+    assert writes == {"save_to_tracker", "start_mock_interview", "save_mock_grade"}
+    assert all(not (tools[n].annotations and tools[n].annotations.open_world_hint) for n in writes)
 
 
 def test_search_passes_filters_and_returns_compact_rows(api: respx.MockRouter) -> None:
@@ -181,3 +187,120 @@ def test_search_settings_keeps_only_search_fields(api: respx.MockRouter) -> None
     )
     out = server.my_search_settings()
     assert out["titles"] == ["Staff Engineer"] and "email" not in out
+
+
+# ---- interview prep -------------------------------------------------------------------------
+
+TRACKED = JOB | {"application_id": "app1", "application_status": "interviewing"}
+QS = [
+    {"question": f"Q{i}", "category": "leadership", "proves": "p", "gap": i == 0, "jd_line": None}
+    for i in range(5)
+]
+GRADE = {"score": 3, "worked": ["w"], "missing": ["m"], "stronger": "s", "note": None}
+
+
+def mock_doc(graded: int) -> dict[str, Any]:
+    return {
+        "id": "m1",
+        "created_at": "2026-12-10T00:00:00",
+        "questions": QS,
+        "grades": {str(i): {**GRADE, "answer": "a"} for i in range(graded)},
+    }
+
+
+def test_interview_prep_gathers_everything_in_one_call(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    api.get("/prep/about").mock(
+        return_value=httpx.Response(200, json={"recruiter": False, "known": {"open_jobs": 3}})
+    )
+    api.get("/prep/brief/abc123").mock(
+        return_value=httpx.Response(200, json={"loop": "Staff loop", "stories": ["hiring"]})
+    )
+    api.get("/resume").mock(return_value=httpx.Response(200, json={"text": "x" * 9000}))
+    api.get("/prep/plan/app1").mock(
+        return_value=httpx.Response(
+            200,
+            json={"interview_date": "2026-12-20", "sessions": [{"done": True}, {"done": False}]},
+        )
+    )
+    api.get("/prep/mock/app1").mock(return_value=httpx.Response(200, json=mock_doc(2)))
+    out = server.interview_prep("abc123")
+    assert out["job"]["title"] == "Staff Engineer" and out["prep_brief"]["loop"] == "Staff loop"
+    assert out["company"]["jobradar_knows"] == {"open_jobs": 3}
+    assert out["resume"]["text"].endswith("[...trimmed]") and len(out["resume"]["text"]) < 8100
+    t = out["tracker"]
+    assert t["interview_date"] == "2026-12-20" and t["prep_sessions_done"] == "1 of 2"
+    assert t["last_mock_interview"]["graded"] == 2 and t["last_mock_interview"]["of"] == 5
+
+
+def test_interview_prep_for_an_untracked_job(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=JOB))
+    api.get("/prep/about").mock(return_value=httpx.Response(200, json={}))
+    api.get("/prep/brief/abc123").mock(return_value=httpx.Response(200, json={}))
+    api.get("/resume").mock(return_value=httpx.Response(200, json={}))
+    out = server.interview_prep("abc123")
+    assert out["tracker"] is None and "description_missing" not in out
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=JOB | {"description": ""}))
+    assert "paste the job description" in server.interview_prep("abc123")["description_missing"]
+
+
+def test_mock_interview_needs_a_tracked_job(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=JOB))
+    with pytest.raises(ToolError, match="save_to_tracker"):
+        server.start_mock_interview("abc123")
+
+
+def test_mock_interview_continues_an_unfinished_set(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    api.get("/prep/mock/app1").mock(return_value=httpx.Response(200, json=mock_doc(2)))
+    api.get("/prep/rubric").mock(return_value=httpx.Response(200, json={"weak_score": 2}))
+    api.get("/resume").mock(return_value=httpx.Response(200, json={"text": "cv"}))
+    new = api.post("/prep/mock/app1").mock(return_value=httpx.Response(201, json=mock_doc(0)))
+    out = server.start_mock_interview("abc123")
+    assert not new.called
+    assert [q["graded"] for q in out["questions"]] == [True, True, False, False, False]
+    assert out["questions"][0]["about_a_gap"] is True and out["rubric"] == {"weak_score": 2}
+    server.start_mock_interview("abc123", fresh=True)  # a new set on request
+    assert parse_qs(urlsplit(str(new.calls.last.request.url)).query)["grader"] == ["claude"]
+
+
+def test_mock_interview_starts_anew_after_a_finished_one(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    api.get("/prep/mock/app1").mock(return_value=httpx.Response(200, json=mock_doc(5)))
+    api.get("/prep/rubric").mock(return_value=httpx.Response(200, json={}))
+    api.get("/resume").mock(return_value=httpx.Response(200, json={}))
+    new = api.post("/prep/mock/app1").mock(return_value=httpx.Response(201, json=mock_doc(0)))
+    assert not any(q["graded"] for q in server.start_mock_interview("abc123")["questions"])
+    assert new.called
+
+
+def test_save_mock_grade_reports_the_next_question_and_the_end(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    post = api.post("/prep/mock/app1/grade").mock(return_value=httpx.Response(200, json=GRADE))
+    after = api.get("/prep/mock/app1").mock(return_value=httpx.Response(200, json=mock_doc(1)))
+    out = server.save_mock_grade("abc123", 0, "my answer", 3, ["w"], ["m"], "s")
+    sent = post.calls.last.request.content
+    assert b'"index":0' in sent and b'"stronger":"s"' in sent and b'"score":3' in sent
+    assert out["saved"]["score"] == 3 and out["next_question"]["index"] == 1
+    assert out["finished"] is False and out["results"] is None
+    after.mock(return_value=httpx.Response(200, json=mock_doc(5)))
+    out = server.save_mock_grade("abc123", 4, "last", 4, [], [], None)
+    assert out["finished"] is True and out["results"]["graded"] == 5
+
+
+def test_mock_results_without_a_mock(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    api.get("/prep/mock/app1").mock(return_value=httpx.Response(404, json={"detail": "none"}))
+    assert "No mock interview" in server.mock_interview_results("abc123")["message"]
+
+
+def test_shortcuts_are_listed_and_name_the_job() -> None:
+    prompts = {p.name: p for p in asyncio.run(server.mcp.list_prompts())}
+    assert set(prompts) == {"prep_for_interview", "mock_interview", "recruiter_call"}
+    assert prompts["mock_interview"].title == "Mock interview"
+    got = asyncio.run(
+        server.mcp.get_prompt("prep_for_interview", {"job": "Staff Engineer at Acme"})
+    )
+    text = got.messages[0].content.text  # type: ignore[union-attr]
+    assert "Staff Engineer at Acme" in text and "interview_prep" in text
+    assert "never invent experience" in text

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
@@ -36,6 +36,8 @@ from jobradar_prep import (
     generate_questions,
     grade_answer,
     load_bank,
+    make_grade,
+    mock_rules,
     new_session,
     prep_brief,
     review_links,
@@ -577,10 +579,42 @@ def get_mock(app_id: str, s: SessionDep) -> MockSession:
     return m
 
 
+class Rubric(BaseModel):
+    """How mock answers are graded, for a grader outside JobRadar (Claude Desktop via MCP)."""
+
+    rubric: dict[str, str]
+    scale: str
+    weak_score: int
+    stronger_answer: str
+
+
+@router.get("/rubric", response_model=Rubric)
+def mock_rubric() -> Rubric:
+    r = mock_rules()
+    return Rubric(
+        rubric={str(k): str(v) for k, v in r["rubric"].items()},
+        scale="1-5 overall; 3 = acceptable for the role's level, 5 = would clearly pass.",
+        weak_score=int(r["weak_score"]),
+        stronger_answer=(
+            "At most 180 words, using only facts from the candidate's resume and their answer. "
+            "Never invent numbers, employers, systems, people or outcomes; where a detail is "
+            "missing write [add: what kind of detail]. A rewrite that adds facts is dropped."
+        ),
+    )
+
+
 @router.post("/mock/{app_id}", response_model=MockSession, status_code=201)
-def start_mock(app_id: str, s: SessionDep, cfg: ConfigDep, llm: LLMDep) -> MockSession:
-    """A new 5-question mock interview for this application (grading needs an LLM key)."""
-    if llm is None:
+def start_mock(
+    app_id: str,
+    s: SessionDep,
+    cfg: ConfigDep,
+    llm: LLMDep,
+    grader: Literal["llm", "claude"] = "llm",
+) -> MockSession:
+    """A new 5-question mock interview for this application. `grader=claude`: Claude Desktop
+    grades the answers (through the MCP server, on your Claude plan), so no LLM key is needed;
+    otherwise grading needs one."""
+    if llm is None and grader == "llm":
         raise HTTPException(503, "add an LLM key (ANTHROPIC_API_KEY in .env) to grade answers")
     _, job = _app_job(s, app_id)
     impl = fit_impl(cfg)
@@ -613,6 +647,47 @@ def answer_mock(app_id: str, body: AnswerIn, s: SessionDep, llm: LLMDep) -> Grad
         )
     except (LLMError, ValueError) as e:
         raise HTTPException(502, f"LLM failed: {e}") from e
+    m.grades[body.index] = g
+    DocumentRepo(s).save(MOCK, m.model_dump(mode="json"), job_fingerprint=app_id, impl=m.impl)
+    s.commit()
+    return g
+
+
+class GradeIn(BaseModel):
+    """A grade made outside JobRadar (Claude Desktop through the MCP server)."""
+
+    index: int
+    answer: str
+    score: int
+    worked: list[str] = []
+    missing: list[str] = []
+    stronger: str | None = None
+
+
+@router.post("/mock/{app_id}/grade", response_model=Grade)
+def save_mock_grade(app_id: str, body: GradeIn, s: SessionDep) -> Grade:
+    """Save Claude Desktop's grade for one answer. The same checks as JobRadar's own grading:
+    score kept to 1-5, and a stronger answer that claims facts from neither your resume nor
+    your answer is dropped, with a note."""
+    m = _mock(s, app_id)
+    if m is None or not 0 <= body.index < len(m.questions):
+        raise HTTPException(404, "no such question")
+    if not body.answer.strip():
+        raise HTTPException(422, "the answer is empty")
+    if not 1 <= body.score <= 5:
+        raise HTTPException(422, "score must be 1-5")
+    resume = (DocumentRepo(s).latest("resume") or {}).get("text", "")
+    g = make_grade(
+        body.answer,
+        body.score,
+        body.worked,
+        body.missing,
+        body.stronger,
+        resume,
+        find_new_claims,
+        _skill_vocab(),
+        by="claude",
+    )
     m.grades[body.index] = g
     DocumentRepo(s).save(MOCK, m.model_dump(mode="json"), job_fingerprint=app_id, impl=m.impl)
     s.commit()

@@ -155,6 +155,50 @@ def test_mock_interview_round_trip(client: tuple[TestClient, str]) -> None:
     assert c.post(f"/prep/mock/{app_id}").status_code == 503
 
 
+def test_mock_interview_graded_by_claude_needs_no_key(client: tuple[TestClient, str]) -> None:
+    """Claude Desktop (through the MCP server) asks and grades; JobRadar keeps the result
+    with the same checks as its own grading."""
+    from jobradar_api import deps
+    from jobradar_api.main import app
+
+    c, fp = client
+    app.dependency_overrides[deps.get_llm] = lambda: None  # no LLM key, as for the owner
+    app_id = c.post("/applications", json={"job_fingerprint": fp, "status": "interviewing"}).json()[
+        "id"
+    ]
+    assert c.post(f"/prep/mock/{app_id}").status_code == 503  # JobRadar would need a key
+    m = c.post(f"/prep/mock/{app_id}", params={"grader": "claude"}).json()
+    assert len(m["questions"]) == 5
+
+    rub = c.get("/prep/rubric").json()
+    assert set(rub["rubric"]) == {"structure", "specifics", "proves", "level"}
+    assert rub["weak_score"] == 2 and "180 words" in rub["stronger_answer"]
+
+    def grade(**kw: object) -> object:
+        body = {"index": 0, "answer": "I led the payments migration.", "score": 3} | kw
+        return c.post(f"/prep/mock/{app_id}/grade", json=body)
+
+    assert grade(index=9).status_code == 404
+    assert grade(answer="  ").status_code == 422
+    assert grade(score=7).status_code == 422
+    g = grade(
+        score=2,
+        worked=["Named the project", "", "a", "b", "c"],
+        missing=["The result"],
+        stronger="I led the payments migration. [add: the outcome, e.g. a number]",
+    ).json()
+    assert (
+        g["score"] == 2 and g["by"] == "claude" and g["worked"] == ["Named the project", "a", "b"]
+    )
+    assert g["stronger"].startswith("I led") and g["note"] is None
+    # a rewrite that invents a number is dropped, with the reason
+    g = grade(index=1, score=3, stronger="I led the migration and cut costs by 37%.").json()
+    assert g["stronger"] is None and "37" in g["note"]
+    saved = c.get(f"/prep/mock/{app_id}").json()
+    assert saved["grades"]["0"]["by"] == "claude" and saved["grades"]["1"]["score"] == 3
+    assert c.get("/prep/routine").json()["focus"] == [m["questions"][0]["category"]]
+
+
 def test_about_the_company(client, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     c = client[0] if isinstance(client, tuple) else client
     job = c.get("/jobs").json()["items"][0]

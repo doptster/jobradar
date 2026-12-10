@@ -23,13 +23,21 @@ from mcp.types import ToolAnnotations
 from .client import JobRadarClient, JobRadarError
 
 DESCRIPTION_LIMIT = 6000  # characters of a job description passed to Claude
+RESUME_LIMIT = 8000  # characters of resume text passed to Claude
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+# Writes to JobRadar's own data (your prep), never to anyone else.
+PREP_WRITE = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
+)
 
 INSTRUCTIONS = """\
 JobRadar is the user's self-hosted job-search copilot for Malaysia (MY) and Singapore (SG).
 Jobs are identified by `fingerprint`. Fit scores are 0-100 with reasons. Pay is monthly.
 Rules: never apply to a job or contact anyone on the user's behalf; drafts are fine, the user
 sends them. Quote the job description when you judge fit. Say when pay is an estimate.
+Interview prep: `interview_prep` gives everything about one job in one call; mock interviews
+run with `start_mock_interview` and `save_mock_grade`. Never invent experience the user's
+resume doesn't show: suggest what to add as [add: ...] instead.
 """
 
 mcp: MCPServer = MCPServer("JobRadar", instructions=INSTRUCTIONS)
@@ -288,6 +296,258 @@ def save_to_tracker(fingerprint: str) -> dict[str, Any]:
             return {"saved": False, "message": "Already in the tracker."}
         raise ToolError(str(e)) from e
     return {"saved": True, "application_id": a["id"], "job": a.get("job")}
+
+
+# -- interview prep ------------------------------------------------------------------------
+#
+# JobRadar's own prep rules (no LLM) give the structure: the interview loop at the job's
+# level, what the description stresses, the gaps in the resume, the mock questions and the
+# grading rubric. Claude does the thinking on top, on the user's Claude plan.
+
+
+def _resume() -> dict[str, Any]:
+    r = _call(client().get, "/resume") or {}
+    text = str(r.get("text") or "")
+    return {
+        "summary": r.get("summary"),
+        "skills": r.get("skills"),
+        "text": text[:RESUME_LIMIT] + ("\n[...trimmed]" if len(text) > RESUME_LIMIT else ""),
+    }
+
+
+def _mock_summary(m: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not m:
+        return None
+    grades = m.get("grades") or {}
+    qs = m.get("questions") or []
+    return {
+        "started": m.get("created_at"),
+        "graded": len(grades),
+        "of": len(qs),
+        "scores": [
+            {
+                "question": qs[int(i)]["question"],
+                "category": qs[int(i)]["category"],
+                "score": g["score"],
+            }
+            for i, g in sorted(grades.items(), key=lambda kv: int(kv[0]))
+            if int(i) < len(qs)
+        ],
+    }
+
+
+@mcp.tool(annotations=READ)
+def interview_prep(fingerprint: str) -> dict[str, Any]:
+    """Everything to prepare for an interview for one job, in one call: the job (description,
+    fit, gaps), what the interview loop usually looks like at its level, what the description
+    stresses, resume gaps to have a story for, practice items, what JobRadar knows about the
+    company, the user's resume, and, if the job is in the tracker, its status, prep plan and
+    past mock-interview scores. Use it to brief the user; add company research from web search
+    if you have it, citing links."""
+    job = _call(client().get, f"/jobs/{fingerprint}")
+    fit = job.get("fit") or {}
+    company = _call(client().get, "/prep/about", company=job["company"], fp=fingerprint)
+    out: dict[str, Any] = {
+        "job": detail(job),
+        "role_match": fit.get("role"),  # what the job demands vs. where the resume shows it
+        "prep_brief": _call(client().get, f"/prep/brief/{fingerprint}"),
+        "company": {
+            "name": job["company"],
+            "posted_by_recruiter": company.get("recruiter"),  # the client isn't named
+            "jobradar_knows": company.get("known"),
+            "saved_research": company.get("about"),
+        },
+        "resume": _resume(),
+        "tracker": None,
+    }
+    if not (job.get("description") or "").strip():
+        # alert-email jobs carry no description: the brief and mock questions are then generic
+        out["description_missing"] = (
+            "JobRadar has no description for this job (it came from an alert email), so the "
+            "brief and mock questions are generic. Ask the user to paste the job description "
+            "and base the prep on it."
+        )
+    app_id = job.get("application_id")
+    if app_id:
+        plan = client().get_or_none(f"/prep/plan/{app_id}")
+        out["tracker"] = {
+            "application_id": app_id,
+            "status": job.get("application_status"),
+            "interview_date": plan.get("interview_date") if plan else None,
+            "prep_sessions_done": f"{sum(x['done'] for x in plan['sessions'])} of "
+            f"{len(plan['sessions'])}"
+            if plan
+            else None,
+            "last_mock_interview": _mock_summary(client().get_or_none(f"/prep/mock/{app_id}")),
+        }
+    return out
+
+
+def _application_id(fingerprint: str) -> tuple[str, dict[str, Any]]:
+    job = _call(client().get, f"/jobs/{fingerprint}")
+    app_id = job.get("application_id")
+    if not app_id:
+        raise ToolError(
+            "This job isn't in the user's tracker yet, and mock interviews are kept per tracked "
+            "job. Ask the user, then call save_to_tracker and try again."
+        )
+    return str(app_id), job
+
+
+def _mock_view(m: dict[str, Any]) -> list[dict[str, Any]]:
+    grades = m.get("grades") or {}
+    return [
+        {
+            "index": i,
+            "question": q["question"],
+            "category": q["category"],
+            "proves": q["proves"],
+            "about_a_gap": q.get("gap", False),  # the job asks for it; the resume doesn't show it
+            "jd_line": q.get("jd_line"),
+            "graded": str(i) in grades,
+        }
+        for i, q in enumerate(m.get("questions") or [])
+    ]
+
+
+@mcp.tool(annotations=PREP_WRITE)
+def start_mock_interview(fingerprint: str, fresh: bool = False) -> dict[str, Any]:
+    """Start (or continue) a 5-question mock interview for a tracked job. JobRadar picks the
+    questions: gaps the job asks about first. Returns the questions, the grading rubric and the
+    user's resume. Ask ONE question at a time and wait for the user's answer; then grade it
+    against the rubric and save it with save_mock_grade before asking the next.
+    fresh=True starts a new set even if one is unfinished."""
+    app_id, job = _application_id(fingerprint)
+    m = None if fresh else client().get_or_none(f"/prep/mock/{app_id}")
+    if m is None or len(m.get("grades") or {}) == len(m.get("questions") or []):
+        m = _call(client().post, f"/prep/mock/{app_id}", grader="claude")
+    return {
+        "job": {k: job.get(k) for k in ("title", "company", "level", "country")},
+        "questions": _mock_view(m),
+        "rubric": _call(client().get, "/prep/rubric"),
+        "resume": _resume(),
+        "how_to_run": (
+            "Ask the ungraded questions in order, one per message, like an interviewer. "
+            "After each answer: score it 1-5 against the rubric (be honest: 3 = acceptable for "
+            "this level), list up to 3 things that worked and up to 3 missing, write a stronger "
+            "answer using only the user's resume and their answer ([add: ...] for missing "
+            "details), call save_mock_grade, then show the feedback and ask the next question."
+        ),
+    }
+
+
+@mcp.tool(annotations=PREP_WRITE)
+def save_mock_grade(
+    fingerprint: str,
+    question_index: int,
+    answer: str,
+    score: int,
+    worked: list[str],
+    missing: list[str],
+    stronger_answer: str | None = None,
+) -> dict[str, Any]:
+    """Save your grade for one mock-interview answer in JobRadar (score 1-5, up to 3 points
+    that worked and up to 3 missing, and a stronger answer built only from the user's resume
+    and answer). JobRadar drops a stronger answer that adds facts from neither and says why:
+    show the user that note instead. Weak answers feed the user's weekly practice."""
+    app_id, _ = _application_id(fingerprint)
+    g = _call(
+        client().post,
+        f"/prep/mock/{app_id}/grade",
+        {
+            "index": question_index,
+            "answer": answer,
+            "score": score,
+            "worked": worked,
+            "missing": missing,
+            "stronger": stronger_answer,
+        },
+    )
+    m = _call(client().get, f"/prep/mock/{app_id}")
+    left = [q for q in _mock_view(m) if not q["graded"]]
+    return {
+        "saved": {k: g.get(k) for k in ("score", "worked", "missing", "stronger", "note")},
+        "next_question": left[0] if left else None,
+        "finished": not left,
+        "results": _mock_summary(m) if not left else None,
+    }
+
+
+@mcp.tool(annotations=READ)
+def mock_interview_results(fingerprint: str) -> Any:
+    """The latest mock interview for a tracked job: each question with the user's answer, the
+    score, what worked, what was missing and the stronger answer."""
+    app_id, _ = _application_id(fingerprint)
+    m = client().get_or_none(f"/prep/mock/{app_id}")
+    if m is None:
+        return {"message": "No mock interview for this job yet."}
+    grades = m.get("grades") or {}
+    return {
+        "started": m.get("created_at"),
+        "questions": [{**q, "grade": grades.get(str(q["index"]))} for q in _mock_view(m)],
+    }
+
+
+# -- shortcuts (MCP prompts: they show in Claude's prompt menu) ------------------------------
+
+_FIND = (
+    "First find the job: if '{job}' is a JobRadar fingerprint use it; otherwise look it up with "
+    "search_jobs and tracker, and if more than one job matches, ask me which."
+)
+
+
+@mcp.prompt(title="Prep me for an interview")
+def prep_for_interview(job: str) -> str:
+    """A tailored interview briefing for one job: what they want, likely questions, your
+    stories and gaps, questions to ask."""
+    return f"""Help me prepare for my interview for: {job}
+
+{_FIND.format(job=job)}
+Then call interview_prep. If it says the description is missing, ask me to paste the job
+description before going on. If you can search the web and the job isn't posted by a recruiter
+for an unnamed client, look up the company: what it does, recent news (last 12 months), and
+its tech stack or engineering blog. Cite links, and say so if you find nothing reliable.
+
+Then give me a briefing:
+1. What this role really wants: the 3-5 things that matter most, quoting the job description.
+2. The interview loop at this level and what each round tests.
+3. 6-8 likely questions for this job, each with which of my experiences to use (from my resume).
+4. My gaps against this job, and an honest way to talk about each one.
+5. 3-5 sharp questions to ask them.
+6. If there's an interview date, a short plan for the days until then.
+
+Use only facts from my resume; never invent experience. Where a strong answer needs a detail
+my resume doesn't show, write [add: what kind of detail]. End by offering a mock interview."""
+
+
+@mcp.prompt(title="Mock interview")
+def mock_interview(job: str) -> str:
+    """A 5-question mock interview for one job, graded answer by answer and saved in
+    JobRadar."""
+    return f"""Run a mock interview with me for: {job}
+
+{_FIND.format(job=job)}
+Then call start_mock_interview (if the job isn't in my tracker, ask me before saving it).
+If the job has no description in JobRadar (get_job), its questions are generic: ask me to
+paste the description, and swap in sharper questions about what it stresses if that helps.
+
+Act as the interviewer. Ask one question at a time and wait for my answer; don't show the
+other questions. After each answer, grade it against the rubric, call save_mock_grade, then
+show me: the score out of 5, what worked, what was missing, and the stronger answer (or
+JobRadar's note if it dropped it). Be honest: 3 means acceptable for this level. Then ask the
+next question. At the end, summarise my scores and the 2-3 things to practise first."""
+
+
+@mcp.prompt(title="Recruiter call prep")
+def recruiter_call(job: str) -> str:
+    """Get ready for a recruiter call: what to ask, what to say about pay, what to lead
+    with."""
+    return f"""Prepare me for a recruiter call about: {job}
+
+{_FIND.format(job=job)}
+Then call recruiter_call_prep and get_job. Give me: a 30-second pitch for this role from my
+resume, the questions to ask (most important first), what to say about salary (my range and
+how to anchor it; say when pay is an estimate), and anything in the post to clarify."""
 
 
 def main() -> None:
