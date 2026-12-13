@@ -26,10 +26,13 @@ It is a thin layer over the JobRadar API, so JobRadar must be running (API on
 | `start_design_round` | Starts or continues a ~45-minute system design round set in the job's business (payments: a multi-currency wallet; growth: an experimentation platform; ...): task, timed stages, what a strong answer covers, rubric |
 | `save_design_stage` | Saves Claude's grade for one stage; JobRadar records the minutes it took |
 | `design_round_results` | The latest design round, stage by stage, with the scorecard |
+| `start_coding_round` | Starts or continues a coding round: two problems (one that fits the job, one general) and the link to solve them in JobRadar's web app |
+| `coding_round_results` | The submitted code, tests passed and minutes per problem, with the rubric and follow-up questions |
+| `save_coding_grade` | Saves Claude's grade for a coding attempt and its follow-ups |
 | `save_to_tracker` | Bookmarks a job in your tracker (status "saved") |
 
-The only writes are `save_to_tracker` and the mock-interview and design-round start and save
-tools, and they change only your own JobRadar data.
+The only writes are `save_to_tracker` and the mock-interview, design-round and coding-round
+start and save tools, and they change only your own JobRadar data.
 
 ## Shortcuts
 
@@ -40,6 +43,7 @@ In Claude Desktop they're in the **+** menu under JobRadar (MCP prompts):
 | **Prep me for an interview** | Finds the job, calls `interview_prep`, researches the company with web search, and builds the briefing as one artifact with a tab per prep area: overview (match board), what they want, interview rounds, likely questions, your gaps, company, questions to ask, practice checklist |
 | **Mock interview** | Asks the 5 questions one at a time, digs in with up to 2 follow-ups, then grades and saves each; results also show on the web app's mock-interview page |
 | **Resume deep dive** | Every question is about a line of your resume: how it was measured, what you did yourself; ends with the lines to rehearse or reword |
+| **Coding round** | Gives you the link to solve two timed problems in JavaScript (tests run in your browser); when you've submitted, reviews your code with follow-ups and grades it |
 | **System design round** | A timed design interview in the company's business, graded stage by stage, ending with a scorecard artifact and a diagram of a strong design |
 | **Recruiter call prep** | A 30-second pitch, questions to ask, and what to say about pay |
 
@@ -64,7 +68,8 @@ Settings → Developer → Edit Config, then add (adjust paths to your install):
 ```
 
 Restart Claude Desktop. If your API has a password, add `"JOBRADAR_PASSWORD"` to `env`
-(this file stays on your computer; never commit it).
+(this file stays on your computer; never commit it). If the web app isn't at
+http://127.0.0.1:3000, add `"JOBRADAR_WEB_URL"` so coding-round links point to it.
 
 ## Add it to Claude Code
 

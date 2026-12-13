@@ -80,6 +80,9 @@ def test_tools_and_safety_hints() -> None:
         "start_design_round",
         "save_design_stage",
         "design_round_results",
+        "start_coding_round",
+        "coding_round_results",
+        "save_coding_grade",
     }
     writes = {n for n, t in tools.items() if not (t.annotations and t.annotations.read_only_hint)}
     # JobRadar's own data only: nothing that applies or sends anything
@@ -89,6 +92,8 @@ def test_tools_and_safety_hints() -> None:
         "save_mock_grade",
         "start_design_round",
         "save_design_stage",
+        "start_coding_round",
+        "save_coding_grade",
     }
     assert all(not (tools[n].annotations and tools[n].annotations.open_world_hint) for n in writes)
 
@@ -322,6 +327,7 @@ def test_shortcuts_are_listed_and_name_the_job() -> None:
         "recruiter_call",
         "resume_deep_dive",
         "system_design_round",
+        "coding_round",
     }
     assert prompts["mock_interview"].title == "Mock interview"
     got = asyncio.run(
@@ -405,3 +411,49 @@ def test_new_shortcuts_ask_for_follow_ups_and_a_scorecard() -> None:
     assert 'focus="resume"' in text("resume_deep_dive")
     sd = text("system_design_round")
     assert "start_design_round" in sd and "ONE artifact" in sd and "inline SVG" in sd
+
+
+PROBLEM = {"title": "LRU cache", "statement": "Write it.", "tests": [{}, {}], "hints": ["Map"]}
+
+
+def coding_doc(attempts: int = 0, grades: int = 0) -> dict[str, Any]:
+    att = {"code": "class LRUCache {}", "passed": 2, "total": 2, "minutes": 18.5}
+    return {
+        "problems": [PROBLEM, PROBLEM | {"title": "Funnel"}],
+        "minutes": 20,
+        "attempts": {str(i): att for i in range(attempts)},
+        "grades": {str(i): {"score": 4} for i in range(grades)},
+    }
+
+
+def test_coding_round(api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JOBRADAR_WEB_URL", "http://jr.web/")
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    got = api.get("/prep/coding/app1").mock(return_value=httpx.Response(404, json={}))
+    new = api.post("/prep/coding/app1").mock(return_value=httpx.Response(201, json=coding_doc()))
+    out = server.start_coding_round("abc123")
+    assert new.called and out["solve_at"] == "http://jr.web/prep/coding/app1"
+    assert out["problems"][0]["tests"] == 2 and out["problems"][0]["attempt"] is None
+    assert "No coding round" in server.coding_round_results("abc123")["message"]
+
+    got.mock(return_value=httpx.Response(200, json=coding_doc(attempts=1)))
+    api.get("/prep/coding/rubric").mock(return_value=httpx.Response(200, json={"rubric": {}}))
+    n = new.call_count
+    server.start_coding_round("abc123")  # unfinished: continues it
+    assert new.call_count == n
+    res = server.coding_round_results("abc123")
+    a = res["problems"][0]["attempt"]
+    assert a["code"] == "class LRUCache {}" and a["passed"] == "2 of 2 tests"
+    assert a["minutes"] == 18.5 and a["target_minutes"] == 20
+
+    post = api.post("/prep/coding/app1/grade").mock(
+        return_value=httpx.Response(200, json=coding_doc(attempts=1, grades=1))
+    )
+    ups = [{"question": "Complexity?", "answer": "O(1)"}]
+    out = server.save_coding_grade("abc123", 0, 4, ["clean"], [], ups)
+    assert b'"follow_ups":[{"question":"Complexity?"' in post.calls.last.request.content
+    assert out["saved"] == {"score": 4} and out["next_problem"]["title"] == "Funnel"
+    post.mock(return_value=httpx.Response(200, json=coding_doc(attempts=2, grades=2)))
+    assert server.save_coding_grade("abc123", 1, 3, [], [])["finished"] is True
+    sc = asyncio.run(server.mcp.get_prompt("coding_round", {"job": "x"}))
+    assert "coding_round_results" in sc.messages[0].content.text  # type: ignore[union-attr]

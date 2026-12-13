@@ -1172,3 +1172,19 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   are from the previous save, and over-time ignores gaps over 2 hours. MCP: `start_design_round`,
   `save_design_stage`, `design_round_results`; shortcut "System design round" ends with a scorecard artifact.
   Web: the mock page shows the saved round read-only.
+
+## Coding round (13 Dec)
+- `jobradar_prep.coding`, coding.yaml: 8 original problems (apply transfers exactly once, sliding-window rate
+  limiter, conversion funnel, packing text into LLM chunks, top K words, build order, LRU cache, merging intervals),
+  each with a JavaScript starter, tests (`args` -> `expected`, or `ctor` + `ops` for a class) and hints. A round is the
+  themed problem the job matches most (title hits x3) plus a general one; a new round avoids the last round's
+  problems. `tests/coding_refs.py` holds Python reference solutions and the tests check every expected value
+  against them.
+- API: `POST/GET /prep/coding/{app}`, `POST /prep/coding/{app}/attempt` (code, tests passed, minutes; clears the old
+  grade), `POST /prep/coding/{app}/grade` (409 before an attempt), `GET /prep/coding/rubric`.
+- Web: `/prep/coding/[id]` (linked from the mock page). Code runs in a Web Worker from a Blob URL, stopped after 3 s;
+  results compare as JSON with sorted keys. The timer per problem and the draft code are kept in localStorage. JavaScript
+  only: Python would need Pyodide from a CDN.
+- MCP: `start_coding_round` (returns the web link; `JOBRADAR_WEB_URL`, default http://127.0.0.1:3000),
+  `coding_round_results` (code trimmed to 8,000 chars), `save_coding_grade`; shortcut "Coding round". Verified end to
+  end on a copy of the DB: endless loop stopped, 3/3 and 2/3 runs, submit, grade shown on the page.

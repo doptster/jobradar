@@ -330,3 +330,8 @@ export type DeepCompare = {
 };
 
 export type BoardSuggestion = { key: string; company: string; ats: string; board: string; jobs: number; seen: number };
+export type CodingTest = { args: unknown[] | null; ctor: unknown[] | null; ops: unknown[][] | null; expected: unknown };
+export type CodingProblem = { id: string; title: string; kind: "function" | "class"; name: string; statement: string; starter: string; tests: CodingTest[]; hints: string[] };
+export type CodingAttempt = { code: string; passed: number; total: number; minutes: number | null; at: string };
+export type CodingGrade = { score: number; worked: string[]; missing: string[]; follow_ups: FollowUp[]; at: string };
+export type CodingRound = { id: string; application_id: string; created_at: string; problems: CodingProblem[]; minutes: number; attempts: Record<string, CodingAttempt>; grades: Record<string, CodingGrade> };

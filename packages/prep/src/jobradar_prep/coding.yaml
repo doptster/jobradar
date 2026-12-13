@@ -1,0 +1,260 @@
+# Coding round: problems you solve in JavaScript in the web app (tests run in your browser),
+# then talk through with Claude Desktop (follow-ups on complexity and edge cases) for a grade.
+# A round has one problem that fits the job (`pattern` hits in its title and description; the
+# title counts 3 times) and one general problem. Tests: `args` -> `expected` for a function;
+# `ctor` + `ops` -> one result per op for a class (methods that return nothing give null).
+# Every expected value is checked against reference solutions in tests/coding_refs.py.
+
+minutes: 20  # per problem
+rubric:
+  correctness: "Passes the tests, including the edge cases, and the user can say why it's right."
+  complexity: "Knows the time and space cost and whether it can do better."
+  code: "Readable: clear names, small functions, no needless cleverness."
+  communication: "Explains the approach before and while coding; asks about unclear requirements."
+  testing: "Thinks of edge cases and how to test them without being prompted."
+follow_ups:
+  - "What's the time and space complexity? Can you do better?"
+  - "Which edge cases did you think about, and which would you add as tests?"
+  - "How would this change if the input didn't fit in memory, or came as a stream?"
+  - "What would you change before this went to production?"
+
+problems:
+  - id: apply_transfers
+    title: Apply transfers exactly once
+    pattern: '\b(payments?|wallets?|ledgers?|fintech|banking|bank|transfers?|remittances?)\b'
+    kind: function
+    name: applyTransfers
+    statement: |
+      Accounts hold whole-number balances (cents). Apply a list of transfers in order and
+      return `{ balances, rejected }`.
+      - Each transfer is `{ id, from, to, amount }`. A retried transfer arrives again with
+        the same `id`: apply each id at most once and ignore repeats silently.
+      - Reject a transfer (add its id to `rejected`, in order) if either account doesn't
+        exist, the amount isn't positive, or `from` doesn't have enough money.
+      - Don't change the input object.
+    starter: |
+      /**
+       * @param {Record<string, number>} balances
+       * @param {{id: string, from: string, to: string, amount: number}[]} transfers
+       * @returns {{balances: Record<string, number>, rejected: string[]}}
+       */
+      function applyTransfers(balances, transfers) {
+        // your code
+      }
+    tests:
+      - args: [{A: 100, B: 0}, [{id: t1, from: A, to: B, amount: 60}, {id: t1, from: A, to: B, amount: 60}, {id: t2, from: A, to: B, amount: 60}, {id: t3, from: B, to: A, amount: 10}, {id: t4, from: A, to: C, amount: 1}]]
+        expected: {balances: {A: 50, B: 50}, rejected: [t2, t4]}
+      - args: [{A: 5}, []]
+        expected: {balances: {A: 5}, rejected: []}
+      - args: [{A: 5, B: 5}, [{id: x, from: A, to: B, amount: 0}, {id: y, from: A, to: B, amount: 5}, {id: x, from: A, to: B, amount: 1}]]
+        expected: {balances: {A: 0, B: 10}, rejected: [x]}
+    hints:
+      - "Keep a set of ids you've seen, whether they were applied or rejected."
+      - "Copy the balances first."
+
+  - id: rate_limiter
+    title: Sliding-window rate limiter
+    pattern: '\b(api|apis|gateway|platform|rate limit\w*|infrastructure|throttl\w+|backend)\b'
+    kind: class
+    name: RateLimiter
+    statement: |
+      Write `class RateLimiter` with `constructor(limit, windowMs)` and `allow(t)`.
+      `allow(t)` is called with non-decreasing timestamps in milliseconds. It returns true and
+      counts the request if fewer than `limit` requests were allowed in the window
+      `(t - windowMs, t]`; otherwise it returns false (rejected requests don't count).
+    starter: |
+      class RateLimiter {
+        /** @param {number} limit @param {number} windowMs */
+        constructor(limit, windowMs) {
+          // your code
+        }
+        /** @param {number} t @returns {boolean} */
+        allow(t) {
+          // your code
+        }
+      }
+    tests:
+      - ctor: [2, 1000]
+        ops: [[allow, 0], [allow, 100], [allow, 500], [allow, 1000], [allow, 1100], [allow, 1101]]
+        expected: [true, true, false, true, true, false]
+      - ctor: [1, 10]
+        ops: [[allow, 5], [allow, 5], [allow, 15], [allow, 16]]
+        expected: [true, false, true, false]
+      - ctor: [3, 1]
+        ops: [[allow, 7], [allow, 7], [allow, 7], [allow, 7], [allow, 8]]
+        expected: [true, true, true, false, true]
+    hints:
+      - "A queue of allowed timestamps: drop the old ones from the front."
+
+  - id: funnel
+    title: Conversion funnel
+    pattern: '\b(growth|experiment\w*|a/?b test\w*|funnels?|conversion|activation|onboarding|analytics)\b'
+    kind: function
+    name: funnelCounts
+    statement: |
+      Given events `{ user, step, t }` (in any order) and the funnel's `steps`, return how many
+      users reached each step in order: a user reaches step i if they did step i after
+      reaching step i-1 (equal times count, in input order). Steps done out of order don't
+      count until the user does them again in order.
+    starter: |
+      /**
+       * @param {{user: string, step: string, t: number}[]} events
+       * @param {string[]} steps
+       * @returns {number[]}
+       */
+      function funnelCounts(events, steps) {
+        // your code
+      }
+    tests:
+      - args: [[{user: u1, step: signup, t: 1}, {user: u1, step: verify, t: 3}, {user: u2, step: verify, t: 1}, {user: u2, step: signup, t: 2}, {user: u1, step: pay, t: 5}, {user: u3, step: signup, t: 4}], [signup, verify, pay]]
+        expected: [3, 1, 1]
+      - args: [[], [a, b]]
+        expected: [0, 0]
+      - args: [[{user: u, step: b, t: 9}, {user: u, step: a, t: 1}, {user: u, step: b, t: 1}], [a, b]]
+        expected: [1, 1]
+    hints:
+      - "Group by user, sort each user's events by time, then walk the steps with a pointer."
+
+  - id: pack_chunks
+    title: Pack text into chunks for an LLM
+    pattern: '\b(llms?|large language models?|genai|generative ai|agentic|ai agents?|rag|retrieval|embeddings?)\b'
+    kind: function
+    name: packChunks
+    statement: |
+      Split a document's `paragraphs` into chunks of at most `maxWords` words (words are
+      separated by whitespace) for an embedding model. Keep paragraphs whole and in order:
+      add a paragraph to the current chunk if it fits, otherwise start a new chunk. A
+      paragraph longer than `maxWords` gets a chunk of its own. Return each chunk as the list
+      of its paragraph indexes.
+    starter: |
+      /**
+       * @param {string[]} paragraphs
+       * @param {number} maxWords
+       * @returns {number[][]}
+       */
+      function packChunks(paragraphs, maxWords) {
+        // your code
+      }
+    tests:
+      - args: [["a b c", "d e", "f g h i j k", "l"], 5]
+        expected: [[0, 1], [2], [3]]
+      - args: [[], 3]
+        expected: []
+      - args: [["one  two", "three", "four five six seven"], 3]
+        expected: [[0, 1], [2]]
+    hints:
+      - "Track the word count of the current chunk; split on /\\s+/ after trimming."
+
+  - id: top_words
+    title: Top K words
+    pattern: '\b(search|ranking|recommendations?|data|insights|reporting)\b'
+    kind: function
+    name: topWords
+    statement: |
+      Return the `k` most frequent words, most frequent first; words with the same count in
+      alphabetical order. If there are fewer than `k` distinct words, return them all.
+    starter: |
+      /**
+       * @param {string[]} words
+       * @param {number} k
+       * @returns {string[]}
+       */
+      function topWords(words, k) {
+        // your code
+      }
+    tests:
+      - args: [[b, a, b, c, a, b], 2]
+        expected: [b, a]
+      - args: [[z, y, x], 2]
+        expected: [x, y]
+      - args: [[], 3]
+        expected: []
+    hints:
+      - "Count with a Map, then sort by (-count, word). Can you avoid a full sort for small k?"
+
+  - id: build_order
+    title: Build order
+    pattern: '\b(devops|ci/cd|build systems?|kubernetes|k8s|monorepo|sre|reliability|infrastructure)\b'
+    kind: function
+    name: buildOrder
+    statement: |
+      `deps` maps each package to the packages it depends on (a dependency may not appear as
+      a key). Return an order that builds every package after its dependencies; when several
+      are ready, build the alphabetically smallest first. Return null if there's a cycle.
+    starter: |
+      /**
+       * @param {Record<string, string[]>} deps
+       * @returns {string[] | null}
+       */
+      function buildOrder(deps) {
+        // your code
+      }
+    tests:
+      - args: [{app: [ui, api], api: [db], ui: [db]}]
+        expected: [db, api, ui, app]
+      - args: [{a: [b], b: [a]}]
+        expected: null
+      - args: [{}]
+        expected: []
+    hints:
+      - "Kahn's algorithm: count incoming edges; take the smallest ready package each time."
+
+  - id: lru_cache
+    title: LRU cache
+    general: true
+    kind: class
+    name: LRUCache
+    statement: |
+      Write `class LRUCache` with `constructor(capacity)`, `get(key)` (the value, or -1 if
+      missing) and `put(key, value)`. Both count as using the key. When a put makes the cache
+      exceed its capacity, evict the least recently used key. Aim for O(1) per operation.
+    starter: |
+      class LRUCache {
+        /** @param {number} capacity */
+        constructor(capacity) {
+          // your code
+        }
+        get(key) {
+          // your code
+        }
+        put(key, value) {
+          // your code
+        }
+      }
+    tests:
+      - ctor: [2]
+        ops: [[put, 1, 10], [put, 2, 20], [get, 1], [put, 3, 30], [get, 2], [get, 3], [put, 1, 11], [get, 1]]
+        expected: [null, null, 10, null, -1, 30, null, 11]
+      - ctor: [1]
+        ops: [[put, a, 1], [put, b, 2], [get, a], [get, b]]
+        expected: [null, null, -1, 2]
+    hints:
+      - "A JavaScript Map keeps insertion order: delete and re-set a key to mark it as used."
+
+  - id: merge_intervals
+    title: Merge meeting times
+    general: true
+    kind: function
+    name: mergeIntervals
+    statement: |
+      Given `[start, end]` intervals in any order, merge the overlapping ones (intervals that
+      touch, like [1, 3] and [3, 5], merge too) and return them sorted by start.
+    starter: |
+      /**
+       * @param {number[][]} intervals
+       * @returns {number[][]}
+       */
+      function mergeIntervals(intervals) {
+        // your code
+      }
+    tests:
+      - args: [[[8, 10], [1, 3], [2, 6], [15, 18]]]
+        expected: [[1, 6], [8, 10], [15, 18]]
+      - args: [[[1, 3], [3, 5]]]
+        expected: [[1, 5]]
+      - args: [[]]
+        expected: []
+      - args: [[[1, 10], [2, 3]]]
+        expected: [[1, 10]]
+    hints:
+      - "Sort by start, then extend the last merged interval or start a new one."

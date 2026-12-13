@@ -20,6 +20,7 @@ from jobradar_prep import (
     Band,
     BankItem,
     CallPrep,
+    CodingRound,
     DesignRound,
     DesignSummary,
     Dossier,
@@ -36,16 +37,20 @@ from jobradar_prep import (
     build_dossier,
     build_plan,
     call_prep,
+    coding_rubric,
     design_rubric,
     generate_questions,
     grade_answer,
+    grade_problem,
     grade_stage,
     load_bank,
     make_grade,
     mock_rules,
+    new_coding_round,
     new_round,
     new_session,
     prep_brief,
+    record_attempt,
     review_links,
     summarise,
     summarise_reviews,
@@ -777,3 +782,86 @@ def grade_design_stage(app_id: str, body: StageIn, s: SessionDep) -> DesignOut:
     DocumentRepo(s).save(DESIGN, d.model_dump(mode="json"), job_fingerprint=app_id, impl=d.impl)
     s.commit()
     return _design_out(d)
+
+
+# ---- coding round: solved in the web app (tests run in the browser), graded in Claude --------
+CODING = "coding_round"
+
+
+def _coding(s: Session, app_id: str) -> CodingRound | None:
+    d = DocumentRepo(s).latest(CODING, app_id)
+    return CodingRound.model_validate(d) if d else None
+
+
+def _save_coding(s: Session, r: CodingRound) -> CodingRound:
+    DocumentRepo(s).save(
+        CODING, r.model_dump(mode="json"), job_fingerprint=r.application_id, impl=r.impl
+    )
+    s.commit()
+    return r
+
+
+@router.get("/coding/rubric")
+def get_coding_rubric() -> dict[str, Any]:
+    return coding_rubric()
+
+
+@router.get("/coding/{app_id}", response_model=CodingRound)
+def get_coding(app_id: str, s: SessionDep) -> CodingRound:
+    r = _coding(s, app_id)
+    if r is None:
+        raise HTTPException(404, "no coding round yet")
+    return r
+
+
+@router.post("/coding/{app_id}", response_model=CodingRound, status_code=201)
+def start_coding(app_id: str, s: SessionDep) -> CodingRound:
+    """Two problems for this application: one that fits the job, one general; the last
+    round's problems are used again only if nothing else is left. No LLM key needed."""
+    _, job = _app_job(s, app_id)
+    last = _coding(s, app_id)
+    return _save_coding(
+        s, new_coding_round(app_id, job, {p.id for p in last.problems} if last else None)
+    )
+
+
+class AttemptIn(BaseModel):
+    index: int
+    code: str
+    passed: int
+    minutes: float | None = None
+
+
+@router.post("/coding/{app_id}/attempt", response_model=CodingRound)
+def save_attempt(app_id: str, body: AttemptIn, s: SessionDep) -> CodingRound:
+    """Your code and how many of the problem's tests it passed in your browser."""
+    r = _coding(s, app_id)
+    if r is None or not 0 <= body.index < len(r.problems):
+        raise HTTPException(404, "no such problem")
+    if not body.code.strip():
+        raise HTTPException(422, "write some code first")
+    record_attempt(r, body.index, body.code, body.passed, body.minutes)
+    r.grades.pop(body.index, None)  # a new attempt needs a new grade
+    return _save_coding(s, r)
+
+
+class CodingGradeIn(BaseModel):
+    index: int
+    score: int
+    worked: list[str] = []
+    missing: list[str] = []
+    follow_ups: list[FollowUp] = []
+
+
+@router.post("/coding/{app_id}/grade", response_model=CodingRound)
+def save_coding_grade(app_id: str, body: CodingGradeIn, s: SessionDep) -> CodingRound:
+    """Claude Desktop's grade for an attempt, after its follow-ups."""
+    r = _coding(s, app_id)
+    if r is None or not 0 <= body.index < len(r.problems):
+        raise HTTPException(404, "no such problem")
+    if body.index not in r.attempts:
+        raise HTTPException(409, "there's no attempt to grade yet: solve it in the web app first")
+    if not 1 <= body.score <= 5:
+        raise HTTPException(422, "score must be 1-5")
+    grade_problem(r, body.index, body.score, body.worked, body.missing, body.follow_ups)
+    return _save_coding(s, r)

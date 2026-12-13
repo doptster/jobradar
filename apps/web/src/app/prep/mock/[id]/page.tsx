@@ -35,6 +35,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
       ) : (
         <MockInterview appId={id} initial={session} />
       )}
+      <Link href={`/prep/coding/${id}`} className="inline-block rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Coding round: two timed problems, tests in your browser →</Link>
       {design ? (
         <DesignRoundView data={design} />
       ) : (

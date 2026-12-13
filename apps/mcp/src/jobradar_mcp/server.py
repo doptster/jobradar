@@ -13,6 +13,7 @@ apps/mcp/README.md.
 from __future__ import annotations
 
 import logging
+import os
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -24,6 +25,7 @@ from .client import JobRadarClient, JobRadarError
 
 DESCRIPTION_LIMIT = 6000  # characters of a job description passed to Claude
 RESUME_LIMIT = 8000  # characters of resume text passed to Claude
+CODE_LIMIT = 8000  # characters of an attempt's code passed to Claude
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 # Writes to JobRadar's own data (your prep), never to anyone else.
 PREP_WRITE = ToolAnnotations(
@@ -37,7 +39,9 @@ Rules: never apply to a job or contact anyone on the user's behalf; drafts are f
 sends them. Quote the job description when you judge fit. Say when pay is an estimate.
 Interview prep: `interview_prep` gives everything about one job in one call; mock interviews
 run with `start_mock_interview` and `save_mock_grade` (dig in with follow-ups before grading);
-system design rounds with `start_design_round` and `save_design_stage`. Never invent
+system design rounds with `start_design_round` and `save_design_stage`; coding rounds are
+solved in the web app, then reviewed with `coding_round_results` and `save_coding_grade`.
+Never invent
 experience the user's resume doesn't show: suggest what to add as [add: ...] instead.
 """
 
@@ -618,6 +622,112 @@ def design_round_results(fingerprint: str) -> Any:
     }
 
 
+def _web(path: str) -> str:
+    return os.environ.get("JOBRADAR_WEB_URL", "http://127.0.0.1:3000").rstrip("/") + path
+
+
+def _coding_view(r: dict[str, Any], with_code: bool) -> list[dict[str, Any]]:
+    out = []
+    for i, p in enumerate(r.get("problems") or []):
+        a = (r.get("attempts") or {}).get(str(i))
+        row: dict[str, Any] = {
+            "index": i,
+            "title": p["title"],
+            "statement": p["statement"],
+            "tests": len(p["tests"]),
+            "hints": p.get("hints"),  # only if the user asks for one
+            "attempt": None,
+            "grade": (r.get("grades") or {}).get(str(i)),
+        }
+        if a:
+            code = a["code"]
+            row["attempt"] = {
+                "passed": f"{a['passed']} of {a['total']} tests",
+                "minutes": a.get("minutes"),
+                "target_minutes": r.get("minutes"),
+                **(
+                    {
+                        "code": code[:CODE_LIMIT]
+                        + ("\n// [...trimmed]" if len(code) > CODE_LIMIT else "")
+                    }
+                    if with_code
+                    else {}
+                ),
+            }
+        out.append(row)
+    return out
+
+
+@mcp.tool(annotations=PREP_WRITE)
+def start_coding_round(fingerprint: str, fresh: bool = False) -> dict[str, Any]:
+    """Start (or continue) a coding round for a tracked job: two problems (one that fits the
+    job, one general) that the user solves in JavaScript on JobRadar's web page, where the
+    tests run in their browser and a timer runs. Give the user the link; when they've
+    submitted, call coding_round_results to review. fresh=True picks new problems."""
+    app_id, _ = _application_id(fingerprint)
+    r = None if fresh else client().get_or_none(f"/prep/coding/{app_id}")
+    if r is None or len(r.get("grades") or {}) == len(r.get("problems") or []):
+        r = _call(client().post, f"/prep/coding/{app_id}")
+    return {
+        "solve_at": _web(f"/prep/coding/{app_id}"),
+        "problems": _coding_view(r, with_code=False),
+        "how_to_run": (
+            "Give the user the solve_at link and the problem titles (not the hints). Tell them "
+            "to talk through their approach in chat first if they want, like a real round, "
+            "then solve each problem there, run the tests and press Submit, and come back."
+        ),
+    }
+
+
+@mcp.tool(annotations=READ)
+def coding_round_results(fingerprint: str) -> Any:
+    """The latest coding round for a tracked job: each problem with the user's submitted code,
+    tests passed, minutes taken, and any grade, plus the rubric and follow-up questions to
+    ask. Review an attempt like an interviewer: ask follow-ups one at a time, then grade it
+    with save_coding_grade."""
+    app_id, _ = _application_id(fingerprint)
+    r = client().get_or_none(f"/prep/coding/{app_id}")
+    if r is None:
+        return {"message": "No coding round for this job yet: start one with start_coding_round."}
+    return {
+        "solve_at": _web(f"/prep/coding/{app_id}"),
+        "problems": _coding_view(r, with_code=True),
+        "rubric": _call(client().get, "/prep/coding/rubric"),
+    }
+
+
+@mcp.tool(annotations=PREP_WRITE)
+def save_coding_grade(
+    fingerprint: str,
+    problem_index: int,
+    score: int,
+    worked: list[str],
+    missing: list[str],
+    follow_ups: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Save your grade for the user's latest attempt at a coding problem (score 1-5, up to 3
+    points that worked and up to 3 missing, the follow-ups as [{"question", "answer"}])."""
+    app_id, _ = _application_id(fingerprint)
+    r = _call(
+        client().post,
+        f"/prep/coding/{app_id}/grade",
+        {
+            "index": problem_index,
+            "score": score,
+            "worked": worked,
+            "missing": missing,
+            "follow_ups": follow_ups or [],
+        },
+    )
+    view = _coding_view(r, with_code=False)
+    left = [p for p in view if not p["grade"]]
+    return {
+        "saved": view[problem_index]["grade"],
+        "next_problem": left[0] if left else None,
+        "finished": not left,
+    }
+
+
 # -- shortcuts (MCP prompts: they show in Claude's prompt menu) ------------------------------
 
 _FIND = (
@@ -731,6 +841,26 @@ def recruiter_call(job: str) -> str:
 Then call recruiter_call_prep and get_job. Give me: a 30-second pitch for this role from my
 resume, the questions to ask (most important first), what to say about salary (my range and
 how to anchor it; say when pay is an estimate), and anything in the post to clarify."""
+
+
+@mcp.prompt(title="Coding round")
+def coding_round(job: str) -> str:
+    """Two timed coding problems that fit the job, solved in JobRadar with tests in your
+    browser, then reviewed and graded here with follow-ups."""
+    return f"""Run a coding round with me for: {job}
+
+{_FIND.format(job=job)}
+Then call start_coding_round (if the job isn't in my tracker, ask me before saving it) and
+give me the link and the problem titles. Offer to hear my approach first, as in a real round:
+if I explain it, ask one clarifying question as an interviewer would, but don't solve it for
+me. Give a hint only if I ask.
+
+When I say I've submitted, call coding_round_results. For each attempted problem, review my
+code like an interviewer: ask up to 3 follow-ups one at a time (complexity and whether I can
+do better, edge cases the tests missed, what changes at scale), then grade it against the
+rubric, call save_coding_grade with the follow-ups, and show me the score, what worked, what
+was missing, a cleaner version of my solution if it helps (same approach unless mine was
+wrong), and my time against the target. Be honest: 3 means acceptable for this level."""
 
 
 def main() -> None:

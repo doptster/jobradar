@@ -275,3 +275,34 @@ def test_resume_focused_mock_and_design_round(client: tuple[TestClient, str]) ->
     g = out["round"]["grades"]["0"]
     assert g["score"] == 3 and g["minutes"] is not None and g["follow_ups"][0]["answer"]
     assert c.get(f"/prep/design/{app_id}").json()["summary"]["graded"] == 1
+
+
+def test_coding_round(client: tuple[TestClient, str]) -> None:
+    c, fp = client
+    app_id = c.post("/applications", json={"job_fingerprint": fp, "status": "interviewing"}).json()[
+        "id"
+    ]
+    assert c.get(f"/prep/coding/{app_id}").status_code == 404
+    r = c.post(f"/prep/coding/{app_id}").json()
+    assert len(r["problems"]) == 2 and r["problems"][0]["tests"]
+    first = {p["id"] for p in r["problems"]}
+    assert "correctness" in c.get("/prep/coding/rubric").json()["rubric"]
+
+    def grade(**kw: object) -> object:
+        return c.post(f"/prep/coding/{app_id}/grade", json={"index": 0, "score": 3} | kw)
+
+    assert grade().status_code == 409  # nothing to grade yet
+    att = {"index": 0, "code": "function f() {}", "passed": 2, "minutes": 14}
+    assert c.post(f"/prep/coding/{app_id}/attempt", json=att | {"index": 5}).status_code == 404
+    assert c.post(f"/prep/coding/{app_id}/attempt", json=att | {"code": " "}).status_code == 422
+    r = c.post(f"/prep/coding/{app_id}/attempt", json=att).json()
+    assert r["attempts"]["0"]["passed"] == 2 and r["attempts"]["0"]["minutes"] == 14
+    assert grade(score=9).status_code == 422
+    ups = [{"question": "Complexity?", "answer": "O(n)"}]
+    r = grade(score=4, worked=["clean"], follow_ups=ups).json()
+    assert r["grades"]["0"]["score"] == 4 and r["grades"]["0"]["follow_ups"] == ups
+    # a new attempt clears the old grade
+    r = c.post(f"/prep/coding/{app_id}/attempt", json=att).json()
+    assert r["grades"] == {}
+    again = c.post(f"/prep/coding/{app_id}").json()  # a new round tries new problems
+    assert {p["id"] for p in again["problems"]} != first

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { api, apiFetch, type Comparison, type Contact, type MockGrade, type Offer, type OffersOut, type MockSession, type OutreachDraft, type OutreachKind, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
+import { api, apiFetch, type CodingRound, type Comparison, type Contact, type MockGrade, type Offer, type OffersOut, type MockSession, type OutreachDraft, type OutreachKind, type Prefs, type PrefsOut, type Suggestions, type TitleFit, type Tuning, type TuningPreview } from "./api";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -393,6 +393,18 @@ export async function answerMock(appId: string, index: number, answer: string): 
   if (!res.ok) return { error: await detail(res) };
   revalidatePath("/prep");
   return res.json();
+}
+
+export async function startCoding(appId: string): Promise<CodingRound | { error: string }> {
+  const res = await apiFetch(`/prep/coding/${appId}`, { method: "POST" });
+  if (!res.ok) return { error: await detail(res) };
+  revalidatePath(`/prep/coding/${appId}`);
+  return res.json();
+}
+
+export async function submitCoding(appId: string, index: number, code: string, passed: number, minutes: number | null): Promise<CodingRound | { error: string }> {
+  const res = await apiFetch(`/prep/coding/${appId}/attempt`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ index, code, passed, minutes }) });
+  return res.ok ? res.json() : { error: await detail(res) };
 }
 
 export async function previewOffers(offers: Offer[]): Promise<Comparison | { error: string }> {
