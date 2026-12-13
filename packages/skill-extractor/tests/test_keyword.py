@@ -23,3 +23,12 @@ def test_no_false_positive_substrings() -> None:
 
 def test_extra_skills() -> None:
     assert "dbt" in KeywordSkillExtractor(extra={"dbt": ["dbt"]}).extract("dbt models")
+
+
+def test_agentic_ai_work_counts_as_llm() -> None:
+    S = KeywordSkillExtractor()
+    assert "llm" in S.extract(
+        "AI-Enabled Solutions: ML model productionisation, agentic\nAI development"
+    )
+    assert "llm" in S.extract("Built AI agents and retrieval-augmented generation")
+    assert "llm" not in S.extract("Report RAG status to the steering committee")

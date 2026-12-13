@@ -332,3 +332,33 @@ def test_about_company_grounded_or_nothing() -> None:
     assert not a2.found and a2.summary == "" and a2.facts == []
     # a reply that isn't JSON is "nothing found", not a crash
     assert not about_company("Acme Pay", _client("sorry, no idea", []), "m").found
+
+
+def test_practice_follows_the_jobs_themes_and_level() -> None:
+    from jobradar_core.models import FitScore
+    from jobradar_prep import prep_brief
+
+    job = Job(
+        title="Engineering Lead, Full Stack, Growth",
+        company="PayCo",
+        url="u",
+        level=Level.LEAD,
+        description=(
+            "Drive growth experiments: A/B testing and conversion.\n"
+            "Full-stack work on a React frontend.\n"
+            "We build the payments platform."
+        ),
+    )
+    ids = [i.id for i in prep_brief(job, FitScore(score=80, impl="x")).practice]
+    assert ids[:3] == ["growth-feature-flags", "fe-rendering", "pay-idempotency"]
+    assert "two-sum" not in ids and "lru-cache" in ids  # a lead gets staff-level practice
+    assert any(i.startswith("lead-") for i in ids)  # and leadership reading
+    senior = job.model_copy(update={"level": Level.SENIOR, "description": "Build APIs."})
+    ids = [i.id for i in prep_brief(senior, FitScore(score=80, impl="x")).practice]
+    assert "two-sum" in ids and not any(i.themes for i in load_bank() if i.id in ids)
+
+
+def test_themed_items_stay_out_of_general_plans() -> None:
+    plan = build_plan("ic_senior", date(2026, 12, 31), date(2026, 12, 10), "x")
+    themed = {i.id for i in load_bank() if i.themes}
+    assert themed and not themed & {s.item_id for s in plan.sessions}

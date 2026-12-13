@@ -1141,3 +1141,16 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   (fit, years, skills, pay) and a tab per prep area: Overview (match board), What they want, Interview rounds, Likely
   questions, Your gaps, Company, Questions to ask, Practice (checklist kept in the browser). Tested on an Airwallex
   lead role; the example page is private to the owner and not in the repo.
+
+## Interview prep fixes from the Airwallex test (13 Dec)
+- Practice: bank items can carry `themes` (focus.yaml keys). The prep brief puts up to 3 themed items first (growth:
+  feature flags, A/B sample size; frontend/fullstack: rendering, Web Vitals; payments: idempotency, double entry; ml_ai:
+  LLM workflows and agents; devops_sre: postmortems), skipping a theme an earlier pick already covers, then one per
+  category. Themed items never go into general prep
+  plans or the weekly routine. A lead-level job prefers staff-level items (no Two Sum; staff leadership reading).
+- Skills: `llm` now also matches agentic, AI agents, gen AI, retrieval-augmented generation and prompt engineering
+  (not "RAG", which is also red/amber/green status). Run `jobradar rescore` after deploying so fit gaps update.
+- Mock interviews: when the role match has fewer than `max_gaps` gaps, the rest go to skills the job lists and the
+  resume doesn't show (`by_skill` in mock.yaml first, in the job's order; then one language question at most, skipped
+  when the job offers the language as one option, e.g. "Python, Java/Kotlin or Node.js"), with
+  the job-description line quoted. `new_session` takes the fit gaps.

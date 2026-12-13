@@ -71,8 +71,55 @@ def rules() -> dict[str, Any]:
     return dict(yaml.safe_load((Path(__file__).parent / "mock.yaml").read_text(encoding="utf-8")))
 
 
-def pick_questions(job: Job, role: dict[str, Any] | None) -> list[MockQuestion]:
-    """Gaps first (at most `max_gaps`), then what your resume shows, then fallbacks."""
+def _skill_gap_questions(job: Job, skill_gaps: list[str], room: int) -> list[MockQuestion]:
+    """Questions about skills the job lists and the resume doesn't show: skills with their own
+    question first (in the job's order), then one language, unless the job offers it as one
+    of several options ("Python, Java or Node.js")."""
+    r = rules()
+    by_skill: dict[str, dict[str, str]] = r["by_skill"]
+    sents = [s.strip() for s in re.split(r"(?<=[.!?;])\s+|\n+", job.description) if s.strip()]
+    skills = [g.lower() for g in skill_gaps if len(g) <= 30 and "(" not in g]
+    skills.sort(key=lambda s: s not in by_skill)  # stable: keeps the job's order within each
+    out: list[MockQuestion] = []
+    language_asked = False
+    for skill in skills:
+        if len(out) >= room:
+            break
+        if skill in by_skill:
+            q, pattern = by_skill[skill], by_skill[skill]["pattern"]
+            ask, category = q["ask"], q["category"]
+        elif skill in r["languages"] and not language_asked:
+            pattern = rf"(?<![\w+#]){re.escape(skill)}(?![\w+#])"
+            hit = next((s for s in sents if re.search(pattern, s, re.I)), "")
+            if re.search(r"\bor\b|/", hit, re.I):
+                continue  # one of several options: not a real gap
+            language_asked = True
+            ask, category = r["language_ask"].format(skill=_display(skill)), "behavioural"
+        else:
+            continue
+        line = next((s for s in sents if re.search(pattern, s, re.I)), None)
+        out.append(
+            MockQuestion(
+                question=ask,
+                category=category,
+                proves=f"{_display(skill)} (the job lists it; your resume doesn't show it)",
+                gap=True,
+                jd_line=(line[:157] + "…") if line and len(line) > 160 else line,
+            )
+        )
+    return out
+
+
+def _display(skill: str) -> str:
+    names = {"typescript": "TypeScript", "llm": "LLMs", "go": "Go", "kafka": "Kafka"}
+    return names.get(skill, skill[:1].upper() + skill[1:] if len(skill) > 3 else skill.upper())
+
+
+def pick_questions(
+    job: Job, role: dict[str, Any] | None, skill_gaps: list[str] | None = None
+) -> list[MockQuestion]:
+    """Gaps first (at most `max_gaps`: the role's own, then skills the job lists that your
+    resume doesn't show), then what your resume shows, then fallbacks."""
     r = rules()
     by_signal, n = r["by_signal"], int(r["questions"])
     demands = [d for d in (role or {}).get("demands", []) if d.get("signal") in by_signal]
@@ -97,6 +144,7 @@ def pick_questions(job: Job, role: dict[str, Any] | None) -> list[MockQuestion]:
 
     for d in [d for d in demands if not d.get("resume_line")][: int(r["max_gaps"])]:
         add(d, gap=True)
+    out += _skill_gap_questions(job, skill_gaps or [], int(r["max_gaps"]) - len(out))
     for d in [d for d in demands if d.get("resume_line")]:
         add(d, gap=False)
     mgmt = float((role or {}).get("jd_mgmt", 0))
@@ -112,12 +160,17 @@ def pick_questions(job: Job, role: dict[str, Any] | None) -> list[MockQuestion]:
     return out[:n]
 
 
-def new_session(application_id: str, job: Job, role: dict[str, Any] | None) -> MockSession:
+def new_session(
+    application_id: str,
+    job: Job,
+    role: dict[str, Any] | None,
+    skill_gaps: list[str] | None = None,
+) -> MockSession:
     return MockSession(
         id=uuid.uuid4().hex[:12],
         application_id=application_id,
         created_at=utcnow(),
-        questions=pick_questions(job, role),
+        questions=pick_questions(job, role, skill_gaps),
     )
 
 

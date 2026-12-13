@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from jobradar_core.models import FitScore, Job
+from jobradar_core.models import FitScore, Job, Level
 from pydantic import BaseModel, Field
 
 from .bank import CATEGORIES, MIX, BankItem, band_for, load_bank
@@ -87,11 +87,25 @@ def prep_brief(job: Job, fit: FitScore | None, max_themes: int = 4) -> PrepBrief
     # 3. listed skills your resume doesn't show (fit gaps that are plain skill names)
     brush = [g for g in (fit.gaps if fit else []) if len(g) <= 30 and "(" not in g][:8]
 
-    # 4. practice: the bank items for this band, heaviest categories first
+    # 4. practice: one item per theme of this job first (at most 3), then the bank items for
+    #    this band, heaviest categories first. A lead role prefers staff-level items, so it
+    #    gets "LRU cache" and staff leadership reading rather than warm-ups.
+    bands = [band, "ic_staff"] if band == "ic_senior" and job.level is Level.LEAD else [band]
+    pool = sorted(
+        (i for i in load_bank() if any(b in i.levels for b in bands)),
+        key=lambda i: next(n for n, b in enumerate(reversed(bands)) if b in i.levels),
+    )
     practice: list[BankItem] = []
+    for _, key, _ in hits[:max_themes]:
+        if any(key in i.themes for i in practice):
+            continue  # covered by an item picked for an earlier theme (frontend, fullstack)
+        item = next((i for i in pool if key in i.themes), None)
+        if item and len(practice) < 3:
+            practice.append(item)
+    themed = bool(practice)  # then one per category, so every category still gets one
     for cat in sorted(CATEGORIES, key=lambda c: -mix[c]):
-        items = [i for i in load_bank() if i.category == cat and band in i.levels]
-        practice += items[: 2 if mix[cat] >= 0.25 else 1]
+        items = [i for i in pool if i.category == cat and not i.themes and i not in practice]
+        practice += items[: 2 if mix[cat] >= 0.25 and not themed else 1]
     b = rules["bands"][band]
     return PrepBrief(
         band=band,
@@ -101,7 +115,7 @@ def prep_brief(job: Job, fit: FitScore | None, max_themes: int = 4) -> PrepBrief
         focus=focus,
         stories=stories[:5],
         brush_up=brush,
-        practice=practice[:6],
+        practice=practice[:7],
     )
 
 

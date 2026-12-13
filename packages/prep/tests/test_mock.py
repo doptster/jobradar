@@ -110,3 +110,44 @@ def test_weak_answers_name_the_categories_to_practise() -> None:
     again = MockSession.model_validate(json.loads(s.model_dump_json()))  # stored and read back
     assert again.grades[0].score == 1 and not again.done
     assert weak_categories([again]) == ["leadership"]
+
+
+GROWTH = Job.model_validate(
+    {
+        "title": "Engineering Lead, Full Stack",
+        "company": "PayCo",
+        "url": "https://x.example/2",
+        "level": Level.LEAD,
+        "description": (
+            "Lead a full-stack growth team.\nStrong React, Next.js and TypeScript.\n"
+            "Backend in Python or Kotlin.\nExperience in payments is a plus."
+        ),
+    }
+)
+STRENGTHS = {
+    "jd_mgmt": 0.0,
+    "demands": [
+        {"signal": "mentoring", "label": "mentoring", "jd_line": "m", "resume_line": "Mentored"},
+        {"signal": "architecture", "label": "architecture", "jd_line": "a", "resume_line": "A"},
+    ],
+}
+
+
+def test_skill_gaps_get_a_question_when_the_role_has_none() -> None:
+    gaps = ["python", "kotlin", "typescript", "payments", "Hiring (the job says: x)"]
+    qs = pick_questions(GROWTH, STRENGTHS, gaps)
+    assert len(qs) == 5 and [q.gap for q in qs] == [True, True, False, False, False]
+    # skills with their own question come first, in the job's order
+    assert "TypeScript" in qs[0].question and qs[0].proves.startswith("TypeScript (the job lists")
+    assert qs[0].jd_line == "Strong React, Next.js and TypeScript."
+    assert "payment flow" in qs[1].question and qs[1].jd_line == "Experience in payments is a plus."
+    assert [q.proves for q in qs[2:4]] == ["mentoring", "architecture"]
+    # a language the job offers as one option ("Python or Kotlin") gets no question...
+    assert not any(q.gap for q in pick_questions(GROWTH, STRENGTHS, ["python", "graphql"]))
+    # ...one it requires does, once
+    rust = GROWTH.model_copy(update={"description": "We write Rust and Go."})
+    qs = pick_questions(rust, STRENGTHS, ["rust", "go"])
+    assert [q.gap for q in qs].count(True) == 1 and "Rust" in qs[0].question
+    assert qs[0].category == "behavioural" and qs[0].jd_line == "We write Rust and Go."
+    # the role's own gaps come first and use up the gap slots
+    assert not any("TypeScript" in q.question for q in pick_questions(HEAD, ROLE, gaps))

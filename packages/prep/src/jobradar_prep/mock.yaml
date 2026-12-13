@@ -36,6 +36,46 @@ by_signal:
     category: behavioural
     ask: "Tell me about a disagreement with product or business stakeholders. How did you handle it?"
 
+# Skills the job lists that your resume doesn't show (fit gaps). Used when the role match has
+# fewer than `max_gaps` gaps of its own, in the order the job lists them. `pattern` finds the
+# job-description line to quote. Skills not listed here get no question, except languages.
+by_skill:
+  typescript:
+    category: system_design
+    pattern: '\btypescript\b'
+    ask: "This team writes TypeScript across the stack. How have you used it, or another typed language, and how would you structure types shared between a React frontend and the APIs it calls?"
+  payments:
+    category: system_design
+    pattern: '\bpayments?\b'
+    ask: "How would you make a payment flow safe against retries, timeouts and duplicate charges? Where have you handled money or money-like state before?"
+  people management:
+    category: leadership
+    pattern: '\b(people (management|leadership)|direct reports|line manag\w+|managing engineers|build and develop)\b'
+    ask: "Have you managed people directly? Tell me how you set expectations, run 1:1s and handle someone who is underperforming."
+  llm:
+    category: system_design
+    pattern: '\b(llms?|large language models?|agentic|ai agents?|generative ai)\b'
+    ask: "How would you take an LLM feature to production: how do you evaluate it, monitor it and keep it safe? What's the closest thing you've built?"
+  machine learning:
+    category: system_design
+    pattern: '\b(machine learning|ml)\b'
+    ask: "Tell me about putting a model into production with data scientists. What did engineering own, and how did you know it worked?"
+  kubernetes:
+    category: system_design
+    pattern: '\b(kubernetes|k8s)\b'
+    ask: "How have you deployed and run services on Kubernetes or a similar platform? Walk me through a rollout that went wrong."
+  kafka:
+    category: system_design
+    pattern: '\bkafka\b'
+    ask: "Design an event pipeline on Kafka or a similar log: partitioning, ordering, retries and replays. Where have you used asynchronous messaging?"
+  security:
+    category: system_design
+    pattern: '\bsecurity\b'
+    ask: "How do you build security into your team's work: threat modelling, secrets, dependencies, reviews? Give an example of a risk you caught."
+# Languages get one shared question (at most one per mock).
+languages: [python, java, kotlin, go, rust, scala, c++, c#, ruby, php, swift, elixir]
+language_ask: "This team writes {skill}. You haven't listed it: what's the closest language you've shipped production code in, and how would you get productive in {skill} in your first month?"
+
 # Filled in when the role match gives fewer than 5 questions. Management-heavy roles (the JD
 # reads >= 40% people/strategy) get the leadership set, others the IC set.
 fallback:

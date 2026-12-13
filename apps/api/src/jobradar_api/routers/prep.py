@@ -619,7 +619,7 @@ def start_mock(
     _, job = _app_job(s, app_id)
     impl = fit_impl(cfg)
     fit = FitScoreRepo(s).get(job.fingerprint, impl) if impl else None
-    m = new_session(app_id, job, fit.role if fit else None)
+    m = new_session(app_id, job, fit.role if fit else None, fit.gaps if fit else None)
     DocumentRepo(s).save(MOCK, m.model_dump(mode="json"), job_fingerprint=app_id, impl=m.impl)
     s.commit()
     return m

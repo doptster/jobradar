@@ -71,7 +71,17 @@ SKILLS: dict[str, list[str]] = {
     "linux": ["linux"],
     # ai / ml
     "machine learning": ["machine learning", "ml"],
-    "llm": ["llms?", "large language models?", "genai", "generative ai"],
+    "llm": [
+        "llms?",
+        "large language models?",
+        "genai",
+        "gen ai",
+        "generative ai",
+        "agentic",  # agentic AI / workflows are built on LLMs
+        "ai agents?",
+        "retrieval[- ]augmented generation",
+        "prompt engineering",
+    ],
     "pytorch": ["pytorch"],
     "tensorflow": ["tensorflow"],
     # domains

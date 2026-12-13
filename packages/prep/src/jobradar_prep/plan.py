@@ -35,7 +35,7 @@ class PrepPlan(BaseModel):
 
 
 def _pick(band: Band, category: Category, exclude: set[str]) -> list[BankItem]:
-    items = [i for i in load_bank() if i.category == category and band in i.levels]
+    items = [i for i in load_bank() if i.category == category and band in i.levels and not i.themes]
     return [i for i in items if i.id not in exclude] + [i for i in items if i.id in exclude]
 
 
@@ -129,7 +129,11 @@ def weekly_routine(
     used: set[str] = set()
     for slot in sorted(slots, key=lambda s: s.weekday):
         day = week_start + timedelta(days=slot.weekday)
-        same_cat = [i for i in load_bank() if i.category == slot.category and i.id not in used]
+        same_cat = [
+            i
+            for i in load_bank()
+            if i.category == slot.category and i.id not in used and not i.themes
+        ]
         # prefer items for this band; a slot never goes empty just because of the band
         candidates = [i for i in same_cat if band in i.levels] or same_cat
 

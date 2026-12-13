@@ -127,3 +127,61 @@
   levels: [manager]
   minutes: 60
   url: https://github.com/yangshun/tech-interview-handbook
+
+# Themed items: only for jobs whose description has the theme (focus.yaml keys).
+- id: growth-feature-flags
+  category: system_design
+  title: "Feature flags and experiments: how a flag platform assigns, ramps and cleans up"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 45
+  url: https://martinfowler.com/articles/feature-toggles.html
+  themes: [growth]
+- id: growth-ab-sample-size
+  category: system_design
+  title: "A/B test sample size and significance: size an experiment for a conversion change"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 20
+  url: https://www.evanmiller.org/ab-testing/sample-size.html
+  themes: [growth]
+- id: fe-rendering
+  category: system_design
+  title: "Rendering on the web: SSR, static generation, CSR and hydration trade-offs"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 45
+  url: https://web.dev/articles/rendering-on-the-web
+  themes: [frontend, fullstack]
+- id: fe-web-vitals
+  category: system_design
+  title: "Core Web Vitals: measure and fix a slow page"
+  levels: [ic_senior, ic_staff]
+  minutes: 30
+  url: https://web.dev/articles/vitals
+  themes: [frontend, growth]
+- id: pay-idempotency
+  category: system_design
+  title: "Idempotency keys: safe retries in a payments API"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 30
+  url: https://stripe.com/blog/idempotency
+  themes: [payments]
+- id: pay-double-entry
+  category: system_design
+  title: "Double-entry accounting for engineers: design a ledger"
+  levels: [ic_senior, ic_staff]
+  minutes: 45
+  url: https://www.moderntreasury.com/journal/accounting-for-developers-part-i
+  themes: [payments]
+- id: ai-agents
+  category: system_design
+  title: "LLM workflows and agents: tools, orchestration patterns and when not to use an agent"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 45
+  url: https://www.anthropic.com/engineering/building-effective-agents
+  themes: [ml_ai]
+- id: sre-postmortems
+  category: behavioural
+  title: "Blameless postmortems: tell an incident story the way reviewers expect"
+  levels: [ic_senior, ic_staff, manager]
+  minutes: 30
+  url: https://sre.google/sre-book/postmortem-culture/
+  themes: [devops_sre]

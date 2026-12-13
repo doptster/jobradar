@@ -23,6 +23,9 @@ class BankItem(BaseModel):
     minutes: int
     url: str
     source: str = "curated"  # curated | generated (LLM, no URL guarantee)
+    # focus themes (focus.yaml) it's for; empty = general practice. Themed items appear only in
+    # the prep brief of a job whose description has that theme, never in general plans.
+    themes: list[str] = []
 
 
 @lru_cache
