@@ -1154,3 +1154,21 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
   resume doesn't show (`by_skill` in mock.yaml first, in the job's order; then one language question at most, skipped
   when the job offers the language as one option, e.g. "Python, Java/Kotlin or Node.js"), with
   the job-description line quoted. `new_session` takes the fit gaps.
+
+## Technical-round practice: follow-ups, resume deep dives, system design round (13 Dec)
+- Follow-ups: in Claude Desktop each mock question now gets up to 2 follow-ups (aimed at the weakest part of the
+  answer) before grading. `Grade.follow_ups` keeps them; their answers count as the user's own words in the
+  stronger-answer check. The rubric gained `depth`; `GET /prep/rubric` adds `follow_ups` (max) and example `probes`
+  per category (mock.yaml `follow_ups`). The web app's own LLM grading still grades single answers.
+- Resume deep dives: `resume_questions` picks resume lines (bulleted or with a number; contact lines skipped) and
+  ranks a number, the job's skills, and led/built verbs first. A normal mock has one (`resume.in_mix`); `focus=resume`
+  (`POST /prep/mock/{app}?focus=resume`, MCP `start_mock_interview(focus="resume")`, shortcut "Resume deep dive")
+  makes them all resume questions, filled up with strengths. Headcounts ("team of 8") aren't treated as metrics.
+- System design round (`jobradar_prep.design`, design.yaml): the task is picked from the job's title (x3) and
+  description: payments wallet, experimentation, dispatch, checkout, AI assistant, notifications, search, event
+  pipeline, else a partner API with webhooks. Stages: requirements, rough numbers, API, data model, architecture, deep
+  dive, failures and monitoring, plus delivery for lead and above (~45 min). Each stage lists what a strong answer
+  covers. API: `POST/GET /prep/design/{app}` (`?task=` to choose), `POST /prep/design/{app}/grade`; minutes per stage
+  are from the previous save, and over-time ignores gaps over 2 hours. MCP: `start_design_round`,
+  `save_design_stage`, `design_round_results`; shortcut "System design round" ends with a scorecard artifact.
+  Web: the mock page shows the saved round read-only.

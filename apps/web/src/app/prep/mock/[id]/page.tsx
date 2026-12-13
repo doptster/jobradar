@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DesignRoundView } from "@/components/DesignRoundView";
 import { MockInterview } from "@/components/MockInterview";
-import { maybe, type Application, type LLMStatus, type MockSession } from "@/lib/api";
+import { maybe, type Application, type DesignOut, type LLMStatus, type MockSession } from "@/lib/api";
 
 export default async function MockPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const a = await maybe<Application>(`/applications/${id}`);
   if (!a) notFound();
-  const [session, llm] = await Promise.all([
+  const [session, llm, design] = await Promise.all([
     maybe<MockSession>(`/prep/mock/${id}`).catch(() => null),
     maybe<LLMStatus>("/llm/status").catch(() => null),
+    maybe<DesignOut>(`/prep/design/${id}`).catch(() => null),
   ]);
   return (
     <section className="max-w-3xl space-y-4">
@@ -32,6 +34,11 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
         </>
       ) : (
         <MockInterview appId={id} initial={session} />
+      )}
+      {design ? (
+        <DesignRoundView data={design} />
+      ) : (
+        <p className="text-sm text-fg-muted">For a system design round set in this company&apos;s business, use the <b>System design round</b> shortcut in Claude Desktop; it shows up here. <b>Resume deep dive</b> grills you on the lines of your own resume.</p>
       )}
     </section>
   );

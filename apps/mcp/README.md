@@ -20,13 +20,16 @@ It is a thin layer over the JobRadar API, so JobRadar must be running (API on
 | `my_resume`, `my_search_settings` | What JobRadar read from your resume; your titles, regions and minimums |
 | `crawl_status`, `salary_data` | The last crawl; salary data per market for estimates |
 | `interview_prep` | Everything to prepare for one job: the job and fit, the interview loop at its level, what the description stresses, resume gaps, company facts, your resume, and (if tracked) the prep plan and past mock scores |
-| `start_mock_interview` | Starts or continues a 5-question mock interview for a tracked job: questions, rubric, your resume |
-| `save_mock_grade` | Saves Claude's grade for one answer; JobRadar drops a "stronger answer" that invents facts |
+| `start_mock_interview` | Starts or continues a 5-question mock interview for a tracked job: questions (gaps, one deep dive into your resume, strengths; or `focus="resume"` for all resume deep dives), rubric with follow-up guidance, your resume |
+| `save_mock_grade` | Saves Claude's grade for one answer and its follow-ups; JobRadar drops a "stronger answer" that invents facts |
 | `mock_interview_results` | The latest mock interview, answer by answer |
+| `start_design_round` | Starts or continues a ~45-minute system design round set in the job's business (payments: a multi-currency wallet; growth: an experimentation platform; ...): task, timed stages, what a strong answer covers, rubric |
+| `save_design_stage` | Saves Claude's grade for one stage; JobRadar records the minutes it took |
+| `design_round_results` | The latest design round, stage by stage, with the scorecard |
 | `save_to_tracker` | Bookmarks a job in your tracker (status "saved") |
 
-The only writes are `save_to_tracker` and the two mock-interview tools, and they change only
-your own JobRadar data.
+The only writes are `save_to_tracker` and the mock-interview and design-round start and save
+tools, and they change only your own JobRadar data.
 
 ## Shortcuts
 
@@ -35,7 +38,9 @@ In Claude Desktop they're in the **+** menu under JobRadar (MCP prompts):
 | Shortcut | What Claude does |
 |---|---|
 | **Prep me for an interview** | Finds the job, calls `interview_prep`, researches the company with web search, and builds the briefing as one artifact with a tab per prep area: overview (match board), what they want, interview rounds, likely questions, your gaps, company, questions to ask, practice checklist |
-| **Mock interview** | Asks the 5 questions one at a time, grades each answer and saves it; results also show on the web app's mock-interview page |
+| **Mock interview** | Asks the 5 questions one at a time, digs in with up to 2 follow-ups, then grades and saves each; results also show on the web app's mock-interview page |
+| **Resume deep dive** | Every question is about a line of your resume: how it was measured, what you did yourself; ends with the lines to rehearse or reword |
+| **System design round** | A timed design interview in the company's business, graded stage by stage, ending with a scorecard artifact and a diagram of a strong design |
 | **Recruiter call prep** | A 30-second pitch, questions to ask, and what to say about pay |
 
 ## Add it to Claude Desktop

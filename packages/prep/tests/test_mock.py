@@ -151,3 +151,81 @@ def test_skill_gaps_get_a_question_when_the_role_has_none() -> None:
     assert qs[0].category == "behavioural" and qs[0].jd_line == "We write Rust and Go."
     # the role's own gaps come first and use up the gap slots
     assert not any("TypeScript" in q.question for q in pick_questions(HEAD, ROLE, gaps))
+
+
+CV = """Sam Lee
+sam@example.com | +65 9123 4567
+Engineering Lead, ShopCo (2021-now)
+- Led a team of 8 engineers across web and mobile checkout
+� Cut checkout latency by 40% by moving pricing to a Redis
+cache, serving 2 million users
+- Designed the TypeScript design system used by 5 product teams
+Skills: React, TypeScript, Python
+"""
+
+
+def test_resume_lines_skip_headings_and_contact_details() -> None:
+    from jobradar_prep.mock import resume_lines
+
+    lines = resume_lines(CV)
+    assert lines[0].startswith("Led a team of 8") and len(lines) == 3
+    assert not any("@" in x or "Skills" in x for x in lines)
+    assert lines[1].startswith("Cut checkout") and lines[1].endswith("2 million users")
+    from jobradar_prep.mock import _METRIC
+
+    assert [m.group(0) for m in _METRIC.finditer(lines[1])] == ["40%", "2 million users"]
+
+
+def test_a_mock_digs_into_one_resume_line() -> None:
+    qs = pick_questions(GROWTH.model_copy(update={"skills": ["typescript"]}), STRENGTHS, [], CV)
+    deep = [q for q in qs if q.resume_line]
+    # a number and a job skill beat the rest; the question quotes the line and the number
+    assert len(deep) == 1 and "the 40% figure" in deep[0].question
+    assert deep[0].resume_line and deep[0].resume_line.endswith(
+        "Redis cache, serving 2 million users"
+    )
+    assert deep[0].proves == "your own part in what your resume claims"
+
+
+def test_resume_focus_makes_every_question_a_deep_dive() -> None:
+    from jobradar_prep.mock import resume_questions
+
+    job = GROWTH.model_copy(update={"skills": ["typescript"]})
+    qs = pick_questions(job, STRENGTHS, ["typescript"], CV, focus="resume")
+    assert len(qs) == 5 and [bool(q.resume_line) for q in qs] == [True] * 3 + [False] * 2
+    assert not any(q.gap for q in qs)  # filled with strengths, not gaps
+    cats = {q.category for q in resume_questions(job, CV, 3)}
+    assert cats == {"behavioural", "system_design", "leadership"}
+    s = new_session("a", job, STRENGTHS, None, CV, "resume")
+    assert s.focus == "resume" and s.questions[0].resume_line
+    assert resume_questions(job, "", 3) == [] and resume_questions(job, CV, 0) == []
+    # the first verb decides: "Drive ... design reviews" is a leadership story
+    gov = "- Drive system design reviews and mentor engineers across four product teams"
+    assert resume_questions(job, gov, 1)[0].category == "leadership"
+
+
+def test_follow_up_answers_count_as_the_candidates_own_words() -> None:
+    from jobradar_prep import FollowUp, make_grade
+
+    ups = [
+        FollowUp(question="How did you measure it?", answer="p95 went from 800ms to 480ms"),
+        FollowUp(question=" ", answer="skipped"),
+        FollowUp(question="And then?", answer="x"),
+        FollowUp(question="More?", answer="y"),
+    ]
+    g = make_grade(
+        "I cut latency.",
+        4,
+        [],
+        [],
+        "p95 went from 800ms to 480ms.",
+        RESUME,
+        find_new_claims,
+        follow_ups=ups,
+    )
+    assert g.stronger and g.note is None  # 800ms is in a follow-up answer, not invented
+    assert [f.answer for f in g.follow_ups] == ["p95 went from 800ms to 480ms", "x"]  # max 2
+    g = make_grade(
+        "I cut latency.", 4, [], [], "p95 went from 800ms to 480ms.", RESUME, find_new_claims
+    )
+    assert g.stronger is None and "800" in (g.note or "")

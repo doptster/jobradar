@@ -36,8 +36,9 @@ Jobs are identified by `fingerprint`. Fit scores are 0-100 with reasons. Pay is 
 Rules: never apply to a job or contact anyone on the user's behalf; drafts are fine, the user
 sends them. Quote the job description when you judge fit. Say when pay is an estimate.
 Interview prep: `interview_prep` gives everything about one job in one call; mock interviews
-run with `start_mock_interview` and `save_mock_grade`. Never invent experience the user's
-resume doesn't show: suggest what to add as [add: ...] instead.
+run with `start_mock_interview` and `save_mock_grade` (dig in with follow-ups before grading);
+system design rounds with `start_design_round` and `save_design_stage`. Never invent
+experience the user's resume doesn't show: suggest what to add as [add: ...] instead.
 """
 
 mcp: MCPServer = MCPServer("JobRadar", instructions=INSTRUCTIONS)
@@ -379,6 +380,9 @@ def interview_prep(fingerprint: str) -> dict[str, Any]:
             if plan
             else None,
             "last_mock_interview": _mock_summary(client().get_or_none(f"/prep/mock/{app_id}")),
+            "last_design_round": (client().get_or_none(f"/prep/design/{app_id}") or {}).get(
+                "summary"
+            ),
         }
     return out
 
@@ -404,6 +408,7 @@ def _mock_view(m: dict[str, Any]) -> list[dict[str, Any]]:
             "proves": q["proves"],
             "about_a_gap": q.get("gap", False),  # the job asks for it; the resume doesn't show it
             "jd_line": q.get("jd_line"),
+            "resume_line": q.get("resume_line"),  # a deep dive into this line of the resume
             "graded": str(i) in grades,
         }
         for i, q in enumerate(m.get("questions") or [])
@@ -411,16 +416,24 @@ def _mock_view(m: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 @mcp.tool(annotations=PREP_WRITE)
-def start_mock_interview(fingerprint: str, fresh: bool = False) -> dict[str, Any]:
+def start_mock_interview(
+    fingerprint: str, fresh: bool = False, focus: Literal["mixed", "resume"] = "mixed"
+) -> dict[str, Any]:
     """Start (or continue) a 5-question mock interview for a tracked job. JobRadar picks the
-    questions: gaps the job asks about first. Returns the questions, the grading rubric and the
-    user's resume. Ask ONE question at a time and wait for the user's answer; then grade it
-    against the rubric and save it with save_mock_grade before asking the next.
-    fresh=True starts a new set even if one is unfinished."""
+    questions: gaps the job asks about first, then a deep dive into a line of the user's
+    resume, then strengths. focus="resume": every question digs into a resume line. Returns
+    the questions, the grading rubric (with follow-up guidance) and the user's resume. Ask ONE
+    question at a time, dig in with follow-ups, then grade the whole exchange and save it with
+    save_mock_grade before asking the next. fresh=True starts a new set even if one is
+    unfinished."""
     app_id, job = _application_id(fingerprint)
     m = None if fresh else client().get_or_none(f"/prep/mock/{app_id}")
-    if m is None or len(m.get("grades") or {}) == len(m.get("questions") or []):
-        m = _call(client().post, f"/prep/mock/{app_id}", grader="claude")
+    if (
+        m is None
+        or len(m.get("grades") or {}) == len(m.get("questions") or [])
+        or m.get("focus", "mixed") != focus
+    ):
+        m = _call(client().post, f"/prep/mock/{app_id}", grader="claude", focus=focus)
     return {
         "job": {k: job.get(k) for k in ("title", "company", "level", "country")},
         "questions": _mock_view(m),
@@ -428,10 +441,16 @@ def start_mock_interview(fingerprint: str, fresh: bool = False) -> dict[str, Any
         "resume": _resume(),
         "how_to_run": (
             "Ask the ungraded questions in order, one per message, like an interviewer. "
-            "After each answer: score it 1-5 against the rubric (be honest: 3 = acceptable for "
-            "this level), list up to 3 things that worked and up to 3 missing, write a stronger "
-            "answer using only the user's resume and their answer ([add: ...] for missing "
-            "details), call save_mock_grade, then show the feedback and ask the next question."
+            "After each answer, ask up to the rubric's follow_ups count of follow-up questions, "
+            "one at a time, each aimed at the vaguest or weakest part of what they said (the "
+            "rubric's probes are examples by category); skip them if the answer already covers "
+            "it. Then score the whole exchange 1-5 against the rubric (be honest: 3 = "
+            "acceptable for this level; 'depth' is how it held up under the follow-ups), list "
+            "up to 3 things that worked and up to 3 missing, write a stronger answer using only "
+            "the user's resume and their answers ([add: ...] for missing details), call "
+            "save_mock_grade with the follow-ups and answers, then show the feedback and ask "
+            "the next question. A question with a resume_line digs into that line: ask how it "
+            "was measured and what was the user's own part."
         ),
     }
 
@@ -445,11 +464,13 @@ def save_mock_grade(
     worked: list[str],
     missing: list[str],
     stronger_answer: str | None = None,
+    follow_ups: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Save your grade for one mock-interview answer in JobRadar (score 1-5, up to 3 points
     that worked and up to 3 missing, and a stronger answer built only from the user's resume
-    and answer). JobRadar drops a stronger answer that adds facts from neither and says why:
-    show the user that note instead. Weak answers feed the user's weekly practice."""
+    and answers). follow_ups: the follow-ups you asked, as [{"question", "answer"}]. JobRadar
+    drops a stronger answer that adds facts from none of these and says why: show the user
+    that note instead. Weak answers feed the user's weekly practice."""
     app_id, _ = _application_id(fingerprint)
     g = _call(
         client().post,
@@ -461,6 +482,7 @@ def save_mock_grade(
             "worked": worked,
             "missing": missing,
             "stronger": stronger_answer,
+            "follow_ups": follow_ups or [],
         },
     )
     m = _call(client().get, f"/prep/mock/{app_id}")
@@ -485,6 +507,114 @@ def mock_interview_results(fingerprint: str) -> Any:
     return {
         "started": m.get("created_at"),
         "questions": [{**q, "grade": grades.get(str(q["index"]))} for q in _mock_view(m)],
+    }
+
+
+def _design_view(out: dict[str, Any]) -> dict[str, Any]:
+    d = out["round"]
+    grades = d.get("grades") or {}
+    return {
+        "task": {"title": d["title"], "prompt": d["prompt"], "other_tasks": out.get("tasks")},
+        "stages": [
+            {
+                "index": i,
+                "name": st["name"],
+                "minutes": st["minutes"],
+                "ask": st["ask"],
+                "strong_answer_covers": st["covers"],  # show only after grading the stage
+                "graded": str(i) in grades,
+            }
+            for i, st in enumerate(d["stages"])
+        ],
+        "strong_design_outline": d["outline"],
+        "rubric": out.get("rubric"),
+        "summary": out.get("summary"),
+    }
+
+
+@mcp.tool(annotations=PREP_WRITE)
+def start_design_round(
+    fingerprint: str, fresh: bool = False, task: str | None = None
+) -> dict[str, Any]:
+    """Start (or continue) a ~45-minute system design round for a tracked job, set in the
+    job's own business (a payments job designs a wallet, a growth job an experimentation
+    platform). Returns the task, the stages (each with minutes and what a strong answer
+    covers), the components of a strong design and the rubric. Run it stage by stage: ask,
+    dig in with up to 2 follow-ups, grade, save with save_design_stage. Don't show
+    strong_answer_covers or the outline before the user has answered. task: one of
+    other_tasks to practise a different problem (starts a new round)."""
+    app_id, _ = _application_id(fingerprint)
+    out = None if fresh or task else client().get_or_none(f"/prep/design/{app_id}")
+    if out is None or out["summary"]["graded"] == out["summary"]["of"]:
+        params = {"task": task} if task else {}
+        out = _call(client().post, f"/prep/design/{app_id}", None, **params)
+    return {
+        **_design_view(out),
+        "how_to_run": (
+            "Give the task and say the user can ask clarifying questions as in a real round. "
+            "Then take the ungraded stages in order, one per message, with its target minutes. "
+            "After each answer ask up to 2 follow-ups aimed at the weakest part (scale, "
+            "failure, trade-off), then score the stage 1-5 against the rubric (3 = acceptable "
+            "for this level), list up to 3 things that worked and up to 3 missing, call "
+            "save_design_stage, then show the score, the feedback, what a strong answer "
+            "covers, and the time taken vs the target. At the end, give the scorecard."
+        ),
+    }
+
+
+@mcp.tool(annotations=PREP_WRITE)
+def save_design_stage(
+    fingerprint: str,
+    stage_index: int,
+    answer: str,
+    score: int,
+    worked: list[str],
+    missing: list[str],
+    follow_ups: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Save your grade for one stage of the system design round (score 1-5, up to 3 points
+    that worked and up to 3 missing, the follow-ups as [{"question", "answer"}]). JobRadar
+    records how many minutes the stage took. Returns the next stage, or the scorecard at the
+    end."""
+    app_id, _ = _application_id(fingerprint)
+    out = _call(
+        client().post,
+        f"/prep/design/{app_id}/grade",
+        {
+            "index": stage_index,
+            "answer": answer,
+            "score": score,
+            "worked": worked,
+            "missing": missing,
+            "follow_ups": follow_ups or [],
+        },
+    )
+    view = _design_view(out)
+    saved = out["round"]["grades"][str(stage_index)]
+    left = [st for st in view["stages"] if not st["graded"]]
+    return {
+        "saved": {k: saved.get(k) for k in ("score", "worked", "missing", "minutes")},
+        "strong_answer_covers": view["stages"][stage_index]["strong_answer_covers"],
+        "next_stage": left[0] if left else None,
+        "finished": not left,
+        "scorecard": out["summary"] if not left else None,
+        "strong_design_outline": view["strong_design_outline"] if not left else None,
+    }
+
+
+@mcp.tool(annotations=READ)
+def design_round_results(fingerprint: str) -> Any:
+    """The latest system design round for a tracked job: the task, each stage with the user's
+    answer, follow-ups, score, feedback and time taken, and the scorecard."""
+    app_id, _ = _application_id(fingerprint)
+    out = client().get_or_none(f"/prep/design/{app_id}")
+    if out is None:
+        return {"message": "No system design round for this job yet."}
+    grades = out["round"].get("grades") or {}
+    view = _design_view(out)
+    return {
+        **view,
+        "stages": [{**st, "grade": grades.get(str(st["index"]))} for st in view["stages"]],
     }
 
 
@@ -544,10 +674,51 @@ If the job has no description in JobRadar (get_job), its questions are generic: 
 paste the description, and swap in sharper questions about what it stresses if that helps.
 
 Act as the interviewer. Ask one question at a time and wait for my answer; don't show the
-other questions. After each answer, grade it against the rubric, call save_mock_grade, then
-show me: the score out of 5, what worked, what was missing, and the stronger answer (or
-JobRadar's note if it dropped it). Be honest: 3 means acceptable for this level. Then ask the
-next question. At the end, summarise my scores and the 2-3 things to practise first."""
+other questions. After each answer, dig in like a real interviewer: ask up to 2 follow-ups,
+one at a time, at the vaguest or weakest part of what I said (how I measured it, what I did
+myself, what breaks at 10x, what I'd do differently). Don't give feedback until the
+follow-ups are done. Then grade the whole exchange against the rubric, call save_mock_grade
+with the follow-ups, and show me: the score out of 5, what worked, what was missing, and the
+stronger answer (or JobRadar's note if it dropped it). Be honest: 3 means acceptable for this
+level. Then ask the next question. At the end, summarise my scores and the 2-3 things to
+practise first."""
+
+
+@mcp.prompt(title="Resume deep dive")
+def resume_deep_dive(job: str) -> str:
+    """Interviewers pick lines from your resume and dig in: practise defending yours."""
+    return f"""Grill me on my own resume, for: {job}
+
+{_FIND.format(job=job)}
+Then call start_mock_interview with focus="resume" (if the job isn't in my tracker, ask me
+before saving it). Each question is about a line of my resume. Act as a sceptical but fair
+interviewer: one question at a time, then up to 2 follow-ups on whatever I left vague (how it
+was measured, the starting point, what I did versus the team, what went wrong). Then grade
+the exchange, call save_mock_grade with the follow-ups, and show me the score, what worked,
+what was missing, and a stronger answer from my resume and my answers only. Point out any
+line where my story didn't match what the resume claims, and suggest how to reword the line.
+At the end, list the resume lines I should rehearse or reword."""
+
+
+@mcp.prompt(title="System design round")
+def system_design_round(job: str) -> str:
+    """A ~45-minute system design interview set in the job's own business, graded stage by
+    stage and timed."""
+    return f"""Run a system design interview with me for: {job}
+
+{_FIND.format(job=job)}
+Then call start_design_round (if the job isn't in my tracker, ask me before saving it).
+Give me the task and the time budget, then act as the interviewer: take one stage at a time,
+let me ask clarifying questions and answer them like an interviewer would (make up sensible
+numbers if I ask), and don't hint at what a strong answer covers. After each stage, ask up to
+2 follow-ups at the weakest part (scale, failures, trade-offs), then grade it, call
+save_design_stage, and show me the score, what worked, what was missing, what a strong answer
+covers, and my time against the target. Be honest: 3 means acceptable for this level.
+
+At the end, give me the scorecard as ONE artifact: a self-contained HTML page (no external
+data) with the task, a row per stage (score, time vs target, the one thing to fix), a simple
+diagram of a strong design drawn in inline SVG from strong_design_outline, and the 3 things to
+practise first. Keep it readable in light and dark mode and on a phone."""
 
 
 @mcp.prompt(title="Recruiter call prep")

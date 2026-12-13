@@ -1,0 +1,245 @@
+# System design round: a ~45-minute design interview set in the job's own business.
+# The task is picked from the job's title and description: the task whose `pattern` matches
+# most often wins; ties go to the earlier task; nothing matches -> `default`.
+# {company} = the company. Each task names what a strong answer covers at the stages that
+# depend on the problem; the other stages use the shared `covers`.
+
+stages:
+  - key: requirements
+    name: Requirements
+    minutes: 5
+    ask: "Before you design anything: what questions would you ask, and what are the requirements and scope you'll design for?"
+    covers:
+      - "Asks who the users are and the main use cases before designing"
+      - "Separates functional from non-functional needs (latency, availability, consistency, compliance)"
+      - "States what's out of scope"
+  - key: estimates
+    name: Rough numbers
+    minutes: 4
+    ask: "Give me rough numbers: requests per second, data size, growth. What do they tell you about the design?"
+    covers:
+      - "Peak vs average traffic, reads vs writes"
+      - "Storage per year and hot vs cold data"
+      - "Draws a conclusion from the numbers (one database is fine / needs sharding / needs a cache)"
+  - key: api
+    name: API
+    minutes: 5
+    ask: "What are the main API calls or events? Give me the key fields."
+    covers:
+      - "The 3-5 calls that matter, with request and response fields"
+      - "Idempotency keys or versioning where retries can happen"
+      - "Auth and pagination where they matter"
+  - key: data_model
+    name: Data model
+    minutes: 6
+    ask: "What's your data model and where does it live? Why that storage?"
+    covers:
+      - "Entities, keys and the main access patterns"
+      - "Storage choice tied to those access patterns and consistency needs"
+      - "Indexes or partition keys for the hot queries"
+  - key: architecture
+    name: Architecture
+    minutes: 10
+    ask: "Draw the high-level design: the components and how a main request flows through them."
+    covers:
+      - "Clear components with one job each, and the request path through them"
+      - "Sync vs async (queues, events) chosen for a reason"
+      - "Caching and scaling the hot path"
+  - key: deep_dive
+    name: Deep dive
+    minutes: 10
+    ask: "Let's go deep on the hardest part: {deep_dive}"
+  - key: failures
+    name: Failures and monitoring
+    minutes: 5
+    ask: "What can fail, how would you find out, and how does the system recover? What would you put on the dashboard and alert on?"
+  - key: delivery
+    name: Delivery
+    minutes: 4
+    lead_only: true  # lead, staff and above: how you'd get it built
+    ask: "You're leading this. How would you deliver it: milestones, how you'd split it across engineers or teams, and how you'd roll it out safely?"
+    covers:
+      - "A first slice that ships value early, then milestones"
+      - "Team split along clear interfaces"
+      - "Safe rollout: feature flags, migration, a way back"
+
+rubric:
+  drives: "Leads the conversation: asks before assuming, states assumptions, keeps to time."
+  tradeoffs: "Names the options and why one wins for these requirements, not just one answer."
+  depth: "Goes deep where it matters and holds up under follow-ups."
+  correctness: "The design actually works: consistency, scale and failure cases are handled."
+  level: "Pitched at the role's level: scope, ownership and delivery it expects."
+
+tasks:
+  - id: payments_wallet
+    pattern: '\b(payments?|wallets?|fx|foreign exchange|remittances?|ledgers?|payouts?|card issuing|treasury|settlement)\b'
+    title: "Multi-currency wallet"
+    prompt: "Design a multi-currency wallet for {company}: businesses hold balances in several currencies, convert between them at a quoted FX rate, and pay out to bank accounts."
+    deep_dive: "how a transfer or conversion moves money exactly once, even with retries, timeouts and duplicate webhooks from partner banks."
+    covers:
+      deep_dive:
+        - "Idempotency keys on every money-moving call, stored with the result"
+        - "A double-entry ledger as the source of truth; balances derived or checked against it"
+        - "FX quotes with an expiry, locked at confirmation"
+        - "A state machine for payouts (created, sent, settled, failed, reversed)"
+      failures:
+        - "Partner bank times out mid-payout: don't retry blindly; query status, then reconcile"
+        - "Daily reconciliation against bank statements, with alerts on mismatches"
+        - "Monitor ledger imbalance (must be zero), payout failure rate, stuck states"
+    outline:
+      - "API gateway (auth, idempotency keys)"
+      - "Wallet / ledger service (double-entry, Postgres, serializable writes)"
+      - "FX quote service (rates cache, quote expiry)"
+      - "Payout orchestrator (state machine, outbox, partner adapters)"
+      - "Reconciliation job and alerts"
+  - id: experimentation
+    pattern: '\b(growth|experiment(s|ation)?|a/?b test(s|ing)?|feature flags?|onboarding|activation|conversion|funnels?)\b'
+    title: "Feature flags and experiments"
+    prompt: "Design the feature-flag and experimentation platform {company}'s growth teams use to roll out changes and A/B test them."
+    deep_dive: "assigning users to variants consistently across web, mobile and backend, and getting trustworthy results."
+    covers:
+      deep_dive:
+        - "Deterministic bucketing (hash of user id and experiment id), no per-request randomness"
+        - "Flag rules evaluated locally from a cached config, not a network call per check"
+        - "Exposure logging when a user actually sees the variant"
+        - "Sample-ratio-mismatch checks and a minimum run time before reading results"
+      failures:
+        - "Flag service down: SDKs fall back to the last config or safe defaults"
+        - "A bad variant: kill switch that takes effect in seconds"
+        - "Monitor config propagation lag, exposure event loss, guardrail metrics"
+    outline:
+      - "Flag / experiment admin service and config store"
+      - "Config pushed to SDKs (CDN or streaming), evaluated locally"
+      - "Exposure and event pipeline (queue into a warehouse)"
+      - "Stats job: metrics per variant, guardrails, SRM check"
+  - id: dispatch
+    pattern: '\b(ride|rides|delivery|deliveries|logistics|dispatch|drivers?|riders?|couriers?|fleet|mobility)\b'
+    title: "Real-time dispatch"
+    prompt: "Design {company}'s dispatch system: match incoming orders to nearby drivers in real time."
+    deep_dive: "storing live driver locations and finding the best nearby driver within a second at peak."
+    covers:
+      deep_dive:
+        - "Location updates every few seconds into an in-memory geo index (geohash or H3 cells)"
+        - "Search nearby cells, rank by ETA, not straight-line distance"
+        - "Offer to one driver with a timeout, or a batch; avoid double assignment with a lock or CAS"
+      failures:
+        - "Driver app offline mid-trip: heartbeats and reassignment"
+        - "A hot area at peak: shard the geo index by region"
+        - "Monitor match time, unmatched orders, location update lag"
+    outline:
+      - "Location ingest (websocket or MQTT) into a geo index (Redis or in-memory by region)"
+      - "Matching service (candidates, ETA ranking, offers)"
+      - "Order / trip service with a state machine"
+      - "ETA service and maps provider"
+  - id: checkout
+    pattern: '\b(e-?commerce|checkout|carts?|inventory|catalog(ue)?|orders?|marketplace|retail|flash sales?)\b'
+    title: "Checkout and inventory"
+    prompt: "Design checkout for {company}: reserve stock, take payment and create the order, including during a flash sale."
+    deep_dive: "not overselling stock when thousands of buyers check out the same item at once."
+    covers:
+      deep_dive:
+        - "Reservation with a time limit, released if payment doesn't complete"
+        - "Atomic decrement (conditional update or Redis counter), not read-then-write"
+        - "A queue or token gate in front of the hottest items during a sale"
+      failures:
+        - "Payment succeeds but order creation fails: an outbox or saga with compensation"
+        - "Duplicate submits: idempotency key per checkout"
+        - "Monitor oversell count, reservation expiry rate, checkout latency"
+    outline:
+      - "Cart service"
+      - "Inventory service (reservations, atomic counters)"
+      - "Checkout orchestrator (saga) and payment provider"
+      - "Order service and events to fulfilment"
+  - id: ai_assistant
+    pattern: '\b(llms?|large language models?|genai|generative ai|agentic|ai agents?|rag|retrieval)\b'
+    title: "AI support assistant"
+    prompt: "Design an AI assistant for {company}'s customers that answers questions from the help centre and the customer's own account data."
+    deep_dive: "retrieval, evaluation and guardrails: how you know answers are right and safe before and after launch."
+    covers:
+      deep_dive:
+        - "Retrieval over chunked help content with access control on account data"
+        - "Tools for account lookups instead of putting data in the prompt"
+        - "An offline evaluation set and graded runs before each change"
+        - "Guardrails: refuse out-of-scope, cite sources, hand off to a human"
+      failures:
+        - "Model provider slow or down: timeouts, fallback model, graceful handoff"
+        - "Prompt injection in user text or documents"
+        - "Monitor answer ratings, escalation rate, cost and latency per conversation"
+    outline:
+      - "Chat service (sessions, streaming)"
+      - "Retrieval (embeddings index of help content)"
+      - "Tool layer for account data with per-user auth"
+      - "Eval pipeline, feedback loop and dashboards"
+  - id: notifications
+    pattern: '\b(notifications?|push|messaging|sms|email delivery|engagement)\b'
+    title: "Notification service"
+    prompt: "Design the service that sends {company}'s push, email and SMS notifications."
+    deep_dive: "sending millions of messages without duplicates, respecting user preferences and provider rate limits."
+    covers:
+      deep_dive:
+        - "A queue per channel with workers, and rate limits per provider"
+        - "Dedup key per notification; at-least-once delivery made safe"
+        - "Preferences and quiet hours checked before send"
+      failures:
+        - "Provider outage: retries with backoff, then a second provider"
+        - "Monitor send lag, failure rate per provider, unsubscribe spikes"
+    outline:
+      - "Notification API (templates, dedup key)"
+      - "Preference service"
+      - "Per-channel queues and workers"
+      - "Provider adapters and delivery status tracking"
+  - id: search
+    pattern: '\b(search|recommendations?|ranking|personali[sz]ation|discovery|feeds?)\b'
+    title: "Search and ranking"
+    prompt: "Design search for {company}'s product: results that are fast, fresh and relevant."
+    deep_dive: "keeping the index fresh as data changes, and ranking results well."
+    covers:
+      deep_dive:
+        - "Change events from the source of truth into the indexer"
+        - "Inverted index (OpenSearch or similar) with sharding and replicas"
+        - "Two-stage ranking: cheap retrieval, then re-rank"
+      failures:
+        - "Indexer lag: show stale data, alert on lag"
+        - "Monitor p95 latency, zero-result rate, click-through"
+    outline:
+      - "Ingest from change events"
+      - "Search cluster"
+      - "Query service with ranking"
+      - "Click logging for relevance tuning"
+  - id: event_pipeline
+    pattern: '\b(data platform|pipelines?|etl|streaming|kafka|analytics|warehouse|events?)\b'
+    title: "Event pipeline"
+    prompt: "Design the pipeline that collects {company}'s product events and makes them available for analytics within minutes."
+    deep_dive: "partitioning, ordering, late and duplicate events, and replays."
+    covers:
+      deep_dive:
+        - "A log (Kafka or similar) partitioned by a key that keeps the needed ordering"
+        - "Event ids for dedup; event time vs processing time for late events"
+        - "Schemas with a registry and compatible changes"
+      failures:
+        - "A consumer bug: replay from the log after the fix"
+        - "Monitor consumer lag, dropped or invalid events, freshness"
+    outline:
+      - "Collectors / SDKs"
+      - "Event log"
+      - "Stream processing"
+      - "Warehouse and serving tables"
+
+default:
+  id: partner_api
+  title: "Public API with webhooks"
+  prompt: "Design a public API and webhooks that {company}'s partners use to integrate with its product."
+  deep_dive: "reliable webhooks: delivering every event at least once, in a usable order, without overwhelming partners."
+  covers:
+    deep_dive:
+      - "An outbox so events are never lost between the database and the queue"
+      - "Retries with backoff, signed payloads, and event ids for dedup"
+      - "Per-partner rate limits and a dead-letter queue"
+    failures:
+      - "A partner endpoint down for hours: back off, then let them replay"
+      - "Monitor delivery success per partner, queue depth, API error rate"
+  outline:
+    - "API gateway (keys, rate limits)"
+    - "Core services and an outbox table"
+    - "Webhook dispatcher with retries and DLQ"
+    - "Partner dashboard to replay events"

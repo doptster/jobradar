@@ -102,6 +102,51 @@ fallback:
     - category: behavioural
       ask: "Why {company}, and why this role now?"
 
+# Deep dives into your own resume: interviewers pick a line and dig. Lines with a number, about
+# the job's skills, or about something you led or built are picked first. {line} = the line,
+# {metric} = the number in it.
+resume:
+  in_mix: 1  # resume questions in a normal mock (focus "resume" makes them all resume ones)
+  lead_verbs: '\b(led|leads?|manag(e|ed|es|ing)|hir(e|ed|es|ing)|mentor(s|ed|ing)?|coach(es|ed|ing)?|gr[eo]w|owns?|owned|driv(e|es|ing)|drove|ran|runs?|set up)\b'
+  design_verbs: '\b(buil[dt]s?|design(s|ed)?(?! (reviews?|systems?|docs?)\b)|architect(s|ed)?|migrat(e|ed|es)|re-?wr[io]tes?|re-?written|scal(e|ed|es)|launch(es|ed)?|introduc(e|ed|es)|implement(s|ed)?|automat(e|ed|es))\b'
+  ask:
+    metric:
+      category: behavioural
+      ask: "Your resume says: \"{line}\". Where does the {metric} figure come from, what was the starting point, and how much of it was down to you rather than the team?"
+    design:
+      category: system_design
+      ask: "Your resume says: \"{line}\". Walk me through the design: what options did you weigh, what did you choose, and what would you change now?"
+    lead:
+      category: leadership
+      ask: "Your resume says: \"{line}\". What was hardest about it, what did you do yourself, and how did you know it was working?"
+    story:
+      category: behavioural
+      ask: "Your resume says: \"{line}\". Tell me the story: the problem, your part, the hardest call you made, and the result."
+
+# Follow-ups (Claude Desktop): after each answer the interviewer digs in, up to `max` times,
+# before grading. Claude aims each one at the vaguest or weakest part of the answer; these
+# are examples of the kind of probe per category.
+follow_ups:
+  max: 2
+  probes:
+    system_design:
+      - "What breaks first if traffic grows 10 times?"
+      - "How would you roll it back if it went wrong in production?"
+      - "What did you consider and decide against, and why?"
+      - "How would you know it's healthy: what would you monitor and alert on?"
+    leadership:
+      - "What did you do yourself, as opposed to the team?"
+      - "How did you measure whether it worked?"
+      - "What would you do differently now?"
+      - "Who disagreed, and how did you handle it?"
+    behavioural:
+      - "What was the result, in numbers if you have them?"
+      - "What was the hardest moment, and what did you do?"
+      - "What did you learn that you've used since?"
+    dsa:
+      - "What's the time and space complexity, and can you do better?"
+      - "Which edge cases would you test?"
+
 questions: 5
 max_gaps: 2      # questions about what your resume doesn't show yet
 mgmt_share: 0.4  # JD management share at or above which the leadership fallback is used
@@ -112,6 +157,7 @@ rubric:
   specifics: "Concrete details: numbers, names of systems, timelines, trade-offs."
   proves: "Shows the thing the question is testing (named in the question's 'proves')."
   level: "Pitched at the role's level: scope, ownership and influence it expects."
+  depth: "Holds up under follow-ups: trade-offs, failure modes and what you'd change, with your own part clear (judge the follow-up answers too)."
 
 # Weak answers (score <= weak_score) feed your weekly practice: these categories come first.
 weak_score: 2

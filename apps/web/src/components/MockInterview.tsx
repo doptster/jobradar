@@ -63,6 +63,7 @@ export function MockInterview({ appId, initial, readOnly = false }: { appId: str
         </p>
         <p className="mt-1 font-medium">{q.question}</p>
         {q.jd_line && <p className="mt-1 text-xs text-fg-muted">The job says: “{q.jd_line}”</p>}
+        {q.resume_line && !q.question.includes(q.resume_line) && <p className="mt-1 text-xs text-fg-muted">Your resume says: “{q.resume_line}”</p>}
 
         {!g && readOnly ? (
           <p className="mt-3 text-sm text-fg-muted">Not answered yet.</p>
@@ -75,6 +76,7 @@ export function MockInterview({ appId, initial, readOnly = false }: { appId: str
         ) : (
           <div className="mt-3 space-y-3 text-sm">
             <p className="whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-fg-muted">{g.answer}</p>
+            <FollowUps items={g.follow_ups} />
             <p><span className={`mr-2 rounded px-2 py-0.5 font-semibold text-white ${tone(g.score)}`}>{g.score} / 5</span>{g.score >= 4 ? "Strong for this level." : g.score === 3 ? "Acceptable; it can be sharper." : "Needs work before the real thing."}{g.by === "claude" && <span className="ml-2 text-xs text-fg-muted">· graded in Claude</span>}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><h3 className="font-medium">What worked</h3><ul className="mt-1 list-disc pl-5">{g.worked.map((w) => <li key={w}>{w}</li>)}</ul></div>
@@ -96,6 +98,21 @@ export function MockInterview({ appId, initial, readOnly = false }: { appId: str
         {err && <p role="alert" className="mt-2 text-sm text-red-600">{err}</p>}
       </div>
       {!readOnly && <button type="button" onClick={begin} disabled={busy} className="text-sm text-accent disabled:opacity-60">Start over with new questions</button>}
+    </div>
+  );
+}
+
+/** The interviewer's follow-ups and your answers. */
+export function FollowUps({ items }: { items?: { question: string; answer: string }[] }) {
+  if (!items?.length) return null;
+  return (
+    <div className="space-y-2 border-l-2 border-border pl-3">
+      {items.map((f, k) => (
+        <div key={k}>
+          <p className="font-medium">Follow-up: {f.question}</p>
+          <p className="whitespace-pre-wrap text-fg-muted">{f.answer}</p>
+        </div>
+      ))}
     </div>
   );
 }

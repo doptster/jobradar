@@ -20,7 +20,10 @@ from jobradar_prep import (
     Band,
     BankItem,
     CallPrep,
+    DesignRound,
+    DesignSummary,
     Dossier,
+    FollowUp,
     Grade,
     MockSession,
     PrepBrief,
@@ -33,15 +36,20 @@ from jobradar_prep import (
     build_dossier,
     build_plan,
     call_prep,
+    design_rubric,
     generate_questions,
     grade_answer,
+    grade_stage,
     load_bank,
     make_grade,
     mock_rules,
+    new_round,
     new_session,
     prep_brief,
     review_links,
+    summarise,
     summarise_reviews,
+    task_ids,
     to_ics,
     weak_categories,
     weekly_routine,
@@ -586,12 +594,16 @@ class Rubric(BaseModel):
     scale: str
     weak_score: int
     stronger_answer: str
+    follow_ups: int  # follow-ups to ask per question before grading
+    probes: dict[str, list[str]]  # example follow-ups by question category
 
 
 @router.get("/rubric", response_model=Rubric)
 def mock_rubric() -> Rubric:
     r = mock_rules()
     return Rubric(
+        follow_ups=int(r["follow_ups"]["max"]),
+        probes={str(k): [str(x) for x in v] for k, v in r["follow_ups"]["probes"].items()},
         rubric={str(k): str(v) for k, v in r["rubric"].items()},
         scale="1-5 overall; 3 = acceptable for the role's level, 5 = would clearly pass.",
         weak_score=int(r["weak_score"]),
@@ -610,16 +622,21 @@ def start_mock(
     cfg: ConfigDep,
     llm: LLMDep,
     grader: Literal["llm", "claude"] = "llm",
+    focus: Literal["mixed", "resume"] = "mixed",
 ) -> MockSession:
     """A new 5-question mock interview for this application. `grader=claude`: Claude Desktop
     grades the answers (through the MCP server, on your Claude plan), so no LLM key is needed;
-    otherwise grading needs one."""
+    otherwise grading needs one. `focus=resume`: every question digs into a line of your
+    resume."""
     if llm is None and grader == "llm":
         raise HTTPException(503, "add an LLM key (ANTHROPIC_API_KEY in .env) to grade answers")
     _, job = _app_job(s, app_id)
     impl = fit_impl(cfg)
     fit = FitScoreRepo(s).get(job.fingerprint, impl) if impl else None
-    m = new_session(app_id, job, fit.role if fit else None, fit.gaps if fit else None)
+    resume = (DocumentRepo(s).latest("resume") or {}).get("text", "")
+    m = new_session(
+        app_id, job, fit.role if fit else None, fit.gaps if fit else None, resume, focus
+    )
     DocumentRepo(s).save(MOCK, m.model_dump(mode="json"), job_fingerprint=app_id, impl=m.impl)
     s.commit()
     return m
@@ -662,6 +679,7 @@ class GradeIn(BaseModel):
     worked: list[str] = []
     missing: list[str] = []
     stronger: str | None = None
+    follow_ups: list[FollowUp] = []
 
 
 @router.post("/mock/{app_id}/grade", response_model=Grade)
@@ -687,8 +705,75 @@ def save_mock_grade(app_id: str, body: GradeIn, s: SessionDep) -> Grade:
         find_new_claims,
         _skill_vocab(),
         by="claude",
+        follow_ups=body.follow_ups,
     )
     m.grades[body.index] = g
     DocumentRepo(s).save(MOCK, m.model_dump(mode="json"), job_fingerprint=app_id, impl=m.impl)
     s.commit()
     return g
+
+
+# ---- system design round (asked and graded in Claude Desktop) ------------------------------
+DESIGN = "design_round"
+
+
+def _design(s: Session, app_id: str) -> DesignRound | None:
+    d = DocumentRepo(s).latest(DESIGN, app_id)
+    return DesignRound.model_validate(d) if d else None
+
+
+class DesignOut(BaseModel):
+    round: DesignRound
+    summary: DesignSummary
+    rubric: dict[str, str]
+    tasks: list[str]  # task ids you can ask for instead
+
+
+def _design_out(d: DesignRound) -> DesignOut:
+    return DesignOut(round=d, summary=summarise(d), rubric=design_rubric(), tasks=task_ids())
+
+
+@router.get("/design/{app_id}", response_model=DesignOut)
+def get_design(app_id: str, s: SessionDep) -> DesignOut:
+    d = _design(s, app_id)
+    if d is None:
+        raise HTTPException(404, "no system design round yet")
+    return _design_out(d)
+
+
+@router.post("/design/{app_id}", response_model=DesignOut, status_code=201)
+def start_design(app_id: str, s: SessionDep, task: str | None = None) -> DesignOut:
+    """A new system design round for this application, set in the job's business (or the
+    task you name). Needs no LLM key: Claude Desktop asks and grades it."""
+    _, job = _app_job(s, app_id)
+    try:
+        d = new_round(app_id, job, task)
+    except KeyError as e:
+        raise HTTPException(422, f"unknown task; pick one of {', '.join(task_ids())}") from e
+    DocumentRepo(s).save(DESIGN, d.model_dump(mode="json"), job_fingerprint=app_id, impl=d.impl)
+    s.commit()
+    return _design_out(d)
+
+
+class StageIn(BaseModel):
+    index: int
+    answer: str
+    score: int
+    worked: list[str] = []
+    missing: list[str] = []
+    follow_ups: list[FollowUp] = []
+
+
+@router.post("/design/{app_id}/grade", response_model=DesignOut)
+def grade_design_stage(app_id: str, body: StageIn, s: SessionDep) -> DesignOut:
+    d = _design(s, app_id)
+    if d is None or not 0 <= body.index < len(d.stages):
+        raise HTTPException(404, "no such stage")
+    if not body.answer.strip():
+        raise HTTPException(422, "the answer is empty")
+    if not 1 <= body.score <= 5:
+        raise HTTPException(422, "score must be 1-5")
+    grade_stage(d, body.index, body.answer, body.score, body.worked, body.missing, body.follow_ups)
+    DocumentRepo(s).save(DESIGN, d.model_dump(mode="json"), job_fingerprint=app_id, impl=d.impl)
+    s.commit()
+    return _design_out(d)

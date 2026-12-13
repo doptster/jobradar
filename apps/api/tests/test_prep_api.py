@@ -171,8 +171,9 @@ def test_mock_interview_graded_by_claude_needs_no_key(client: tuple[TestClient, 
     assert len(m["questions"]) == 5
 
     rub = c.get("/prep/rubric").json()
-    assert set(rub["rubric"]) == {"structure", "specifics", "proves", "level"}
+    assert set(rub["rubric"]) == {"structure", "specifics", "proves", "level", "depth"}
     assert rub["weak_score"] == 2 and "180 words" in rub["stronger_answer"]
+    assert rub["follow_ups"] == 2 and rub["probes"]["system_design"]
 
     def grade(**kw: object) -> object:
         body = {"index": 0, "answer": "I led the payments migration.", "score": 3} | kw
@@ -194,6 +195,10 @@ def test_mock_interview_graded_by_claude_needs_no_key(client: tuple[TestClient, 
     # a rewrite that invents a number is dropped, with the reason
     g = grade(index=1, score=3, stronger="I led the migration and cut costs by 37%.").json()
     assert g["stronger"] is None and "37" in g["note"]
+    # follow-up answers count as the user's own words
+    ups = [{"question": "How much?", "answer": "costs fell by 37%"}]
+    g = grade(index=2, score=4, stronger="Costs fell by 37%.", follow_ups=ups).json()
+    assert g["stronger"] and g["follow_ups"] == ups
     saved = c.get(f"/prep/mock/{app_id}").json()
     assert saved["grades"]["0"]["by"] == "claude" and saved["grades"]["1"]["score"] == 3
     assert c.get("/prep/routine").json()["focus"] == [m["questions"][0]["category"]]
@@ -239,3 +244,34 @@ def test_about_the_company(client, monkeypatch) -> None:  # type: ignore[no-unty
     rec = c.get("/prep/about", params={"company": "x", "fp": m["fingerprint"]}).json()
     assert rec["recruiter"] is True
     assert c.post("/prep/about", params={"company": "x", "fp": m["fingerprint"]}).status_code == 422
+
+
+def test_resume_focused_mock_and_design_round(client: tuple[TestClient, str]) -> None:
+    from jobradar_api import deps
+    from jobradar_api.main import app
+
+    c, fp = client
+    app.dependency_overrides[deps.get_llm] = lambda: None
+    app_id = c.post("/applications", json={"job_fingerprint": fp, "status": "interviewing"}).json()[
+        "id"
+    ]
+    m = c.post(f"/prep/mock/{app_id}", params={"grader": "claude", "focus": "resume"}).json()
+    assert m["focus"] == "resume" and len(m["questions"]) == 5
+
+    assert c.get(f"/prep/design/{app_id}").status_code == 404
+    assert c.post(f"/prep/design/{app_id}", params={"task": "nope"}).status_code == 422
+    d = c.post(f"/prep/design/{app_id}", params={"task": "dispatch"}).json()
+    assert d["round"]["title"] == "Real-time dispatch" and d["summary"]["graded"] == 0
+    assert "drives" in d["rubric"] and "payments_wallet" in d["tasks"]
+
+    def grade(**kw: object) -> object:
+        body = {"index": 0, "answer": "Riders and drivers in one city.", "score": 3} | kw
+        return c.post(f"/prep/design/{app_id}/grade", json=body)
+
+    assert grade(index=99).status_code == 404
+    assert grade(answer=" ").status_code == 422
+    assert grade(score=0).status_code == 422
+    out = grade(follow_ups=[{"question": "Peak?", "answer": "Friday night"}]).json()
+    g = out["round"]["grades"]["0"]
+    assert g["score"] == 3 and g["minutes"] is not None and g["follow_ups"][0]["answer"]
+    assert c.get(f"/prep/design/{app_id}").json()["summary"]["graded"] == 1

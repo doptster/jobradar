@@ -77,10 +77,19 @@ def test_tools_and_safety_hints() -> None:
         "start_mock_interview",
         "save_mock_grade",
         "mock_interview_results",
+        "start_design_round",
+        "save_design_stage",
+        "design_round_results",
     }
     writes = {n for n, t in tools.items() if not (t.annotations and t.annotations.read_only_hint)}
     # JobRadar's own data only: nothing that applies or sends anything
-    assert writes == {"save_to_tracker", "start_mock_interview", "save_mock_grade"}
+    assert writes == {
+        "save_to_tracker",
+        "start_mock_interview",
+        "save_mock_grade",
+        "start_design_round",
+        "save_design_stage",
+    }
     assert all(not (tools[n].annotations and tools[n].annotations.open_world_hint) for n in writes)
 
 
@@ -224,6 +233,9 @@ def test_interview_prep_gathers_everything_in_one_call(api: respx.MockRouter) ->
         )
     )
     api.get("/prep/mock/app1").mock(return_value=httpx.Response(200, json=mock_doc(2)))
+    api.get("/prep/design/app1").mock(
+        return_value=httpx.Response(200, json={"summary": {"graded": 3, "of": 7}})
+    )
     out = server.interview_prep("abc123")
     assert out["job"]["title"] == "Staff Engineer" and out["prep_brief"]["loop"] == "Staff loop"
     assert out["company"]["jobradar_knows"] == {"open_jobs": 3}
@@ -231,6 +243,7 @@ def test_interview_prep_gathers_everything_in_one_call(api: respx.MockRouter) ->
     t = out["tracker"]
     assert t["interview_date"] == "2026-12-20" and t["prep_sessions_done"] == "1 of 2"
     assert t["last_mock_interview"]["graded"] == 2 and t["last_mock_interview"]["of"] == 5
+    assert t["last_design_round"] == {"graded": 3, "of": 7}
 
 
 def test_interview_prep_for_an_untracked_job(api: respx.MockRouter) -> None:
@@ -262,6 +275,11 @@ def test_mock_interview_continues_an_unfinished_set(api: respx.MockRouter) -> No
     assert out["questions"][0]["about_a_gap"] is True and out["rubric"] == {"weak_score": 2}
     server.start_mock_interview("abc123", fresh=True)  # a new set on request
     assert parse_qs(urlsplit(str(new.calls.last.request.url)).query)["grader"] == ["claude"]
+    assert "follow-up" in out["how_to_run"]
+    n = new.call_count
+    server.start_mock_interview("abc123", focus="resume")  # another focus: a new set
+    assert new.call_count == n + 1
+    assert parse_qs(urlsplit(str(new.calls.last.request.url)).query)["focus"] == ["resume"]
 
 
 def test_mock_interview_starts_anew_after_a_finished_one(api: respx.MockRouter) -> None:
@@ -278,9 +296,11 @@ def test_save_mock_grade_reports_the_next_question_and_the_end(api: respx.MockRo
     api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
     post = api.post("/prep/mock/app1/grade").mock(return_value=httpx.Response(200, json=GRADE))
     after = api.get("/prep/mock/app1").mock(return_value=httpx.Response(200, json=mock_doc(1)))
-    out = server.save_mock_grade("abc123", 0, "my answer", 3, ["w"], ["m"], "s")
+    ups = [{"question": "How?", "answer": "Like so"}]
+    out = server.save_mock_grade("abc123", 0, "my answer", 3, ["w"], ["m"], "s", ups)
     sent = post.calls.last.request.content
     assert b'"index":0' in sent and b'"stronger":"s"' in sent and b'"score":3' in sent
+    assert b'"follow_ups":[{"question":"How?","answer":"Like so"}]' in sent
     assert out["saved"]["score"] == 3 and out["next_question"]["index"] == 1
     assert out["finished"] is False and out["results"] is None
     after.mock(return_value=httpx.Response(200, json=mock_doc(5)))
@@ -296,7 +316,13 @@ def test_mock_results_without_a_mock(api: respx.MockRouter) -> None:
 
 def test_shortcuts_are_listed_and_name_the_job() -> None:
     prompts = {p.name: p for p in asyncio.run(server.mcp.list_prompts())}
-    assert set(prompts) == {"prep_for_interview", "mock_interview", "recruiter_call"}
+    assert set(prompts) == {
+        "prep_for_interview",
+        "mock_interview",
+        "recruiter_call",
+        "resume_deep_dive",
+        "system_design_round",
+    }
     assert prompts["mock_interview"].title == "Mock interview"
     got = asyncio.run(
         server.mcp.get_prompt("prep_for_interview", {"job": "Staff Engineer at Acme"})
@@ -305,3 +331,77 @@ def test_shortcuts_are_listed_and_name_the_job() -> None:
     assert "Staff Engineer at Acme" in text and "interview_prep" in text
     assert "never invent experience" in text
     assert "ONE artifact" in text and "Your gaps" in text and "Practice" in text
+
+
+ROUND = {
+    "round": {
+        "title": "Real-time dispatch",
+        "prompt": "Design dispatch.",
+        "stages": [
+            {
+                "key": "requirements",
+                "name": "Requirements",
+                "minutes": 5,
+                "ask": "A?",
+                "covers": ["c1"],
+            },
+            {"key": "api", "name": "API", "minutes": 5, "ask": "B?", "covers": ["c2"]},
+        ],
+        "outline": ["Matching service"],
+        "grades": {},
+    },
+    "summary": {"graded": 0, "of": 2},
+    "rubric": {"drives": "x"},
+    "tasks": ["dispatch", "partner_api"],
+}
+STAGE = {"score": 3, "worked": ["w"], "missing": [], "minutes": 6.5, "answer": "a"}
+
+
+def with_grades(*idx: int) -> dict[str, Any]:
+    r = {**ROUND["round"], "grades": {str(i): STAGE for i in idx}}
+    return ROUND | {"round": r, "summary": {"graded": len(idx), "of": 2}}
+
+
+def test_design_round_runs_stage_by_stage(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    api.get("/prep/design/app1").mock(return_value=httpx.Response(404, json={"detail": "x"}))
+    new = api.post("/prep/design/app1").mock(return_value=httpx.Response(201, json=ROUND))
+    out = server.start_design_round("abc123")
+    assert new.called and out["task"]["title"] == "Real-time dispatch"
+    assert out["stages"][0]["strong_answer_covers"] == ["c1"] and not out["stages"][0]["graded"]
+    assert "save_design_stage" in out["how_to_run"]
+    server.start_design_round("abc123", task="partner_api")
+    assert parse_qs(urlsplit(str(new.calls.last.request.url)).query)["task"] == ["partner_api"]
+
+    post = api.post("/prep/design/app1/grade").mock(
+        return_value=httpx.Response(200, json=with_grades(0))
+    )
+    ups = [{"question": "Peak?", "answer": "Fri"}]
+    out = server.save_design_stage("abc123", 0, "riders", 3, ["w"], [], ups)
+    assert b'"follow_ups":[{"question":"Peak?"' in post.calls.last.request.content
+    assert out["saved"]["minutes"] == 6.5 and out["next_stage"]["index"] == 1
+    assert out["strong_answer_covers"] == ["c1"] and out["scorecard"] is None
+    post.mock(return_value=httpx.Response(200, json=with_grades(0, 1)))
+    out = server.save_design_stage("abc123", 1, "POST /orders", 4, [], [])
+    assert out["finished"] and out["scorecard"]["graded"] == 2
+    assert out["strong_design_outline"] == ["Matching service"]
+
+
+def test_design_results(api: respx.MockRouter) -> None:
+    api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=TRACKED))
+    res = api.get("/prep/design/app1").mock(return_value=httpx.Response(404, json={}))
+    assert "No system design round" in server.design_round_results("abc123")["message"]
+    res.mock(return_value=httpx.Response(200, json=with_grades(0)))
+    out = server.design_round_results("abc123")
+    assert out["stages"][0]["grade"]["score"] == 3 and out["stages"][1]["grade"] is None
+
+
+def test_new_shortcuts_ask_for_follow_ups_and_a_scorecard() -> None:
+    def text(name: str) -> str:
+        got = asyncio.run(server.mcp.get_prompt(name, {"job": "Staff Engineer at Acme"}))
+        return got.messages[0].content.text  # type: ignore[union-attr]
+
+    assert "follow-ups" in text("mock_interview")
+    assert 'focus="resume"' in text("resume_deep_dive")
+    sd = text("system_design_round")
+    assert "start_design_round" in sd and "ONE artifact" in sd and "inline SVG" in sd
