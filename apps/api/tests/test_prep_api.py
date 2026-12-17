@@ -214,7 +214,7 @@ def test_about_the_company(client, monkeypatch) -> None:  # type: ignore[no-unty
     assert c.get("/prep/about", params={"company": "Nobody Ltd"}).json()["known"] is None
     assert c.post("/prep/about", params={"company": company}).status_code == 503
 
-    from jobradar_api.routers import prep as r
+    from jobradar_api.routers.prep import company as r
     from jobradar_prep import About
 
     calls: list[str] = []
@@ -223,7 +223,7 @@ def test_about_the_company(client, monkeypatch) -> None:  # type: ignore[no-unty
         calls.append(company)
         return About(company=company, found=True, summary="Payments.", facts=["HQ: Singapore"])
 
-    monkeypatch.setattr(r, "_search_client", lambda cfg: object())
+    monkeypatch.setattr(r, "search_client", lambda cfg: object())
     monkeypatch.setattr(r, "about_company", fake)
     out = c.post("/prep/about", params={"company": company, "country": "SG", "fp": fp}).json()
     assert out["about"]["facts"] == ["HQ: Singapore"] and out["at"]

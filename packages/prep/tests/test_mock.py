@@ -229,3 +229,12 @@ def test_follow_up_answers_count_as_the_candidates_own_words() -> None:
         "I cut latency.", 4, [], [], "p95 went from 800ms to 480ms.", RESUME, find_new_claims
     )
     assert g.stronger is None and "800" in (g.note or "")
+
+
+def test_shared_grading_rules() -> None:
+    from jobradar_prep.grading import FollowUp, answered, points, score_1_to_5
+
+    assert [score_1_to_5(x) for x in (0, 3, "4", 9, None, "x")] == [1, 3, 4, 5, 1, 1]
+    assert points(["a", " ", "b", "c", "d"]) == ["a", "b", "c"]
+    ups = [FollowUp(question="q", answer=""), *[FollowUp(question="q", answer="a")] * 3]
+    assert len(answered(ups, 2)) == 2 and answered(None, 2) == []

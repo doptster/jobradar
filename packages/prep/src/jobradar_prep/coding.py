@@ -17,7 +17,7 @@ import yaml
 from jobradar_core.models import Job, utcnow
 from pydantic import BaseModel, Field
 
-from .mock import FollowUp
+from .grading import FollowUp, answered, points, score_1_to_5
 
 VERSION = "0.1.0"
 MAX_CODE = 20_000  # characters of code kept per attempt
@@ -136,15 +136,11 @@ def grade_problem(
     missing: list[Any],
     follow_ups: list[FollowUp] | None = None,
 ) -> CodingGrade:
-    try:
-        n = int(score)  # type: ignore[call-overload]
-    except (TypeError, ValueError):
-        n = 1
     g = CodingGrade(
-        score=max(1, min(5, n)),
-        worked=[str(x) for x in worked if str(x).strip()][:3],
-        missing=[str(x) for x in missing if str(x).strip()][:3],
-        follow_ups=[f for f in follow_ups or [] if f.question.strip() and f.answer.strip()][:3],
+        score=score_1_to_5(score),
+        worked=points(worked),
+        missing=points(missing),
+        follow_ups=answered(follow_ups, 3),
         at=utcnow(),
     )
     r.grades[index] = g

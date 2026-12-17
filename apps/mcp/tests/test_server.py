@@ -126,7 +126,9 @@ def test_pay_formats() -> None:
 
 
 def test_get_job_trims_description(api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server, "DESCRIPTION_LIMIT", 20)
+    from jobradar_mcp import core
+
+    monkeypatch.setattr(core, "DESCRIPTION_LIMIT", 20)
     api.get("/jobs/abc123").mock(return_value=httpx.Response(200, json=JOB))
     out = server.get_job("abc123")
     assert out["description"].endswith("[...trimmed]") and len(out["description"]) < 40

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PrepBrief } from "@/lib/api";
+import { CATEGORY } from "@/lib/labels";
 
-const CAT: Record<string, string> = { dsa: "Coding", system_design: "System design", behavioural: "Behavioural", leadership: "Leadership" };
 
 /** "How to prepare for this interview", read from this job's description and your resume. */
 export function PrepBriefPanel({ brief, tracked }: { brief: PrepBrief; tracked: boolean }) {
@@ -9,14 +9,14 @@ export function PrepBriefPanel({ brief, tracked }: { brief: PrepBrief; tracked: 
     <section className="mt-4 rounded-lg border border-border bg-surface p-4">
       <h2 className="font-medium">How to prepare for this interview</h2>
       <p className="mt-1 text-sm text-fg-muted"><b className="text-fg">{brief.loop}.</b> {brief.rounds}</p>
-      <div className="mt-3 flex h-2 overflow-hidden rounded-full" role="img" aria-label={Object.entries(brief.mix).map(([k, v]) => `${CAT[k]} ${Math.round(v * 100)}%`).join(", ")}>
+      <div className="mt-3 flex h-2 overflow-hidden rounded-full" role="img" aria-label={Object.entries(brief.mix).map(([k, v]) => `${CATEGORY[k]} ${Math.round(v * 100)}%`).join(", ")}>
         {Object.entries(brief.mix).map(([k, v], i) => (
           <span key={k} style={{ width: `${v * 100}%` }} className={["bg-accent", "bg-good", "bg-ok", "bg-fg-muted"][i]} />
         ))}
       </div>
       <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-fg-muted">
         {Object.entries(brief.mix).map(([k, v], i) => (
-          <span key={k}><span className={`mr-1 inline-block h-2 w-2 rounded-full ${["bg-accent", "bg-good", "bg-ok", "bg-fg-muted"][i]}`} />{CAT[k]} {Math.round(v * 100)}%</span>
+          <span key={k}><span className={`mr-1 inline-block h-2 w-2 rounded-full ${["bg-accent", "bg-good", "bg-ok", "bg-fg-muted"][i]}`} />{CATEGORY[k]} {Math.round(v * 100)}%</span>
         ))}
         <span>of your prep time</span>
       </p>
@@ -49,7 +49,7 @@ export function PrepBriefPanel({ brief, tracked }: { brief: PrepBrief; tracked: 
       <h3 className="mt-4 text-sm font-medium">Practice</h3>
       <ul className="mt-1 grid gap-1 text-sm sm:grid-cols-2">
         {brief.practice.map((p) => (
-          <li key={p.id}><a href={p.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{p.title}</a> <span className="text-xs text-fg-muted">{CAT[p.category]} · {p.minutes} min</span></li>
+          <li key={p.id}><a href={p.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{p.title}</a> <span className="text-xs text-fg-muted">{CATEGORY[p.category]} · {p.minutes} min</span></li>
         ))}
       </ul>
       <p className="mt-3 text-xs text-fg-muted">

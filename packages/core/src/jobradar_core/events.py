@@ -30,10 +30,6 @@ class JobUpdated(DomainEvent):
     fingerprint: str
 
 
-class JobExpired(DomainEvent):
-    fingerprint: str
-
-
 class CrawlCompleted(DomainEvent):
     run_id: str
     discovered: int

@@ -6,7 +6,6 @@ Rules come from rules.yaml (`specialties`, `specialty_rules`); the preview runs 
 from __future__ import annotations
 
 import re
-from typing import Any
 
 from pydantic import BaseModel
 
@@ -112,7 +111,3 @@ def default_wanted(mine: list[str]) -> set[str]:
     if not mine:
         return set(specs)
     return set(mine) | {a for k in mine for a in specs[k].get("adjacent", [])}
-
-
-def specialty_settings() -> dict[str, Any]:
-    return dict(load_rules()["specialty_rules"])

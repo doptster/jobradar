@@ -7,7 +7,6 @@ runs, so small layout changes between senders don't break parsing.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, urlunsplit
@@ -137,7 +136,3 @@ def parse_alert(m: EmailMessage) -> list[RawJob]:
             payload={"alert_from": m.from_addr, "site": site},
         )
     return list(jobs.values())
-
-
-def alert_id(m: EmailMessage) -> str:
-    return hashlib.sha1(m.message_id.encode()).hexdigest()[:12]

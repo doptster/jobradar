@@ -34,6 +34,7 @@ from jobradar_core.models import Job, utcnow
 from pydantic import BaseModel, Field
 
 from .bank import Category
+from .grading import FollowUp, answered, points, score_1_to_5
 
 VERSION = "0.1.0"
 # (text, facts it may use, skills) -> claims not found in those facts
@@ -47,11 +48,6 @@ class MockQuestion(BaseModel):
     gap: bool = False  # the job asks for it and your resume doesn't show it yet
     jd_line: str | None = None
     resume_line: str | None = None  # the resume line a deep-dive question is about
-
-
-class FollowUp(BaseModel):
-    question: str
-    answer: str
 
 
 class Grade(BaseModel):
@@ -379,9 +375,7 @@ def make_grade(
     """A grader's verdict as a Grade: score clamped to 1-5, at most 3 points each, and the
     stronger answer dropped (with a note) if it claims facts from neither your resume nor
     your answers (to the question and its follow-ups)."""
-    follow_ups = [f for f in follow_ups or [] if f.question.strip() and f.answer.strip()][
-        : int(rules()["follow_ups"]["max"])
-    ]
+    follow_ups = answered(follow_ups, int(rules()["follow_ups"]["max"]))
     said = "\n".join([answer, *(f.answer for f in follow_ups)])
     better: str | None = str(stronger or "").strip() or None
     note = None
@@ -396,15 +390,11 @@ def make_grade(
                 "The suggested rewrite added details that aren't in your resume or your answer "
                 f"({', '.join(claims[:5])}), so it was left out. Use the missing points instead."
             )
-    try:
-        n = int(score)  # type: ignore[call-overload]
-    except (TypeError, ValueError):
-        n = 1
     return Grade(
         answer=answer,
-        score=max(1, min(5, n)),
-        worked=[str(x) for x in worked if str(x).strip()][:3],
-        missing=[str(x) for x in missing if str(x).strip()][:3],
+        score=score_1_to_5(score),
+        worked=points(worked),
+        missing=points(missing),
         stronger=better,
         note=note,
         at=utcnow(),

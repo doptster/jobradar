@@ -24,7 +24,7 @@ import yaml
 from jobradar_core.models import Job, Level, utcnow
 from pydantic import BaseModel, Field
 
-from .mock import FollowUp
+from .grading import FollowUp, answered, points, score_1_to_5
 
 VERSION = "0.1.0"
 LEAD_LEVELS = {
@@ -164,16 +164,12 @@ def grade_stage(
     follow-ups) with the minutes since the previous save."""
     now = utcnow()
     since = max([d.created_at, *(g.at for i, g in d.grades.items() if i != index)])
-    try:
-        n = int(score)  # type: ignore[call-overload]
-    except (TypeError, ValueError):
-        n = 1
     g = StageGrade(
         answer=answer,
-        score=max(1, min(5, n)),
-        worked=[str(x) for x in worked if str(x).strip()][:3],
-        missing=[str(x) for x in missing if str(x).strip()][:3],
-        follow_ups=[f for f in follow_ups or [] if f.question.strip() and f.answer.strip()][:2],
+        score=score_1_to_5(score),
+        worked=points(worked),
+        missing=points(missing),
+        follow_ups=answered(follow_ups, 2),
         at=now,
         minutes=round((now - since).total_seconds() / 60, 1),
     )

@@ -14,3 +14,5 @@ data/
 *.pdf
 !docs/**/*.pdf
 backups/
+# your local launcher (paths on your machine)
+start-jobradar.cmd

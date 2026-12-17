@@ -4,9 +4,9 @@ import { useEffect, useState, useTransition } from "react";
 import { startCoding, submitCoding } from "@/lib/actions";
 import type { CodingRound as Round } from "@/lib/api";
 import { describeTest, runTests, type RunOutcome } from "@/lib/codeRunner";
+import { scoreTone as tone } from "@/lib/labels";
 import { FollowUps } from "./MockInterview";
 
-const tone = (n: number) => (n >= 4 ? "bg-good" : n === 3 ? "bg-ok" : "bg-red-500");
 const key = (r: Round, i: number, what: string) => `jobradar:coding:${r.id}:${i}:${what}`;
 
 /** Solve the round's problems in JavaScript: tests run in this browser, a timer runs per

@@ -25,8 +25,8 @@ from .design import (
 )
 from .design import rubric as design_rubric
 from .generate import QA, Dossier, build_dossier, generate_questions
+from .grading import FollowUp
 from .mock import (
-    FollowUp,
     Grade,
     MockQuestion,
     MockSession,

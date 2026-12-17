@@ -1188,3 +1188,20 @@ Then go to **Resume**, upload your PDF (it improves fit scores), open a job, and
 - MCP: `start_coding_round` (returns the web link; `JOBRADAR_WEB_URL`, default http://127.0.0.1:3000),
   `coding_round_results` (code trimmed to 8,000 chars), `save_coding_grade`; shortcut "Coding round". Verified end to
   end on a copy of the DB: endless loop stopped, 3/3 and 2/3 runs, submit, grade shown on the page.
+
+## Clean-up: shared grading, split prep router and MCP server (17 Dec)
+- Removed unused code: `specialty_settings`, the `JobExpired` event, `alert_id`. `start-jobradar.cmd` (the
+  owner's local launcher) is in `.gitignore`.
+- `jobradar_prep.grading`: `FollowUp`, `score_1_to_5`, `points` (at most 3) and `answered` (follow-ups with an answer)
+  are shared by mock answers, design stages and coding attempts. In the API, `ScoredIn` (score validated 1-5 by
+  pydantic, 422) is the base of the three grade request models.
+- `routers/prep.py` (867 lines) is now the `routers/prep/` package, one module per topic: plans, generated (the
+  key-only questions and dossier, kept), company, call, mock, design, coding, plus `common` (`app_job`,
+  `search_client`, `ScoredIn`, `MOCK`). Same 33 routes. Function-level imports moved to the top.
+- `/prep/about` loads every job once instead of twice: ~510 ms -> ~360 ms on 569 jobs. The rest is turning all jobs
+  into models; a company column on `jobs` would fix that if it grows.
+- MCP: `server.py` is now the entry point only; `core` (server object, client, annotations, formatting), `jobs`,
+  `prep` (prep tools) and `prompts` (shortcuts). Tests patch `core.DESCRIPTION_LIMIT`. The module note no longer
+  says saving to the tracker is the only write.
+- Web: `lib/labels.ts` (`CATEGORY`, `scoreTone`) replaces copies in MockInterview, DesignRoundView, CodingRound,
+  PrepBriefPanel and the prep page.

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { prepDossier, prepMark, prepNewPlan, prepQuestions, prepRoutineDone, prepSetRoutine } from "@/lib/actions";
 import { api, maybe, type BankItem, type Dossier, type LLMStatus, type PrepOverview, type PrepPlan, type QA, type Routine } from "@/lib/api";
+import { CATEGORY } from "@/lib/labels";
 
 type SP = Record<string, string | undefined>;
-const CAT: Record<string, string> = { dsa: "Coding", system_design: "System design", behavioural: "Behavioural", leadership: "Leadership", mock: "Mock interview", company: "Company research" };
+const CAT: Record<string, string> = { ...CATEGORY, mock: "Mock interview", company: "Company research" };
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const fmt = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 

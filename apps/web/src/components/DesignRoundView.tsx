@@ -1,7 +1,6 @@
 import type { DesignOut } from "@/lib/api";
+import { scoreTone as tone } from "@/lib/labels";
 import { FollowUps } from "./MockInterview";
-
-const tone = (n: number) => (n >= 4 ? "bg-good" : n === 3 ? "bg-ok" : "bg-red-500");
 
 /** A system design round run in Claude Desktop (the "System design round" shortcut):
  * the task, each stage's score, time and feedback, and what a strong answer covers. */

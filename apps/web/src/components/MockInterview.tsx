@@ -3,10 +3,9 @@
 import { useState, useTransition } from "react";
 import { answerMock, startMock } from "@/lib/actions";
 import type { MockGrade, MockSession } from "@/lib/api";
+import { CATEGORY, scoreTone } from "@/lib/labels";
 import { input } from "./PrefsEditor";
 
-const CAT: Record<string, string> = { system_design: "System design", behavioural: "Behavioural", leadership: "Leadership", dsa: "Coding" };
-const tone = (n: number) => (n >= 4 ? "bg-good" : n === 3 ? "bg-ok" : "bg-red-500");
 
 /** `readOnly`: no LLM key here, so answers are given and graded in Claude Desktop (the
  * "Mock interview" shortcut); this shows the results. */
@@ -49,7 +48,7 @@ export function MockInterview({ appId, initial, readOnly = false }: { appId: str
           const gk = s.grades[String(k)];
           return (
             <button key={k} type="button" onClick={() => { setI(k); setDraft(""); setErr(null); }} aria-current={k === i}
-              className={`h-8 w-8 rounded-full border text-sm ${k === i ? "border-accent font-semibold" : "border-border"} ${gk ? `${tone(gk.score)} text-white` : ""}`}>
+              className={`h-8 w-8 rounded-full border text-sm ${k === i ? "border-accent font-semibold" : "border-border"} ${gk ? `${scoreTone(gk.score)} text-white` : ""}`}>
               {gk ? gk.score : k + 1}
             </button>
           );
@@ -59,7 +58,7 @@ export function MockInterview({ appId, initial, readOnly = false }: { appId: str
 
       <div className="rounded-lg border border-border bg-surface p-4">
         <p className="text-xs text-fg-muted">
-          {CAT[q.category] ?? q.category} · proves: {q.proves}{q.gap && <span className="ml-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-700 dark:text-amber-300">not in your resume yet</span>}
+          {CATEGORY[q.category] ?? q.category} · proves: {q.proves}{q.gap && <span className="ml-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-700 dark:text-amber-300">not in your resume yet</span>}
         </p>
         <p className="mt-1 font-medium">{q.question}</p>
         {q.jd_line && <p className="mt-1 text-xs text-fg-muted">The job says: “{q.jd_line}”</p>}
@@ -77,7 +76,7 @@ export function MockInterview({ appId, initial, readOnly = false }: { appId: str
           <div className="mt-3 space-y-3 text-sm">
             <p className="whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-fg-muted">{g.answer}</p>
             <FollowUps items={g.follow_ups} />
-            <p><span className={`mr-2 rounded px-2 py-0.5 font-semibold text-white ${tone(g.score)}`}>{g.score} / 5</span>{g.score >= 4 ? "Strong for this level." : g.score === 3 ? "Acceptable; it can be sharper." : "Needs work before the real thing."}{g.by === "claude" && <span className="ml-2 text-xs text-fg-muted">· graded in Claude</span>}</p>
+            <p><span className={`mr-2 rounded px-2 py-0.5 font-semibold text-white ${scoreTone(g.score)}`}>{g.score} / 5</span>{g.score >= 4 ? "Strong for this level." : g.score === 3 ? "Acceptable; it can be sharper." : "Needs work before the real thing."}{g.by === "claude" && <span className="ml-2 text-xs text-fg-muted">· graded in Claude</span>}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><h3 className="font-medium">What worked</h3><ul className="mt-1 list-disc pl-5">{g.worked.map((w) => <li key={w}>{w}</li>)}</ul></div>
               <div><h3 className="font-medium">What&apos;s missing</h3><ul className="mt-1 list-disc pl-5">{g.missing.map((w) => <li key={w}>{w}</li>)}</ul></div>
